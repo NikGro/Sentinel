@@ -48,16 +48,13 @@ Bedienung geprüft ist noch nichts davon; dafür braucht es den Server mit den n
 - Verwaltung unter Mehr: Zugangscode (anzeigen, erneuern), Geräte (sperren), Tracker übernehmen (unbekannte
   SinoTrack, PAJ-Konto verbinden/entfernen, Geräte abrufen), Ebenen (laden, zurückziehen, löschen), Argus-Import
   als Paket, Bestreifung bzw. Lage zurücksetzen.
+- Suche nach Linien und Haltestellen (Bus und Bahn): Linien im Live-Ausschnitt filtern die Fahrzeuge (Chip zum
+  Aufheben), Haltestellen springen auf der Karte hin. Sentinel Web hat jetzt ebenfalls „ÖPNV live“ unter Karte.
 
 ## Offen (nach Wichtigkeit)
 
 **Einsatzbetrieb**
 3. Navigation zu einem Ziel im ÖPNV: überschlagendes Anfahren (Halte voraus ist fertig).
-
-**ÖPNV, Navigation, Suche**
-17. Linien- und Haltestellensuche in der Live-Ansicht (ÖPNV-Strecke im Editor ist fertig).
-
-**Verlauf, Tracker, Verwaltung**
 
 **Bewusst nicht**
 - Chat (in der alten App ausgeblendet), Demo-Lage, Entwickler-Kamera-Overlay.

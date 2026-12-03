@@ -1,6 +1,6 @@
 import { useSignal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
-import { createMap, dreiD, grundkarte, hiddenTargetGroups, hiddenTargetKinds, trafficVisible } from './map';
+import { createMap, dreiD, grundkarte, hiddenTargetGroups, hiddenTargetKinds, liveZuGross, oepnvLive, trafficVisible } from './map';
 import { ChatPanel } from './panels/ChatPanel';
 import { InstancesPanel } from './panels/InstancesPanel';
 import { LagePanel } from './panels/LagePanel';
@@ -298,7 +298,7 @@ const umschalten = (menge: Set<string>, wert: string): Set<string> => {
 /** Kartenebenen wie in den Apps: Grundkarte, 3D, Verkehr, Zielarten und Zielgruppen ausblenden. */
 function MapLayers() {
   const offen = useSignal(false);
-  const veraendert = trafficVisible.value || grundkarte.value !== 'standard' || !dreiD.value || hiddenTargetKinds.value.size > 0 || hiddenTargetGroups.value.size > 0;
+  const veraendert = trafficVisible.value || oepnvLive.value || grundkarte.value !== 'standard' || !dreiD.value || hiddenTargetKinds.value.size > 0 || hiddenTargetGroups.value.size > 0;
   const gruppen = Object.values(tables.targetGroup.value).sort((a, b) => a.data.name.localeCompare(b.data.name, 'de'));
   return (
     <div class="map-layers">
@@ -313,6 +313,8 @@ function MapLayers() {
           </div>
           <label><input type="checkbox" checked={dreiD.value} onChange={() => (dreiD.value = !dreiD.value)} /> Gebäude in 3D</label>
           <label><input type="checkbox" checked={trafficVisible.value} onChange={() => (trafficVisible.value = !trafficVisible.value)} /> Verkehr und Sperrungen</label>
+          <label><input type="checkbox" checked={oepnvLive.value} onChange={() => (oepnvLive.value = !oepnvLive.value)} /> ÖPNV live</label>
+          {oepnvLive.value && liveZuGross.value && <p class="hint">Für Fahrzeuge näher heranzoomen.</p>}
           <p class="map-layers-title">Ziele auf der Karte</p>
           {ZIELARTEN.map(([art, titel]) => (
             <label key={art}><input type="checkbox" checked={!hiddenTargetKinds.value.has(art)} onChange={() => (hiddenTargetKinds.value = umschalten(hiddenTargetKinds.value, art))} /> {titel}</label>

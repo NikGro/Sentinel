@@ -1,5 +1,6 @@
 import { effect, signal } from '@preact/signals';
 import {
+  api,
   coverage,
   focusRequest,
   hiddenLayers,
@@ -40,6 +41,12 @@ export const mapProvider = signal<'karte' | null>(null);
 
 /** Verkehrslage auf der Karte (TomTom). */
 export const trafficVisible = signal(false);
+/** ÖPNV live (Fahrzeuge und Haltestellen im Ausschnitt), wie in den Apps. */
+export const oepnvLive = signal(false);
+/** Gefilterte Linie (aus der Suche), wie in den Apps. */
+export const linienFilter = signal<string | null>(null);
+/** Ausschnitt zu groß für Live-Fahrzeuge. */
+export const liveZuGross = signal(false);
 /** Grundkarte („standard“, „satellit“), 3D und ausgeblendete Zielarten/-gruppen; wie in den Apps nur auf diesem Gerät. */
 export const grundkarte = signal<'standard' | 'satellit'>('standard');
 export const dreiD = signal(true);
@@ -91,6 +98,7 @@ export function createMap(container: HTMLElement): () => void {
     mapProvider.value = created.provider;
     bind(created, disposers);
     disposers.push(effect(() => created.setTraffic(trafficVisible.value)));
+    bindLive(created, disposers);
     disposers.push(effect(() => created.setStyleUrl(lagekern.stilAdresse(grundkarte.value, colorScheme() === 'dark', dreiD.value))));
   });
 
@@ -100,6 +108,57 @@ export function createMap(container: HTMLElement): () => void {
     backend?.destroy();
     mapProvider.value = null;
   };
+}
+
+/** ÖPNV live: lädt den Ausschnitt beim Bewegen und regelmäßig, der Kern rechnet die Positionen. */
+function bindLive(map: MapBackend, disposers: (() => void)[]): void {
+  let lauf = 0;
+  const leer = () => {
+    lagekern.liveAus();
+    liveZuGross.value = false;
+    map.setQuelle('s-oepnv-live-halte', lagekern.liveHalteGeoJson());
+  };
+  const laden = async () => {
+    if (!oepnvLive.value) return;
+    const nr = ++lauf;
+    const zoom = map.zoom();
+    const [sued, west, nord, ost] = map.bounds();
+    const q = new URLSearchParams({ minLat: String(sued), minLon: String(west), maxLat: String(nord), maxLon: String(ost) });
+    let fahrzeuge: string | null = null;
+    let halte: string | null = null;
+    try {
+      if (zoom >= lagekern.liveMinZoomFahrzeuge) {
+        fahrzeuge = JSON.stringify(await api(`/api/v1/oepnv/live?${q}&zoom=${Math.floor(zoom)}`));
+        if (zoom >= lagekern.liveMinZoomHalte) halte = JSON.stringify(await api(`/api/v1/oepnv/live/haltestellen?${q}`));
+      }
+    } catch {
+      return;
+    }
+    if (nr !== lauf || !oepnvLive.value) return;
+    lagekern.liveUebernehmen(fahrzeuge, halte);
+    lagekern.liveFilter(linienFilter.value);
+    liveZuGross.value = lagekern.liveZuGross;
+    map.setQuelle('s-oepnv-live-halte', lagekern.liveHalteGeoJson());
+  };
+  map.onMoveEnd(() => void laden());
+  const takt = window.setInterval(() => void laden(), lagekern.liveAktualisierenMs);
+  disposers.push(() => window.clearInterval(takt));
+  disposers.push(
+    effect(() => {
+      if (oepnvLive.value) void laden();
+      else {
+        lauf++;
+        linienFilter.value = null;
+        leer();
+      }
+    }),
+  );
+  disposers.push(
+    effect(() => {
+      lagekern.liveFilter(linienFilter.value);
+      map.setQuelle('s-oepnv-live-halte', lagekern.liveHalteGeoJson());
+    }),
+  );
 }
 
 function bind(map: MapBackend, disposers: (() => void)[]): void {

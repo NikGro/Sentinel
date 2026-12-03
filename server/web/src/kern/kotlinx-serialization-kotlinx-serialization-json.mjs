@@ -71,6 +71,7 @@ import {
   StringBuildermazzzhj6kkai as StringBuilder,
   KtMap140uvy3s5zad8 as KtMap,
   toDouble1kn912gjoizjp as toDouble,
+  IllegalStateExceptionkoljg5n0nrlr as IllegalStateException,
   toDoubleOrNullkxwozihadygj as toDoubleOrNull,
   getKClassFromExpression348iqjl4fnx2f as getKClassFromExpression,
   getBooleanHashCode1bbj3u6b3v0a7 as getBooleanHashCode,
@@ -86,7 +87,6 @@ import {
   _ULong___get_data__impl__fggpzb35t7vg7og3i8u as _ULong___get_data__impl__fggpzb,
   toBooleanStrictOrNull2j0md398tkvbj as toBooleanStrictOrNull,
   isInterface3d6p8outrmvmk as isInterface,
-  IllegalStateExceptionkoljg5n0nrlr as IllegalStateException,
   KProperty1ca4yb4wlo496 as KProperty1,
   getPropertyCallableRef3hckxc0xueiaj as getPropertyCallableRef,
   constructCallableReference23y65rf941mch as constructCallableReference,
@@ -3797,6 +3797,17 @@ function JsonNull_getInstance() {
     new JsonNull();
   return JsonNull_instance;
 }
+function get_boolean(_this__u8e3s4) {
+  _init_properties_JsonElement_kt__7cbdc2();
+  var tmp0_elvis_lhs = toBooleanStrictOrNull_0(_this__u8e3s4.y18());
+  var tmp;
+  if (tmp0_elvis_lhs == null) {
+    throw IllegalStateException.o3(_this__u8e3s4.toString() + ' does not represent a Boolean');
+  } else {
+    tmp = tmp0_elvis_lhs;
+  }
+  return tmp;
+}
 function get_contentOrNull(_this__u8e3s4) {
   _init_properties_JsonElement_kt__7cbdc2();
   var tmp;
@@ -5379,6 +5390,7 @@ export {
   JsonPrimitive_1 as JsonPrimitiveolttw629wj53,
   JsonPrimitive_0 as JsonPrimitive2fp8648nd60dn,
   Json_0 as Jsonsmkyu9xjl7fv,
+  get_boolean as get_boolean37ml8jnzy6rg3,
   get_contentOrNull as get_contentOrNull35s97cgi8z9eo,
   get_doubleOrNull as get_doubleOrNull2fo14gjg922um,
   get_jsonArray as get_jsonArray18sglwhl4pclz,

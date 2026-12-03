@@ -9,6 +9,16 @@ export declare class WebLage {
     empfangen(text: string): void;
     quellen(jetztMs: number, zoom: number, ausgeblendeteEbenen: Array<string>, ausgeblendeteZielarten: Array<string>, ausgeblendeteGruppen: Array<string>): string;
     oepnvFahrzeuge(jetztMs: number, ausgeblendeteEbenen: Array<string>): string;
+    get liveMinZoomFahrzeuge(): number;
+    get liveMinZoomHalte(): number;
+    get liveAktualisierenMs(): number;
+    liveUebernehmen(fahrzeugeJson: Nullable<string>, halteJson: Nullable<string>): void;
+    liveAus(): void;
+    get liveZuGross(): boolean;
+    liveHalteGeoJson(): string;
+    liveLinien(text: string): string;
+    liveFilter(name: Nullable<string>): void;
+    liveLinienMitte(name: string): Nullable<Array<number>>;
     stilAdresse(grundkarte: string, dunkel: boolean, dreiD: boolean): string;
     tippen(treffer: Array<string>, jetztMs: number): Nullable<string>;
     get quelleOepnvFahrzeuge(): string;

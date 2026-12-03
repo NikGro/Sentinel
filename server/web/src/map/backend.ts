@@ -45,6 +45,10 @@ export interface MapBackend {
   center(): GeoPoint;
   /** Verkehrslage und Sperrungen (TomTom) ein- oder ausblenden. */
   setTraffic(on: boolean): void;
+  /** Sichtbarer Ausschnitt (Süd, West, Nord, Ost). */
+  bounds(): [number, number, number, number];
+  /** Nach jeder Kartenbewegung. */
+  onMoveEnd(handler: () => void): void;
   onClick(handler: (point: GeoPoint) => void): void;
   onDoubleClick(handler: () => void): void;
   destroy(): void;

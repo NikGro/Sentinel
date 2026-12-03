@@ -51,7 +51,45 @@ class WebLage {
 
     /** ÖPNV-Fahrzeuge zur Zeit `jetztMs` (für den schnellen Takt, Quelle `s-oepnv-fahrzeuge`). */
     fun oepnvFahrzeuge(jetztMs: Double, ausgeblendeteEbenen: Array<String>): String =
-        szene.oepnvFahrzeuge(lage.stand.value, jetztMs.toLong(), Anzeige(ausgeblendeteEbenen.toSet()))
+        szene.oepnvFahrzeuge(lage.stand.value, jetztMs.toLong(), Anzeige(ausgeblendeteEbenen.toSet()), if (liveAn) live else null)
+
+    // ── ÖPNV live (wie in den Apps): das Web lädt selbst und reicht die Antworten hierher ──
+
+    private val live = de.nglab.sentinel.kern.oepnv.OepnvLive()
+    private var liveAn = false
+
+    val liveMinZoomFahrzeuge: Double get() = de.nglab.sentinel.kern.oepnv.OepnvLive.MIN_ZOOM_FAHRZEUGE
+    val liveMinZoomHalte: Double get() = de.nglab.sentinel.kern.oepnv.OepnvLive.MIN_ZOOM_HALTE
+    val liveAktualisierenMs: Double get() = de.nglab.sentinel.kern.oepnv.OepnvLive.AKTUALISIEREN_MS.toDouble()
+
+    /** Antworten übernehmen; `null` für „nicht geladen“ (zu weit herausgezoomt). */
+    fun liveUebernehmen(fahrzeugeJson: String?, halteJson: String?) {
+        liveAn = true
+        live.uebernehmen(fahrzeugeJson?.let { json.parseToJsonElement(it) }, halteJson?.let { json.parseToJsonElement(it) })
+    }
+
+    fun liveAus() {
+        liveAn = false
+        live.leeren()
+        live.linienFilter = null
+    }
+
+    val liveZuGross: Boolean get() = live.zuGross
+
+    fun liveHalteGeoJson(): String = if (liveAn) live.halteGeoJson() else "{\"type\":\"FeatureCollection\",\"features\":[]}"
+
+    /** Linien im Ausschnitt zum Text: [{ name, typ, farbe }]. */
+    fun liveLinien(text: String): String = buildJsonArray {
+        live.linienTreffer(text).forEach { add(buildJsonObject { put("name", it.name); put("typ", it.typ); put("farbe", it.farbe) }) }
+    }.toString()
+
+    fun liveFilter(name: String?) { live.linienFilter = name }
+
+    /** Mitte der Fahrzeuge einer Linie als [lat, lon] oder `null`. */
+    fun liveLinienMitte(name: String): Array<Double>? {
+        val p = live.linienPunkte(name).ifEmpty { return null }
+        return arrayOf(p.map { it.lat }.average(), p.map { it.lon }.average())
+    }
 
     /** Stiladresse (relativ zum Server) für Grundkarte („standard“, „satellit“), hell/dunkel und 3D. */
     fun stilAdresse(grundkarte: String, dunkel: Boolean, dreiD: Boolean): String =
@@ -71,7 +109,7 @@ class WebLage {
      */
     fun kurzinfo(schluessel: String, jetztMs: Double): String? {
         val o = KartenObjekt.von(schluessel) ?: return null
-        val k = Kurzinfo.fuer(lage.stand.value, o, jetztMs.toLong(), null) ?: return null
+        val k = live.kurzinfo(o, jetztMs.toLong()) ?: Kurzinfo.fuer(lage.stand.value, o, jetztMs.toLong(), null) ?: return null
         return buildJsonObject {
             put("titel", k.titel)
             put("untertitel", k.untertitel)

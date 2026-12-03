@@ -134,6 +134,13 @@ export function createMapLibreBackend(container: HTMLElement, scheme: ColorSchem
       const c = map.getCenter();
       return { lat: c.lat, lon: c.lng };
     },
+    bounds() {
+      const b = map.getBounds();
+      return [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()];
+    },
+    onMoveEnd(handler) {
+      map.on('moveend', handler);
+    },
     setTraffic(an: boolean) {
       verkehr = an;
       verkehrAnwenden();
@@ -167,7 +174,7 @@ export function createMapLibreBackend(container: HTMLElement, scheme: ColorSchem
   });
 
   // Antippen von Lage-Objekten (gleiche Ebenen wie in den Apps): Schlüssel „art:kennung“ an die Kommandozentrale.
-  const ANTIPPBAR = ['lage-cluster', 'lage-symbole', 'lage-symbole-zeichen', 'lage-oepnv-fahrzeuge', 'lage-halte', 'lage-linien', 'lage-oepnv-kante', 'lage-flaechen'];
+  const ANTIPPBAR = ['lage-cluster', 'lage-symbole', 'lage-symbole-zeichen', 'lage-oepnv-fahrzeuge', 'lage-oepnv-live-halte', 'lage-halte', 'lage-linien', 'lage-oepnv-kante', 'lage-flaechen'];
   let objektKlick: ((treffer: string[], point: GeoPoint) => void) | null = null;
   map.on('click', (event) => {
     const vorhanden = ANTIPPBAR.filter((id) => map.getLayer(id));

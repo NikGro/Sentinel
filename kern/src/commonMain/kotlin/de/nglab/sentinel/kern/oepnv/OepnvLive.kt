@@ -184,6 +184,23 @@ class OepnvLive {
 
     internal fun setzen(a: List<LiveAbschnitt>) { abschnitte = a }
 
+    /**
+     * Antworten des Servers übernehmen, wenn die Plattform selbst lädt (Sentinel Web): `fahrzeuge` aus
+     * `/api/v1/oepnv/live`, `halte` aus `/api/v1/oepnv/live/haltestellen` (oder `null` unterhalb von Zoom 14).
+     */
+    fun uebernehmen(fahrzeuge: kotlinx.serialization.json.JsonElement?, halteAntwort: kotlinx.serialization.json.JsonElement?) {
+        fahrzeuge?.let { f ->
+            runCatching {
+                val e = f.jsonObject
+                zuGross = e["zuGross"]?.jsonPrimitive?.boolean ?: false
+                abschnitte = json.decodeFromJsonElement(ListSerializer(LiveAbschnitt.serializer()), e["fahrzeuge"]!!)
+            }
+        } ?: run { abschnitte = emptyList(); zuGross = false }
+        halte = halteAntwort?.let { h ->
+            runCatching { json.decodeFromJsonElement(ListSerializer(LiveHalt.serializer()), h.jsonObject["haltestellen"]!!) }.getOrDefault(halte)
+        } ?: emptyList()
+    }
+
     fun leeren() {
         abschnitte = emptyList(); halte = emptyList(); zuGross = false
     }

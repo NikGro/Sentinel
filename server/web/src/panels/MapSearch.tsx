@@ -1,6 +1,6 @@
 import { useSignal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
-import { mapCenter } from '../map';
+import { linienFilter, mapCenter, oepnvLive } from '../map';
 import { lagekern, kernStand } from '../map/kern';
 import { api, focusRequest, selectedObject } from '../store';
 
@@ -10,6 +10,19 @@ interface PlaceHit {
   untertitel: string;
   punkt: { lat: number; lon: number };
   art: string;
+}
+
+interface LineHit {
+  name: string;
+  typ: string;
+  farbe: string;
+}
+
+interface StopHit {
+  name: string;
+  lat: number;
+  lon: number;
+  meter: number;
 }
 
 interface ObjectHit {
@@ -44,13 +57,25 @@ export function MapSearch() {
   const listening = useSignal(false);
   const open = useSignal(false);
   void kernStand.value;
+  const stops = useSignal<StopHit[]>([]);
   const objects: ObjectHit[] = text.value.trim() ? (JSON.parse(lagekern.objektsuche(text.value, Date.now())) as ObjectHit[]) : [];
+  // Bus und Bahn wie in den Apps: Linien im Live-Ausschnitt (filtern), Haltestellen aus der Haltestellensuche.
+  const lines: LineHit[] = oepnvLive.value && text.value.trim() ? (JSON.parse(lagekern.liveLinien(text.value)) as LineHit[]) : [];
 
   useEffect(() => {
     places.value = [];
+    stops.value = [];
     error.value = null;
     const q = text.value.trim();
     if (q.length < 2) return;
+    if (q.length >= 3) {
+      const sp = new URLSearchParams({ q });
+      const c = mapCenter();
+      if (c) sp.set('lat', String(c.lat)), sp.set('lon', String(c.lon));
+      void api<{ haltestellen: StopHit[] }>(`/api/v1/oepnv/haltestellen/suche?${sp}`)
+        .then((r) => (stops.value = r.haltestellen.slice(0, 5)))
+        .catch(() => undefined);
+    }
     const t = window.setTimeout(async () => {
       const params = new URLSearchParams({ q });
       const c = mapCenter();
@@ -102,6 +127,11 @@ export function MapSearch() {
           </button>
         )}
       </div>
+      {linienFilter.value && (
+        <button class="chip on" title="Linienfilter aufheben" onClick={() => (linienFilter.value = null)}>
+          Linie {linienFilter.value} ✕
+        </button>
+      )}
       {show && (
         <ul class="map-search-results">
           {objects.map((o) => (
@@ -121,6 +151,32 @@ export function MapSearch() {
               </button>
             </li>
           ))}
+          {lines.map((l) => (
+            <li key={`linie:${l.name}`}>
+              <button
+                class="quiet"
+                onClick={() => {
+                  linienFilter.value = l.name;
+                  const m = lagekern.liveLinienMitte(l.name);
+                  if (m && m.length >= 2) go(m[0]!, m[1]!);
+                  else open.value = false;
+                }}
+              >
+                <span>
+                  <b style={{ color: l.farbe || undefined }}>{l.name}</b> <small>Linie, live filtern</small>
+                </span>
+              </button>
+            </li>
+          ))}
+          {stops.value.map((h) => (
+            <li key={`halt:${h.name}:${h.lat}`}>
+              <button class="quiet" onClick={() => go(h.lat, h.lon)}>
+                <span>
+                  <b>{h.name}</b> <small>Haltestelle{h.meter > 0 ? `, ${h.meter < 1000 ? `${Math.round(h.meter)} m` : `${(h.meter / 1000).toFixed(1).replace('.', ',')} km`}` : ''}</small>
+                </span>
+              </button>
+            </li>
+          ))}
           {places.value.map((p) => (
             <li key={p.id}>
               <button class="quiet" onClick={() => go(p.punkt.lat, p.punkt.lon)}>
@@ -131,7 +187,7 @@ export function MapSearch() {
             </li>
           ))}
           {error.value && <li class="error">{error.value}</li>}
-          {objects.length === 0 && places.value.length === 0 && !error.value && <li class="hint">Keine Treffer.</li>}
+          {objects.length === 0 && lines.length === 0 && stops.value.length === 0 && places.value.length === 0 && !error.value && <li class="hint">Keine Treffer.</li>}
         </ul>
       )}
     </div>
