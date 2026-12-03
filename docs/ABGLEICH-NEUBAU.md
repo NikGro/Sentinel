@@ -42,6 +42,9 @@ Bedienung geprüft ist noch nichts davon; dafür braucht es den Server mit den n
   Mobilfunk, Satelliten, Zündung, Strom, Alarm), Umbenennen, Zuordnungen, Befehle über die Datenverbindung
   (Intervall, Alarm scharf/unscharf, eigener H02-Befehl), letzte Nachrichten, Löschen. Markierungen lassen sich
   einem Tracker zuordnen. SMS-Befehle bleiben weg (in 0.18 auf Wunsch entfernt).
+- Verwaltung unter Mehr: Zugangscode (anzeigen, erneuern), Geräte (sperren), Tracker übernehmen (unbekannte
+  SinoTrack, PAJ-Konto verbinden/entfernen, Geräte abrufen), Ebenen (laden, zurückziehen, löschen), Argus-Import
+  als Paket, Bestreifung bzw. Lage zurücksetzen.
 
 ## Offen (nach Wichtigkeit)
 
@@ -55,8 +58,6 @@ Bedienung geprüft ist noch nichts davon; dafür braucht es den Server mit den n
 17. Linien- und Haltestellensuche in der Live-Ansicht (ÖPNV-Strecke im Editor ist fertig).
 
 **Verlauf, Tracker, Verwaltung**
-23. Verwaltung in der App: Geräte und Zugangscode, PAJ-Konto, Ebenen, Argus-Import, Lage zurücksetzen
-    (heute in Sentinel Web vorhanden).
 
 **Bewusst nicht**
 - Chat (in der alten App ausgeblendet), Demo-Lage, Entwickler-Kamera-Overlay.

@@ -231,6 +231,21 @@ class Api(private val client: HttpClient, val server: String, private val token:
 
     suspend fun trackerZustand(id: String): JsonElement = element(HttpMethod.Get, "api/v1/trackers/$id/status")
     suspend fun trackerBefehl(id: String, befehl: JsonElement): JsonElement = element(HttpMethod.Post, "api/v1/trackers/$id/befehl") { jsonInhalt(befehl) }
+
+    // Verwaltung (wie in Sentinel Web)
+
+    suspend fun verwaltungStand(): JsonElement = element(HttpMethod.Get, "api/v1/admin/status")
+    suspend fun zugangscodeErneuern(): JsonElement = element(HttpMethod.Post, "api/v1/admin/zugangscode")
+    suspend fun geraetSperren(id: String) { anfrage(HttpMethod.Post, "api/v1/admin/geraete/${id.encodeURLPathPart()}/sperren") }
+    suspend fun pajVerbinden(email: String, passwort: String) {
+        anfrage(HttpMethod.Put, "api/v1/admin/paj") { jsonInhalt(buildJsonObject { put("email", email); put("passwort", passwort) }) }
+    }
+    suspend fun pajTrennen() { anfrage(HttpMethod.Delete, "api/v1/admin/paj") }
+    suspend fun pajGeraete(): JsonElement = element(HttpMethod.Get, "api/v1/admin/paj/geraete")
+    suspend fun argusImport(projekt: String, datum: String, vonStunde: Int, bisStunde: Int, top: Int): JsonElement =
+        element(HttpMethod.Post, "api/v1/admin/argus/import") {
+            jsonInhalt(buildJsonObject { put("projekt", projekt); put("datum", datum); put("vonStunde", vonStunde); put("bisStunde", bisStunde); put("top", top) })
+        }
 }
 
 /** Beschriftung eines Straßenbilds: Quelle, Aufnahmedatum, Urheber (Pflichtangabe der offenen Quellen). */

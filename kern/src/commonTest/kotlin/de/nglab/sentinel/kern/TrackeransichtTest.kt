@@ -47,3 +47,20 @@ class TrackeransichtTest {
         assertEquals("Neu", Trackeransicht.umbenannt(sino, "  Neu ")?.name)
     }
 }
+
+class ZentraleTest {
+    @Test
+    fun uebernehmenNurNeue() {
+        val stand = de.nglab.sentinel.kern.lage.LageStand(
+            ichId = "ich",
+            tracker = mapOf("t" to Versioniert("t", data = Tracker("A", "paj", "111"))),
+        )
+        val neu = de.nglab.sentinel.kern.lage.Zentrale.pajNeu(stand, listOf(de.nglab.sentinel.kern.lage.PajGeraet("111", "A"), de.nglab.sentinel.kern.lage.PajGeraet("222", "")))
+        assertEquals(listOf("222"), neu.map { it.kennung })
+        assertEquals("PAJ 222", de.nglab.sentinel.kern.lage.Zentrale.pajTracker(neu[0]).name)
+        val p = de.nglab.sentinel.kern.lage.ArgusProjekt("hh", listOf("2026-12-03"))
+        assertEquals(null, de.nglab.sentinel.kern.lage.Zentrale.argusFehlt(p, "2026-12-03", 8, 20))
+        assertEquals("„Von“ muss vor „bis“ liegen.", de.nglab.sentinel.kern.lage.Zentrale.argusFehlt(p, "2026-12-03", 21, 20))
+        assertEquals("2026-01-05", de.nglab.sentinel.kern.lage.Zentrale.isoDatum(2026, 1, 5))
+    }
+}

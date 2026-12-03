@@ -49,6 +49,15 @@ struct Mehr: View {
                 }
                 Section {
                     NavigationLink {
+                        ZentraleAnsicht()
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Verwaltung")
+                            Text("Geräte und Zugangscode, Tracker übernehmen, Ebenen, Argus, Lage abschließen")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    NavigationLink {
                         TrackerListe()
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {

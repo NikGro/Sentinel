@@ -54,6 +54,7 @@ fun Mehr(modell: AppModell, stand: LageStand, hauptmenue: () -> Unit) {
     // Unterseiten: "tracker" (Liste) bzw. "tracker:<id>" (ein Tracker).
     var seite by remember { mutableStateOf<String?>(null) }
     when {
+        seite == "verwaltung" -> { ZentraleAnsicht(modell, stand) { seite = null }; return }
         seite == "tracker" -> { TrackerListe(stand, { seite = null }) { seite = "tracker:$it" }; return }
         seite?.startsWith("tracker:") == true -> { TrackerDetail(modell, stand, seite!!.removePrefix("tracker:")) { seite = "tracker" }; return }
     }
@@ -102,6 +103,13 @@ fun Mehr(modell: AppModell, stand: LageStand, hauptmenue: () -> Unit) {
                     headlineContent = { Text("Tracker") },
                     supportingContent = { Text(if (stand.tracker.isEmpty()) "Keine angelegt" else "${stand.tracker.size} angelegt · Zustand, Befehle, Zuordnung") },
                     modifier = Modifier.clickable { seite = "tracker" },
+                )
+            }
+            item {
+                ListItem(
+                    headlineContent = { Text("Verwaltung") },
+                    supportingContent = { Text("Geräte und Zugangscode, Tracker übernehmen, Ebenen, Argus, Lage abschließen") },
+                    modifier = Modifier.clickable { seite = "verwaltung" },
                 )
             }
             item { HorizontalDivider() }

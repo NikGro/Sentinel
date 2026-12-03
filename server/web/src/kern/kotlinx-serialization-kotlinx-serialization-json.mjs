@@ -3819,15 +3819,15 @@ function error(_this__u8e3s4, element) {
   _init_properties_JsonElement_kt__7cbdc2();
   throw IllegalArgumentException.v('Element ' + toString(getKClassFromExpression(_this__u8e3s4)) + ' is not a ' + element);
 }
+function parseLongImpl(_this__u8e3s4) {
+  _init_properties_JsonElement_kt__7cbdc2();
+  return StringJsonLexer_0(Default_getInstance(), _this__u8e3s4.y18()).d19();
+}
 function JsonPrimitive_2(value) {
   _init_properties_JsonElement_kt__7cbdc2();
   if (value == null)
     return JsonNull_getInstance();
   return new JsonLiteral(value, false);
-}
-function parseLongImpl(_this__u8e3s4) {
-  _init_properties_JsonElement_kt__7cbdc2();
-  return StringJsonLexer_0(Default_getInstance(), _this__u8e3s4.y18()).d19();
 }
 function get_float(_this__u8e3s4) {
   _init_properties_JsonElement_kt__7cbdc2();
@@ -4024,16 +4024,6 @@ function InvalidFloatingPointEncoded(value, key) {
 function access$nonFiniteFpMessage$tJsonExceptionsKt(value, key) {
   return nonFiniteFpMessage(value, key);
 }
-function formatEncodingException(shortMessage, hint) {
-  var tmp;
-  // Inline function 'kotlin.text.isNullOrBlank' call
-  if (hint == null || isBlank(hint)) {
-    tmp = '';
-  } else {
-    tmp = '\n' + hint;
-  }
-  return shortMessage + tmp;
-}
 function formatDecodingException(offset, shortMessage, path, hint, input) {
   // Inline function 'kotlin.text.buildString' call
   // Inline function 'kotlin.apply' call
@@ -4070,6 +4060,16 @@ function decodingExceptionOf_0(_this__u8e3s4, shortMessage, offset, path, hint, 
   }
   var inputValue = tmp;
   return JsonDecodingException.i1a(formatDecodingException(offset, shortMessage, path, hint, inputValue), shortMessage, offset, path, inputValue, hint);
+}
+function formatEncodingException(shortMessage, hint) {
+  var tmp;
+  // Inline function 'kotlin.text.isNullOrBlank' call
+  if (hint == null || isBlank(hint)) {
+    tmp = '';
+  } else {
+    tmp = '\n' + hint;
+  }
+  return shortMessage + tmp;
 }
 function get_JsonDeserializationNamesKey() {
   _init_properties_JsonNamesMap_kt__cbbp0k();
