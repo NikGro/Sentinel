@@ -5078,6 +5078,9 @@ function coerceIn_0(_this__u8e3s4, minimumValue, maximumValue) {
 function coerceAtLeast_0(_this__u8e3s4, minimumValue) {
   return compare(_this__u8e3s4, minimumValue) < 0 ? minimumValue : _this__u8e3s4;
 }
+function coerceAtMost(_this__u8e3s4, maximumValue) {
+  return _this__u8e3s4 > maximumValue ? maximumValue : _this__u8e3s4;
+}
 function coerceAtLeast_1(_this__u8e3s4, minimumValue) {
   return _this__u8e3s4 < minimumValue ? minimumValue : _this__u8e3s4;
 }
@@ -5089,9 +5092,6 @@ function coerceIn_1(_this__u8e3s4, minimumValue, maximumValue) {
   if (_this__u8e3s4 > maximumValue)
     return maximumValue;
   return _this__u8e3s4;
-}
-function coerceAtMost(_this__u8e3s4, maximumValue) {
-  return _this__u8e3s4 > maximumValue ? maximumValue : _this__u8e3s4;
 }
 function contains_1(_this__u8e3s4, value) {
   // Inline function 'kotlin.let' call
@@ -9712,6 +9712,29 @@ function split_0(_this__u8e3s4, delimiter, ignoreCase, limit) {
 function substring_1(_this__u8e3s4, range) {
   return toString_1(charSequenceSubSequence(_this__u8e3s4, range.hf(), range.if() + 1 | 0));
 }
+function trim(_this__u8e3s4) {
+  // Inline function 'kotlin.text.trim' call
+  var startIndex = 0;
+  var endIndex = charSequenceLength(_this__u8e3s4) - 1 | 0;
+  var startFound = false;
+  $l$loop: while (startIndex <= endIndex) {
+    var index = !startFound ? startIndex : endIndex;
+    var p0 = charSequenceGet(_this__u8e3s4, index);
+    var match = isWhitespace(p0);
+    if (!startFound) {
+      if (!match)
+        startFound = true;
+      else
+        startIndex = startIndex + 1 | 0;
+    } else {
+      if (!match)
+        break $l$loop;
+      else
+        endIndex = endIndex - 1 | 0;
+    }
+  }
+  return charSequenceSubSequence(_this__u8e3s4, startIndex, endIndex + 1 | 0);
+}
 var State_instance;
 function State_getInstance() {
   return State_instance;
@@ -12531,6 +12554,7 @@ export {
   isBooleanArray as isBooleanArray35llghle4c6w1,
   isByteArray as isByteArray4nnzfn1x4o3w,
   isCharArray as isCharArray21auq5hbrg68m,
+  isCharSequence as isCharSequence1ju9jr1w86plq,
   isDoubleArray as isDoubleArray1wyh4nyf7pjxn,
   isFloatArray as isFloatArrayjjscnqphw92j,
   isIntArray as isIntArrayeijsubfngq38,
@@ -12596,6 +12620,7 @@ export {
   toULong as toULong266mnyksbttkw,
   toUShort as toUShort7yqspfnhrot4,
   trimIndent as trimIndent1qytc1wvt8suh,
+  trim as trim11nh7r46at6sx,
   Duration as Duration5ynfiptaqcrg,
   Instant as Instant2s2zyzgfc4947,
   Uuid as Uuid1zxgztb7abqxx,

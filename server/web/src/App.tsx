@@ -7,6 +7,7 @@ import { LagePanel } from './panels/LagePanel';
 import { LayersPanel } from './panels/LayersPanel';
 import { MapToolbar, ObjectEditor } from './panels/MapTools';
 import { TransitRouteEditor } from './panels/TransitRoute';
+import { MapSearch } from './panels/MapSearch';
 import { SystemPanel } from './panels/SystemPanel';
 import { TargetsPanel } from './panels/TargetsPanel';
 import { TeamPanel } from './panels/TeamPanel';
@@ -140,6 +141,7 @@ function Console() {
       <main class="map-area">
         <div ref={mapRef} class="map" />
         <AreaBar />
+        <MapSearch />
         <MapLayers />
         <ObjectEditor />
         <TransitRouteEditor />

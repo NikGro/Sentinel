@@ -82,6 +82,22 @@ class WebLage {
         }.toString()
     }
 
+    /**
+     * Objekte der Lage für die Suche (wie in den Apps) als JSON-Liste:
+     * [{ schluessel, titel, art, live, ort: [lat, lon] | null }].
+     */
+    fun objektsuche(text: String, jetztMs: Double): String = kotlinx.serialization.json.buildJsonArray {
+        de.nglab.sentinel.kern.lage.Objektsuche.treffer(lage.stand.value, text, jetztMs.toLong()).forEach { t ->
+            add(buildJsonObject {
+                put("schluessel", t.objekt.schluessel)
+                put("titel", t.titel)
+                put("art", t.art)
+                put("live", t.live)
+                put("ort", t.punkt?.let { buildJsonArray { add(JsonPrimitive(it.lat)); add(JsonPrimitive(it.lon)) } } ?: kotlinx.serialization.json.JsonNull)
+            })
+        }
+    }.toString()
+
     /** Takt-Auswahl des Streckeneditors (Minuten, 0 = Einzelfahrt) und ihre Beschriftung. */
     val streckenTakte: Array<Int> get() = Streckeneditor.takte.toTypedArray()
     fun streckenTaktText(minuten: Int): String = Streckeneditor.taktText(minuten)

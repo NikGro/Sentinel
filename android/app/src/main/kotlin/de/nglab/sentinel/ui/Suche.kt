@@ -39,6 +39,13 @@ import de.nglab.sentinel.kern.lage.LageStand
 import de.nglab.sentinel.kern.modell.GeoPunkt
 import de.nglab.sentinel.kern.netz.Suchtreffer
 import kotlinx.coroutines.delay
+import de.nglab.sentinel.kern.lage.Objektsuche
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.speech.RecognizerIntent
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.ui.platform.LocalContext
 
 /** Was die Suche zurückgibt: ein Ort (Anschrift, Kreuzung, Einrichtung) oder ein Objekt der Lage. */
 sealed interface Suchergebnis {
@@ -69,7 +76,13 @@ fun Suche(modell: AppModell, stand: LageStand, schliessen: () -> Unit, waehlen: 
             .onFailure { fehler = it.message }
     }
 
-    val objekte = remember(text, stand) { objektTreffer(stand, text) }
+    val objekte = remember(text, stand) { Objektsuche.treffer(stand, text, System.currentTimeMillis()) }
+    // Spracheingabe (Spracherkennung des Systems, Deutsch)
+    val sprache = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { text = it }
+    }
+    val kontext = LocalContext.current
+    val spracheMoeglich = remember { RecognizerIntent.ACTION_RECOGNIZE_SPEECH.let { a -> android.content.Intent(a).resolveActivity(kontext.packageManager) != null } }
 
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -77,16 +90,33 @@ fun Suche(modell: AppModell, stand: LageStand, schliessen: () -> Unit, waehlen: 
             onValueChange = { text = it },
             placeholder = { Text("Adresse, Kreuzung, Ort oder Objekt") },
             leadingIcon = { Icon(Icons.Filled.Search, null) },
-            trailingIcon = { IconButton(onClick = { if (text.isEmpty()) schliessen() else text = "" }) { Icon(Icons.Filled.Close, "Leeren") } },
+            trailingIcon = {
+                Row {
+                    if (spracheMoeglich) IconButton(onClick = {
+                        sprache.launch(
+                            android.content.Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "de-DE")
+                                .putExtra(RecognizerIntent.EXTRA_PROMPT, "Adresse, Kreuzung oder Objekt"),
+                        )
+                    }) { Icon(Icons.Filled.Mic, "Spracheingabe") }
+                    IconButton(onClick = { if (text.isEmpty()) schliessen() else text = "" }) { Icon(Icons.Filled.Close, "Leeren") }
+                }
+            },
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(16.dp).focusRequester(fokus),
         )
         LazyColumn(Modifier.fillMaxSize()) {
             if (objekte.isNotEmpty()) {
                 item { Text("In der Lage", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
-                items(objekte, key = { it.first.objekt.schluessel }) { (e, titel) ->
-                    ListItem(headlineContent = { Text(titel) }, supportingContent = { Text(artTitel(e.objekt.art)) },
-                        leadingContent = { Icon(Icons.Filled.Place, null) }, modifier = Modifier.clickable { waehlen(e) })
+                items(objekte, key = { it.objekt.schluessel }) { t ->
+                    ListItem(
+                        headlineContent = { Text(t.titel) },
+                        supportingContent = { Text(t.art) },
+                        leadingContent = { Icon(Icons.Filled.Place, null) },
+                        trailingContent = { if (t.live) LiveKennzeichen() },
+                        modifier = Modifier.clickable { waehlen(Suchergebnis.Objekt(t.objekt, t.punkt)) },
+                    )
                 }
                 item { HorizontalDivider() }
             }
@@ -111,32 +141,10 @@ fun Suche(modell: AppModell, stand: LageStand, schliessen: () -> Unit, waehlen: 
     }
 }
 
-private fun artTitel(a: Objektart) = when (a) {
-    Objektart.Kraft -> "Fahnder"
-    Objektart.Fahrzeug -> "Fahrzeug"
-    Objektart.Ziel -> "Ziel"
-    else -> "Markierung"
-}
-
-/** Objekte der Lage, die zur Eingabe passen; die A-Position steht immer oben. */
-private fun objektTreffer(stand: LageStand, text: String): List<Pair<Suchergebnis.Objekt, String>> {
-    val t = text.trim().lowercase()
-    val jetzt = System.currentTimeMillis()
-    val ergebnis = ArrayList<Pair<Suchergebnis.Objekt, String>>()
-    stand.aHalter?.let { a ->
-        if (t.isEmpty() || "a-position".contains(t) || a.data.spitzname.lowercase().contains(t)) {
-            ergebnis += Suchergebnis.Objekt(KartenObjekt(Objektart.Kraft, a.id), stand.positionen[a.id]?.punkt) to "A-Position (${a.data.spitzname})"
-        }
+/** Kennzeichen „live“ für bewegte Treffer (Position wird laufend nachgeführt). */
+@Composable
+fun LiveKennzeichen() {
+    androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0xFF34C759), contentColor = androidx.compose.ui.graphics.Color.White, shape = androidx.compose.foundation.shape.RoundedCornerShape(6.dp)) {
+        Text(Objektsuche.LIVE_TEXT, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
     }
-    if (t.isEmpty()) return ergebnis
-    for (f in stand.aktiveKraefte) if (f.id != stand.einsatz.a?.memberId && f.data.spitzname.lowercase().contains(t)) {
-        ergebnis += Suchergebnis.Objekt(KartenObjekt(Objektart.Kraft, f.id), stand.positionen[f.id]?.punkt) to f.data.spitzname
-    }
-    for (z in stand.zieleSortiert) if (z.data.anzeigename.lowercase().contains(t) || z.data.kennzeichen.lowercase().contains(t)) {
-        ergebnis += Suchergebnis.Objekt(KartenObjekt(Objektart.Ziel, z.id), stand.ortung(z, jetzt, 0)?.punkt) to z.data.anzeigename
-    }
-    for (m in stand.sichtbareMarkierungen(jetzt, emptySet())) if (m.data.titel.isNotBlank() && m.data.titel.lowercase().contains(t)) {
-        ergebnis += Suchergebnis.Objekt(KartenObjekt(Objektart.Markierung, m.id), m.data.anker) to m.data.titel
-    }
-    return ergebnis.take(8)
 }

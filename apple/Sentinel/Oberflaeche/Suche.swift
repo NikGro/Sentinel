@@ -18,27 +18,26 @@ struct Suche: View {
     @State private var fehler: String?
     @FocusState private var fokus: Bool
 
-    private struct Objekttreffer: Identifiable {
-        let objekt: KartenObjekt
-        let punkt: GeoPunkt?
-        let titel: String
-        let art: String
-        var id: String { objekt.schluessel }
-    }
+    @State private var sprache = Spracheingabe()
 
     var body: some View {
         NavigationStack {
             List {
-                let objekte = objektTreffer()
+                let objekte = Objektsuche.shared.treffer(stand: modell.stand, text: text, jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000), hoechstens: 8)
                 if !objekte.isEmpty {
                     Section("In der Lage") {
-                        ForEach(objekte) { t in
+                        ForEach(objekte, id: \.objekt.schluessel) { t in
                             Button {
                                 waehlen(.objekt(t.objekt, t.punkt))
                                 schliessen()
                             } label: {
-                                Label { VStack(alignment: .leading) { Text(t.titel).foregroundStyle(.primary); Text(t.art).font(.caption).foregroundStyle(.secondary) } }
-                                    icon: { Image(systemName: "mappin.circle.fill") }
+                                Label {
+                                    HStack {
+                                        VStack(alignment: .leading) { Text(t.titel).foregroundStyle(.primary); Text(t.art).font(.caption).foregroundStyle(.secondary) }
+                                        Spacer()
+                                        if t.live { LiveKennzeichen() }
+                                    }
+                                } icon: { Image(systemName: "mappin.circle.fill") }
                             }
                         }
                     }
@@ -58,7 +57,7 @@ struct Suche: View {
                         }
                     }
                 } footer: {
-                    if let fehler { Text(fehler).foregroundStyle(.red) }
+                    if let fehler = fehler ?? sprache.fehler { Text(fehler).foregroundStyle(.red) }
                 }
             }
             .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: "Adresse, Kreuzung, Ort oder Objekt")
@@ -66,9 +65,18 @@ struct Suche: View {
             .navigationTitle("Suchen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen") { schliessen() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Schließen") { sprache.stoppen(); schliessen() } }
+                if sprache.verfuegbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(sprache.hoert ? "Zuhören beenden" : "Spracheingabe", systemImage: sprache.hoert ? "mic.fill" : "mic") {
+                            sprache.umschalten { text = $0 }
+                        }
+                        .tint(sprache.hoert ? .red : .accentColor)
+                    }
+                }
             }
             .onAppear { fokus = true }
+            .onDisappear { sprache.stoppen() }
             .task(id: text) {
                 orte = []
                 fehler = nil
@@ -89,27 +97,5 @@ struct Suche: View {
         case "poi": "building.2.fill"
         default: "mappin.circle"
         }
-    }
-
-    /// Objekte der Lage, die zur Eingabe passen; die A-Position steht immer oben.
-    private func objektTreffer() -> [Objekttreffer] {
-        let stand = modell.stand
-        let t = text.trimmingCharacters(in: .whitespaces).lowercased()
-        let jetzt = Int64(Date.now.timeIntervalSince1970 * 1000)
-        var ergebnis: [Objekttreffer] = []
-        if let a = stand.aHalter, t.isEmpty || "a-position".contains(t) || a.data.spitzname.lowercased().contains(t) {
-            ergebnis.append(Objekttreffer(objekt: KartenObjekt(art: .kraft, id: a.id), punkt: stand.positionen[a.id]?.punkt, titel: "A-Position (\(a.data.spitzname))", art: "Fahnder"))
-        }
-        guard !t.isEmpty else { return ergebnis }
-        for f in stand.aktiveKraefte where f.id != stand.einsatz.a?.memberId && f.data.spitzname.lowercased().contains(t) {
-            ergebnis.append(Objekttreffer(objekt: KartenObjekt(art: .kraft, id: f.id), punkt: stand.positionen[f.id]?.punkt, titel: f.data.spitzname, art: "Fahnder"))
-        }
-        for z in stand.zieleSortiert where z.data.anzeigename.lowercased().contains(t) || z.data.kennzeichen.lowercased().contains(t) {
-            ergebnis.append(Objekttreffer(objekt: KartenObjekt(art: .ziel, id: z.id), punkt: stand.ortung(ziel: z, jetztMs: jetzt, tiefe: 0)?.punkt, titel: z.data.anzeigename, art: "Ziel"))
-        }
-        for m in stand.sichtbareMarkierungen(jetztMs: jetzt, ausgeblendeteEbenen: []) where !m.data.titel.isEmpty && m.data.titel.lowercased().contains(t) {
-            ergebnis.append(Objekttreffer(objekt: KartenObjekt(art: .markierung, id: m.id), punkt: m.data.anker, titel: m.data.titel, art: "Markierung"))
-        }
-        return Array(ergebnis.prefix(8))
     }
 }

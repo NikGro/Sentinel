@@ -13,6 +13,7 @@ export declare class WebLage {
     tippen(treffer: Array<string>, jetztMs: number): Nullable<string>;
     get quelleOepnvFahrzeuge(): string;
     kurzinfo(schluessel: string, jetztMs: number): Nullable<string>;
+    objektsuche(text: string, jetztMs: number): string;
     get streckenTakte(): Array<number>;
     streckenTaktText(minuten: number): string;
     streckenStart(linie: string, lat: number, lon: number, mitOrt: boolean): number;

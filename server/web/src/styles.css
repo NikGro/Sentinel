@@ -1359,3 +1359,12 @@ pre {
 .route-hits { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; }
 .route-hits button { width: 100%; text-align: left; }
 .route-hits small { opacity: 0.7; }
+
+/* Suche über der Karte (links oben), Treffer darunter. */
+.map-search { position: absolute; z-index: 6; top: 10px; left: 10px; width: min(360px, calc(100% - 32px)); }
+.map-search-field { display: flex; gap: 4px; background: var(--panel, #fff); border-radius: 12px; padding: 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
+.map-search-field input { flex: 1; border: none; background: transparent; }
+.map-search-results { list-style: none; margin: 6px 0 0; padding: 4px; max-height: 50vh; overflow-y: auto; background: var(--panel, #fff); border-radius: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
+.map-search-results button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; }
+.map-search-results small { opacity: 0.7; }
+.live-tag { background: #34c759; color: #fff; border-radius: 6px; padding: 1px 6px; font-size: 11px; font-weight: 600; }
