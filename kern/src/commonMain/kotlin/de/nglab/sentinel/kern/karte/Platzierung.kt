@@ -42,12 +42,18 @@ sealed interface Anlegbar {
         override val symbol: Symbol get() = Symbol.Verlauf
     }
 
+    /** Linie aus dem eigenen Bereich als Strecke mit Fahrzeug(en) anlegen (Editor statt Platzieren; `Streckeneditor`). */
+    data object OepnvStrecke : Anlegbar {
+        override val titel: String get() = "ÖPNV-Strecke"
+        override val symbol: Symbol get() = Symbol.Bahn
+    }
+
     companion object {
         /** Reihenfolge im Plus-Menü (gleich auf allen Plattformen): Ziele, dann Markierungen. */
         val ziele: List<Anlegbar> = Zielart.entries.map { NeuesZiel(it) }
         val markierungen: List<Anlegbar> = listOf(
             Form.Marker, Form.Text, Form.Fahndungsraum, Form.Kreis, Form.Linie, Form.Pfeil, Form.Flaeche, Form.Haltestellen, Form.Geofence,
-        ).map { NeueForm(it) } + Standortspur
+        ).map { NeueForm(it) } + OepnvStrecke + Standortspur
         val alle: List<Anlegbar> = ziele + markierungen
     }
 }
@@ -176,7 +182,7 @@ data class Platzierung(val zweck: Zweck, val punkte: List<GeoPunkt> = emptyList(
                 is Anlegbar.NeuesZiel -> Ergebnis.NeuesZiel(
                     Ziel(art = was.art, quelle = Standortquelle.Hand, standort = ZeitPunkt(punkte[0].lat, punkte[0].lon, jetztMs)),
                 )
-                Anlegbar.Standortspur -> null
+                Anlegbar.Standortspur, Anlegbar.OepnvStrecke -> null
             }
             is Zweck.Verschieben -> markierung?.let { Ergebnis.Verschoben(z.markierungId, verschieben(it, punkte[0])) }
             is Zweck.ZielOrt -> ziel?.let {

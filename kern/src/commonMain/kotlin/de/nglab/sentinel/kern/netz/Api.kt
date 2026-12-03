@@ -13,6 +13,7 @@ import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
+import io.ktor.http.encodeURLPathPart
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.serialization.KSerializer
@@ -208,6 +209,11 @@ class Api(private val client: HttpClient, val server: String, private val token:
         parameter("q", text)
         nahe?.let { parameter("lat", it.lat); parameter("lon", it.lon) }
     }
+    suspend fun oepnvLinien(text: String, nahe: GeoPunkt?): JsonElement = element(HttpMethod.Get, "api/v1/oepnv/linien") {
+        parameter("q", text)
+        nahe?.let { parameter("lat", it.lat); parameter("lon", it.lon) }
+    }
+    suspend fun oepnvLinie(id: String): JsonElement = element(HttpMethod.Get, "api/v1/oepnv/linien/${id.encodeURLPathPart()}")
     suspend fun oepnvVerbindung(von: GeoPunkt, nach: GeoPunkt): JsonElement = element(HttpMethod.Get, "api/v1/oepnv/verbindung") {
         parameter("vonLat", von.lat); parameter("vonLon", von.lon); parameter("nachLat", nach.lat); parameter("nachLon", nach.lon)
     }

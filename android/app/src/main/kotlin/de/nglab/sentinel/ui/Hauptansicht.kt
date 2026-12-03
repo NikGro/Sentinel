@@ -230,8 +230,8 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
 
     // Sonderbereich: dauerhafte Orte bearbeiten bzw. Paket vorbereiten (gelbe Leiste, kein Einsatzbetrieb)
     val dauerhaftOffen by modell.dauerhaftOffen.collectAsStateWithLifecycle()
-    val bereich = Sonderbereich.aktuell(stand, dauerhaftOffen)
-    val einsatz = Sonderbereich.einsatzbetrieb(bereich)
+    val sonderbereich = Sonderbereich.aktuell(stand, dauerhaftOffen)
+    val einsatz = Sonderbereich.einsatzbetrieb(sonderbereich)
 
     var sichtungsfrage by remember { mutableStateOf<Platzierung.Ergebnis.Verschoben?>(null) }
     sichtungsfrage?.let { e ->
@@ -275,7 +275,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
         steuerung.markieren(null)
         val p = Platzierung.anlegen(was, ort)
         // Einzelner Ort schon bekannt (Suchtreffer): direkt weiter, sonst Platzierungsmodus.
-        if (ort != null && !p.mehrpunkt) ergebnis(p.bestaetigen(System.currentTimeMillis(), Sonderbereich.zielEbene(stand, bereich))) else platzierung = p
+        if (ort != null && !p.mehrpunkt) ergebnis(p.bestaetigen(System.currentTimeMillis(), Sonderbereich.zielEbene(stand, sonderbereich))) else platzierung = p
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -307,7 +307,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
                     platzierung = null
                     val z = p.zweck
                     ergebnis(p.bestaetigen(
-                        System.currentTimeMillis(), Sonderbereich.zielEbene(stand, bereich),
+                        System.currentTimeMillis(), Sonderbereich.zielEbene(stand, sonderbereich),
                         markierung = (z as? Platzierung.Zweck.Verschieben)?.let { stand.markierungen[it.markierungId]?.data },
                         ziel = (z as? Platzierung.Zweck.ZielOrt)?.let { stand.ziele[it.zielId]?.data },
                     ))
@@ -316,9 +316,9 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
         }
 
         navi?.let { n -> if (platzierung == null) NaviLeisteOben(n) }
-        if (platzierung == null && navi == null) Sonderbereich.leiste(stand, bereich)?.let { text ->
-            Bereichsleiste(text, Sonderbereich.hinweis(bereich)) {
-                if (bereich == de.nglab.sentinel.kern.lage.Bereich.Paket) modell.lage.instanzWechseln(Sonderbereich.zurueck(stand, modell.vorherigeInstanz))
+        if (platzierung == null && navi == null) Sonderbereich.leiste(stand, sonderbereich)?.let { text ->
+            Bereichsleiste(text, Sonderbereich.hinweis(sonderbereich)) {
+                if (sonderbereich == de.nglab.sentinel.kern.lage.Bereich.Paket) modell.lage.instanzWechseln(Sonderbereich.zurueck(stand, modell.vorherigeInstanz))
                 modell.dauerhaftOffen.value = false
             }
         }
@@ -475,7 +475,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
         ModalBottomSheet(onDismissRequest = { auswahl = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)) {
             val ort by modell.ort.collectAsStateWithLifecycle()
             val kontext = androidx.compose.ui.platform.LocalContext.current
-            Kurzuebersicht(modell, stand, a, ort?.let { GeoPunkt(it.lat, it.lon) }, live, bereich) { k, info ->
+            Kurzuebersicht(modell, stand, a, ort?.let { GeoPunkt(it.lat, it.lon) }, live, sonderbereich) { k, info ->
                 auswahl = null
                 when (k) {
                     Kurzaktion.Hinfuehren -> when (a.art) {
@@ -583,7 +583,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
 
     if (plus) {
         ModalBottomSheet(onDismissRequest = { plus = false; plusOrt = null; steuerung.markieren(null) }) {
-            PlusMenue(dauerhaftBearbeiten = if (bereich == de.nglab.sentinel.kern.lage.Bereich.Lage) ({ plus = false; plusOrt = null; steuerung.markieren(null); modell.dauerhaftOffen.value = true }) else null, waehlen = ::anlegen)
+            PlusMenue(dauerhaftBearbeiten = if (sonderbereich == de.nglab.sentinel.kern.lage.Bereich.Lage) ({ plus = false; plusOrt = null; steuerung.markieren(null); modell.dauerhaftOffen.value = true }) else null, waehlen = ::anlegen)
         }
     }
 
