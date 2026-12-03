@@ -59,6 +59,9 @@ struct NaviLeisteUnten: View {
     @Binding var sonderrechte: Bool
     var modusWaehlen: (Naviziel) -> Void = { _ in }
     var zielImOepnv = false
+    /// Zu Fuß bzw. im ÖPNV: Verbindungen mit Bus und Bahn statt Sonderrechte.
+    var busUndBahn: (() -> Void)?
+    var mitVerbindung = false
     let beenden: () -> Void
 
     var body: some View {
@@ -82,10 +85,16 @@ struct NaviLeisteUnten: View {
                     .accessibilityIdentifier("Navigation beenden")
             }
             HStack(spacing: 8) {
-                Toggle("Sonderrechte", isOn: $sonderrechte)
-                    .toggleStyle(.button)
-                    .buttonStyle(.glass)
-                    .tint(sonderrechte ? .red : .primary)
+                if let busUndBahn {
+                    Button("Bus und Bahn", systemImage: "tram.fill", action: busUndBahn)
+                        .buttonStyle(.glass)
+                        .tint(mitVerbindung ? .accentColor : .primary)
+                } else {
+                    Toggle("Sonderrechte", isOn: $sonderrechte)
+                        .toggleStyle(.button)
+                        .buttonStyle(.glass)
+                        .tint(sonderrechte ? .red : .primary)
+                }
                 // Bei bewegten Zielen: direkt, Vorlauf (Kreuzung davor) oder parallel (Nebenstrecke)
                 let basis = n.ziel.basis
                 if basis is NavizielAPosition || ((basis as? NavizielObjekt).map { ["kraft", "fahrzeug", "ziel"].contains($0.objekt.art.schluessel) } ?? false) {

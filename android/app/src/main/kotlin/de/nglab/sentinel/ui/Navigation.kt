@@ -110,7 +110,7 @@ fun NaviLeisteOben(n: Navistand) {
 
 /** Navi-Leiste unten: Ankunft, Restzeit, Entfernung, Sonderrechte, Beenden. */
 @Composable
-fun NaviLeisteUnten(n: Navistand, sonderrechte: Boolean, sonderrechteUmschalten: () -> Unit, modusWaehlen: (Naviziel) -> Unit, beenden: () -> Unit, zielImOepnv: Boolean = false) {
+fun NaviLeisteUnten(n: Navistand, sonderrechte: Boolean, sonderrechteUmschalten: () -> Unit, modusWaehlen: (Naviziel) -> Unit, beenden: () -> Unit, zielImOepnv: Boolean = false, busUndBahn: (() -> Unit)? = null, mitVerbindung: Boolean = false) {
     val f = n.fortschritt
     val jetzt = System.currentTimeMillis()
     Surface(shape = RoundedCornerShape(24.dp), tonalElevation = 3.dp, shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
@@ -133,7 +133,8 @@ fun NaviLeisteUnten(n: Navistand, sonderrechte: Boolean, sonderrechteUmschalten:
                 ) { Text("Beenden") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(selected = sonderrechte, onClick = sonderrechteUmschalten, label = { Text("Sonderrechte") })
+                if (busUndBahn != null) FilterChip(selected = mitVerbindung, onClick = busUndBahn, label = { Text("Bus und Bahn") })
+                else FilterChip(selected = sonderrechte, onClick = sonderrechteUmschalten, label = { Text("Sonderrechte") })
                 // Bei bewegten Zielen: direkt, Vorlauf (Kreuzung davor) oder parallel (Nebenstrecke)
                 val basis = n.ziel.basis
                 if (basis is Naviziel.APosition || (basis is Naviziel.Objekt && basis.objekt.art in listOf(Objektart.Kraft, Objektart.Fahrzeug, Objektart.Ziel))) {

@@ -157,6 +157,8 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
     var plusOrt by remember { mutableStateOf<GeoPunkt?>(null) }
     var streckeNahe by remember { mutableStateOf<GeoPunkt?>(null) }
     var streckeOffen by remember { mutableStateOf(false) }
+    var verbindungenOffen by remember { mutableStateOf(false) }
+    val verbindung by modell.verbindung.collectAsStateWithLifecycle()
     var platzierung by remember { mutableStateOf<Platzierung?>(null) }
     var editor by remember { mutableStateOf<Markierungsbearbeitung?>(null) }
     var neuesZiel by remember { mutableStateOf<Ziel?>(null) }
@@ -226,6 +228,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
     }
 
     fun naviBeenden() {
+        modell.verbindung.value = null
         modell.navigator.stoppen()
         steuerung.navigation(null)
     }
@@ -390,7 +393,9 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
                     sonderrechte = !sonderrechte
                     hinfuehren(n.ziel)
                 }, modusWaehlen = { hinfuehren(it) }, beenden = ::naviBeenden,
-                    zielImOepnv = de.nglab.sentinel.kern.navi.Navizielaufloesung.oepnvFahrzeug(n.ziel, stand) != null)
+                    zielImOepnv = de.nglab.sentinel.kern.navi.Navizielaufloesung.oepnvFahrzeug(n.ziel, stand) != null,
+                    busUndBahn = if (stand.ich?.data?.fortbewegung != de.nglab.sentinel.kern.modell.Fortbewegung.Fahrzeug) ({ verbindungenOffen = true }) else null,
+                    mitVerbindung = verbindung != null)
             }
         }
         verlauf?.let { v ->
@@ -593,6 +598,13 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
     if (plus) {
         ModalBottomSheet(onDismissRequest = { plus = false; plusOrt = null; steuerung.markieren(null) }) {
             PlusMenue(dauerhaftBearbeiten = if (sonderbereich == de.nglab.sentinel.kern.lage.Bereich.Lage) ({ plus = false; plusOrt = null; steuerung.markieren(null); modell.dauerhaftOffen.value = true }) else null, waehlen = ::anlegen)
+        }
+    }
+
+    if (verbindungenOffen) {
+        ModalBottomSheet(onDismissRequest = { verbindungenOffen = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            val ort by modell.ort.collectAsStateWithLifecycle()
+            VerbindungenAnsicht(modell, ort?.let { GeoPunkt(it.lat, it.lon) }, navi?.route?.lastOrNull()) { verbindungenOffen = false }
         }
     }
 

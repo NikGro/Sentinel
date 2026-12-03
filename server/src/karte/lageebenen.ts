@@ -113,14 +113,14 @@ export function lageEbenen(variante: Variante): Ebene[] {
       type: 'line',
       source: 's-route',
       layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': ['case', ['get', 'sonderrechte'], '#8E1B16', '#0A4FB0'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 7, 16, 14, 19, 26] },
+      paint: { 'line-color': ['case', ['has', 'farbe'], '#1C1C1E', ['get', 'sonderrechte'], '#8E1B16', '#0A4FB0'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 7, 16, 14, 19, 26] },
     },
     {
       id: 'lage-route',
       type: 'line',
       source: 's-route',
       layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': ['case', ['get', 'sonderrechte'], '#FF3B30', '#0A84FF'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 5, 16, 10, 19, 20] },
+      paint: { 'line-color': ['case', ['has', 'farbe'], ['get', 'farbe'], ['get', 'sonderrechte'], '#FF3B30', '#0A84FF'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 5, 16, 10, 19, 20] },
     },
     // Navigation: Querstraßen voraus als Sprechblasen, Zielfahne am Routenende
     {

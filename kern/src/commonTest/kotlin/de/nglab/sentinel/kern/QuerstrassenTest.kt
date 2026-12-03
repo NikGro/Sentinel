@@ -55,3 +55,25 @@ class QuerstrassenTest {
         assertEquals(600, d.size); assertEquals(viele.first(), d.first()); assertEquals(viele.last(), d.last())
     }
 }
+
+class VerbindungenTest {
+    private val v = de.nglab.sentinel.kern.oepnv.Oepnvverbindung(
+        start = 1_000_000, end = 1_000_000 + 25 * 60_000, transfers = 0,
+        legs = listOf(
+            de.nglab.sentinel.kern.oepnv.PlanAbschnitt("WALK", from = de.nglab.sentinel.kern.oepnv.PlanHalt("Start", 53.0, 10.0, 1_000_000), to = de.nglab.sentinel.kern.oepnv.PlanHalt("Markt", 53.001, 10.0, 1_000_000 + 5 * 60_000)),
+            de.nglab.sentinel.kern.oepnv.PlanAbschnitt("SUBWAY", "U3", "Barmbek", de.nglab.sentinel.kern.oepnv.PlanHalt("Markt", 53.001, 10.0, 1_000_000 + 6 * 60_000), de.nglab.sentinel.kern.oepnv.PlanHalt("Ost", 53.02, 10.0, 1_000_000 + 20 * 60_000), stops = 6),
+            de.nglab.sentinel.kern.oepnv.PlanAbschnitt("WALK", from = de.nglab.sentinel.kern.oepnv.PlanHalt("Ost", 53.02, 10.0, 1_000_000 + 20 * 60_000), to = de.nglab.sentinel.kern.oepnv.PlanHalt("", 53.021, 10.0, 1_000_000 + 25 * 60_000)),
+        ),
+    )
+
+    @Test
+    fun schrittfolge() {
+        val s = de.nglab.sentinel.kern.oepnv.Verbindungen.schritte(v)
+        assertEquals(listOf("Zu Fuß zu Markt", "U3 Richtung Barmbek ab Markt", "Aussteigen: Ost", "Zu Fuß zum Ziel", "Ankunft am Ziel"), s.map { it.titel })
+        assertEquals("6 Halte, 14 min", s[1].zusatz)
+        assertEquals(0, de.nglab.sentinel.kern.oepnv.Verbindungen.aktuell(s, 1_000_000))
+        assertEquals(2, de.nglab.sentinel.kern.oepnv.Verbindungen.aktuell(s, 1_000_000 + 7 * 60_000))
+        assertEquals("25 min, ohne Umstieg", de.nglab.sentinel.kern.oepnv.Verbindungen.untertitel(v))
+        assertTrue("\"farbe\"" in Szene().verbindung(v))
+    }
+}

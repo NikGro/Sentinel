@@ -310,6 +310,15 @@ class Szene {
         return sammlung(merkmale)
     }
 
+    /** Verbindung mit Bus und Bahn auf der Routenebene: jeder Abschnitt in seiner Farbe (zu Fuß grau), Zielfahne am Ende. */
+    fun verbindung(v: de.nglab.sentinel.kern.oepnv.Oepnvverbindung): String {
+        val merkmale = v.legs.map { a ->
+            merkmal(linie(a.weg), buildJsonObject { put("sonderrechte", false); put("farbe", a.farbe); put("fuss", a.zuFuss) })
+        }.toMutableList()
+        v.legs.lastOrNull()?.let { merkmale += merkmal(punkt(it.to.punkt), buildJsonObject { put("art", "ziel"); put("sonderrechte", false) }) }
+        return sammlung(merkmale)
+    }
+
     fun ich(p: GeoPunkt?, richtung: Double?, darstellung: String, mitA: Boolean): String =
         sammlung(listOfNotNull(p?.let {
             merkmal(punkt(it), buildJsonObject {

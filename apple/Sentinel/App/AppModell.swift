@@ -31,6 +31,8 @@ final class AppModell {
     var meldung: Meldung?
     /// „Dauerhafte Orte bearbeiten“ ist offen (nur auf diesem Gerät).
     var dauerhaftOffen = false
+    /// Gewählte Verbindung mit Bus und Bahn (zu Fuß), auf der Karte statt der Fußroute.
+    var verbindung: Oepnvverbindung?
     /// Instanz vor dem Öffnen eines Pakets; „Fertig“ kehrt dorthin zurück.
     @ObservationIgnored var vorherigeInstanz: String?
     /// Aktueller Sonderbereich (laufende Lage, dauerhafte Orte, Paket).

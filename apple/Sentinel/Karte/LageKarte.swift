@@ -167,6 +167,7 @@ struct LageKarte: UIViewRepresentable {
         context.coordinator.spurenSetzen(spurenJson)
         context.coordinator.flaechenSetzen(wegZeit: wegZeitJson, bestreifung: bestreifungJson)
         context.coordinator.entwurf(platzierung)
+        _ = modell.verbindung // neu zeichnen, wenn eine Verbindung gewählt wird
         context.coordinator.aktualisieren(stand: modell.stand, ort: modell.standort.aktuell)
     }
 
@@ -288,10 +289,14 @@ struct LageKarte: UIViewRepresentable {
             setzen(stil, Quellen.shared.ICH, szene.ich(p: punkt, richtung: richtung, darstellung: navi != nil ? "pfeil" : "punkt", mitA: stand.haeltA))
             let linie = navi.map { rest.rest(neueRoute: $0.route, ort: punkt) } ?? []
             querstrassenLaden(navi?.route ?? [])
+            if navi != nil, let v = modell.verbindung {
+                setzen(stil, Quellen.shared.ROUTE, szene.verbindung(v: v))
+            } else {
             setzen(stil, Quellen.shared.ROUTE, szene.navigation(
                 punkte: linie, sonderrechte: navi?.info.sonderrechte ?? false,
                 querstrassen: querstrassen.voraus(rest: linie, bisMeter: 900, hoechstens: 3), ziel: nil
             ))
+            }
             // Angeheftet: Kamera folgt dem Standort.
             if let anzeige, anzeige.timestamp != letzterOrt {
                 letzterOrt = anzeige.timestamp

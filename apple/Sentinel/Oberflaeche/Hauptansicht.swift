@@ -75,6 +75,7 @@ struct Lagebildschirm: View {
     @State private var plus = false
     @State private var plusOrt: GeoPunkt?
     @State private var strecke: StreckenAuswahl?
+    @State private var verbindungenOffen = false
     @State private var platzierung: Platzierung?
     @State private var editor: Markierungsbearbeitung?
     @State private var neuesZiel: NeuesZielAuswahl?
@@ -90,6 +91,7 @@ struct Lagebildschirm: View {
     }
 
     private func naviBeenden() {
+        modell.verbindung = nil
         modell.navigator.stoppen()
         steuerung.navigation(ort: nil)
     }
@@ -282,7 +284,9 @@ struct Lagebildschirm: View {
                         NaviLeisteUnten(n: n, sonderrechte: Binding(get: { sonderrechte }, set: { neu in
                             sonderrechte = neu
                             hinfuehren(n.ziel)
-                        }), modusWaehlen: { hinfuehren($0) }, zielImOepnv: Navizielaufloesung.shared.oepnvFahrzeug(ziel: n.ziel, stand: modell.stand) != nil, beenden: naviBeenden)
+                        }), modusWaehlen: { hinfuehren($0) }, zielImOepnv: Navizielaufloesung.shared.oepnvFahrzeug(ziel: n.ziel, stand: modell.stand) != nil,
+                           busUndBahn: modell.stand.ich?.data.fortbewegung == .fahrzeug ? nil : { verbindungenOffen = true },
+                           mitVerbindung: modell.verbindung != nil, beenden: naviBeenden)
                     } else {
                         VStack(spacing: 8) {
                             if modell.einsatzbetrieb { HStack(spacing: 8) {
@@ -388,6 +392,13 @@ struct Lagebildschirm: View {
                 }
             }
             .sheet(item: $strecke) { a in StreckenEditor(auswahl: a) }
+            .sheet(isPresented: $verbindungenOffen) {
+                VerbindungenAnsicht(
+                    von: modell.standort.aktuell.map { GeoPunkt(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude) },
+                    nach: modell.navigator.stand?.route.last
+                )
+                .presentationDetents([.medium, .large])
+            }
             .sheet(item: $neuesZiel) { n in
                 ZielAnlegen(ziel: n.ziel)
             }
