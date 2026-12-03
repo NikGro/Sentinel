@@ -88,6 +88,14 @@ object Formen {
         Form.Linie, Form.Pfeil, Form.Flaeche -> Symbol.Verlauf
     }
 
+    /** Farbe eines Eintrags im Plus-Menü (Ziele haben ihre eigene Farbe in der Oberfläche). */
+    fun farbe(a: Anlegbar): String? = when (a) {
+        is Anlegbar.NeueForm -> farbe(a.form)
+        Anlegbar.OepnvStrecke -> farbe(Form.OepnvLinie)
+        Anlegbar.Standortspur -> "#FF375F"
+        is Anlegbar.NeuesZiel -> null
+    }
+
     fun farbe(f: Form): String = when (f) {
         Form.Fahndungsraum -> "#C97C7C"
         Form.Geofence -> "#FF453A"

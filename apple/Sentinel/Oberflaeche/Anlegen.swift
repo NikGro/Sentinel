@@ -62,7 +62,7 @@ struct PlusMenue: View {
 
     private func farbe(_ e: Anlegbar) -> Color {
         if let f = e as? AnlegbarNeueForm { return Color(hex: Formen.shared.farbe(f: f.form)) }
-        if e is AnlegbarOepnvStrecke { return Color(hex: Formen.shared.farbe(f: .oepnvLinie)) }
+        if e is AnlegbarOepnvStrecke, let hex = Formen.shared.farbe(a: e) { return Color(hex: hex) }
         return .ziele
     }
 }

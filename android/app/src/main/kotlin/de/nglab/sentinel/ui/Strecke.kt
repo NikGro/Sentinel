@@ -68,13 +68,13 @@ fun StreckenEditor(modell: AppModell, nahe: GeoPunkt?, ebene: String, schliessen
 
     LaunchedEffect(text) {
         delay(250)
-        treffer = Streckeneditor.suchen(modell.api, text, nahe)
+        treffer = modell.api?.let { Streckeneditor.suchen(it, text, nahe) } ?: emptyList()
     }
     fun waehlen(t: LinienTreffer) {
         gewaehlt = t
         laedt = true
         scope.launch {
-            entwurf = Streckeneditor.linie(modell.api, t.id)?.let { Streckeneditor.neu(it, nahe, System.currentTimeMillis()) }
+            entwurf = modell.api?.let { Streckeneditor.linie(it, t.id) }?.let { Streckeneditor.neu(it, nahe, System.currentTimeMillis()) }
             laedt = false
         }
     }
