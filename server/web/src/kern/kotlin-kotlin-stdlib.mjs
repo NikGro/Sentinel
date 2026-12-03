@@ -12673,6 +12673,7 @@ export {
   Regex as Regexxgw0gjiagf4z,
   StringBuilder as StringBuildermazzzhj6kkai,
   contains_2 as contains3ue2qo8xhmpf1,
+  endsWith as endsWith3cq61xxngobwh,
   equals_0 as equals2v6cggk171b6e,
   indexOf_1 as indexOfwa4w6635jewi,
   indexOf_0 as indexOf1xbs558u7wr52,

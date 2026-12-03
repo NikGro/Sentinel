@@ -38,6 +38,10 @@ Bedienung geprüft ist noch nichts davon; dafür braucht es den Server mit den n
   ausblenden (Android, iOS, Web); mehrfach tippen schaltet durch; Fahndungsraum verschieben mit Rückfrage
   zum Sichtungszeitpunkt. Sonderbereiche „Dauerhafte Orte bearbeiten“ und „Paket vorbereiten“ mit gelber Leiste
   und „Fertig“; dort kein Einsatzbetrieb, dauerhafte Orte außerhalb gesperrt (Web: Entsperren unter Lage).
+- Tracker unter Mehr (Web: Tracker, „Zustand und Befehle“): Liste mit Kurzstand, Zustand (Verbindung, Akku, GPS,
+  Mobilfunk, Satelliten, Zündung, Strom, Alarm), Umbenennen, Zuordnungen, Befehle über die Datenverbindung
+  (Intervall, Alarm scharf/unscharf, eigener H02-Befehl), letzte Nachrichten, Löschen. Markierungen lassen sich
+  einem Tracker zuordnen. SMS-Befehle bleiben weg (in 0.18 auf Wunsch entfernt).
 
 ## Offen (nach Wichtigkeit)
 
@@ -51,7 +55,6 @@ Bedienung geprüft ist noch nichts davon; dafür braucht es den Server mit den n
 17. Linien- und Haltestellensuche in der Live-Ansicht (ÖPNV-Strecke im Editor ist fertig).
 
 **Verlauf, Tracker, Verwaltung**
-22. Tracker: Zustand, Befehle, SMS, Zuordnung.
 23. Verwaltung in der App: Geräte und Zugangscode, PAJ-Konto, Ebenen, Argus-Import, Lage zurücksetzen
     (heute in Sentinel Web vorhanden).
 

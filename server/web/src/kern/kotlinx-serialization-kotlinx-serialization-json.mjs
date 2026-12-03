@@ -3811,6 +3811,10 @@ function get_doubleOrNull(_this__u8e3s4) {
   _init_properties_JsonElement_kt__7cbdc2();
   return toDoubleOrNull(_this__u8e3s4.y18());
 }
+function get_booleanOrNull(_this__u8e3s4) {
+  _init_properties_JsonElement_kt__7cbdc2();
+  return toBooleanStrictOrNull_0(_this__u8e3s4.y18());
+}
 function error(_this__u8e3s4, element) {
   _init_properties_JsonElement_kt__7cbdc2();
   throw IllegalArgumentException.v('Element ' + toString(getKClassFromExpression(_this__u8e3s4)) + ' is not a ' + element);
@@ -3820,10 +3824,6 @@ function JsonPrimitive_2(value) {
   if (value == null)
     return JsonNull_getInstance();
   return new JsonLiteral(value, false);
-}
-function get_booleanOrNull(_this__u8e3s4) {
-  _init_properties_JsonElement_kt__7cbdc2();
-  return toBooleanStrictOrNull_0(_this__u8e3s4.y18());
 }
 function parseLongImpl(_this__u8e3s4) {
   _init_properties_JsonElement_kt__7cbdc2();

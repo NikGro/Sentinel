@@ -47,7 +47,7 @@ import kotlinx.coroutines.delay
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VerbindungenAnsicht(modell: AppModell, von: GeoPunkt?, nach: GeoPunkt?, schliessen: () -> Unit) {
-    val gewaehlt by modell.verbindung.collectAsStateWithLifecycle()
+    val gewaehlt by modell.oepnvVerbindung.collectAsStateWithLifecycle()
     var liste by remember { mutableStateOf<List<Oepnvverbindung>?>(null) }
     var jetzt by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(von == null, nach) {
@@ -59,7 +59,7 @@ fun VerbindungenAnsicht(modell: AppModell, von: GeoPunkt?, nach: GeoPunkt?, schl
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 32.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val v = gewaehlt
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (v != null) IconButton(onClick = { modell.verbindung.value = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Andere Verbindung") }
+            if (v != null) IconButton(onClick = { modell.oepnvVerbindung.value = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Andere Verbindung") }
             Text(if (v != null) Verbindungen.titel(v) else "Mit Bus und Bahn", style = MaterialTheme.typography.titleLarge)
         }
         if (v == null) {
@@ -77,7 +77,7 @@ fun VerbindungenAnsicht(modell: AppModell, von: GeoPunkt?, nach: GeoPunkt?, schl
                             }
                         }
                     },
-                    modifier = Modifier.clickable { modell.verbindung.value = c },
+                    modifier = Modifier.clickable { modell.oepnvVerbindung.value = c },
                 )
             }
         } else {
@@ -99,7 +99,7 @@ fun VerbindungenAnsicht(modell: AppModell, von: GeoPunkt?, nach: GeoPunkt?, schl
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { modell.verbindung.value = null; schliessen() }) { Text("Nur zu Fuß") }
+                OutlinedButton(onClick = { modell.oepnvVerbindung.value = null; schliessen() }) { Text("Nur zu Fuß") }
                 Button(onClick = schliessen) { Text("Zur Karte") }
             }
         }

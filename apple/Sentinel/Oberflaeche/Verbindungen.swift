@@ -15,15 +15,15 @@ struct VerbindungenAnsicht: View {
     var body: some View {
         NavigationStack {
             Group {
-                if let gewaehlt = modell.verbindung { schritte(gewaehlt) } else { auswahl }
+                if let gewaehlt = modell.oepnvVerbindung { schritte(gewaehlt) } else { auswahl }
             }
-            .navigationTitle(modell.verbindung.map { v.titel(v: $0) } ?? "Mit Bus und Bahn")
+            .navigationTitle(modell.oepnvVerbindung.map { v.titel(v: $0) } ?? "Mit Bus und Bahn")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Schließen") { schliessen() } }
-                if modell.verbindung != nil {
+                if modell.oepnvVerbindung != nil {
                     ToolbarItem(placement: .navigation) {
-                        Button("Andere Verbindung", systemImage: "chevron.backward") { modell.verbindung = nil }
+                        Button("Andere Verbindung", systemImage: "chevron.backward") { modell.oepnvVerbindung = nil }
                     }
                 }
             }
@@ -42,7 +42,7 @@ struct VerbindungenAnsicht: View {
             } else {
                 List(liste.indices, id: \.self) { i in
                     let c = liste[i]
-                    Button { modell.verbindung = c } label: {
+                    Button { modell.oepnvVerbindung = c } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(v.titel(v: c)).font(.headline)
                             Text(v.untertitel(v: c)).font(.footnote).foregroundStyle(.secondary)
@@ -83,7 +83,7 @@ struct VerbindungenAnsicht: View {
                     }
                 }
                 Section {
-                    Button("Nur zu Fuß") { modell.verbindung = nil; schliessen() }
+                    Button("Nur zu Fuß") { modell.oepnvVerbindung = nil; schliessen() }
                     Button("Zur Karte") { schliessen() }
                 }
             }

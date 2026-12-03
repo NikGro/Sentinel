@@ -158,7 +158,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
     var streckeNahe by remember { mutableStateOf<GeoPunkt?>(null) }
     var streckeOffen by remember { mutableStateOf(false) }
     var verbindungenOffen by remember { mutableStateOf(false) }
-    val verbindung by modell.verbindung.collectAsStateWithLifecycle()
+    val verbindung by modell.oepnvVerbindung.collectAsStateWithLifecycle()
     var platzierung by remember { mutableStateOf<Platzierung?>(null) }
     var editor by remember { mutableStateOf<Markierungsbearbeitung?>(null) }
     var neuesZiel by remember { mutableStateOf<Ziel?>(null) }
@@ -229,7 +229,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
     }
 
     fun naviBeenden() {
-        modell.verbindung.value = null
+        modell.oepnvVerbindung.value = null
         modell.navigator.stoppen()
         steuerung.navigation(null)
     }

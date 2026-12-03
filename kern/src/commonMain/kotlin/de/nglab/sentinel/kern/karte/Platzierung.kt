@@ -247,6 +247,9 @@ object Markierungseditor {
     fun zeigtRadius(m: Markierung) = m.typ == Form.Kreis || m.typ == Form.Haltestellen || (m.typ == Form.Geofence && m.radius != null)
     fun zeigtLebensdauer(m: Markierung) = m.typ != Form.OepnvFahrzeug
     fun zeigtZiele(m: Markierung) = m.typ == Form.Geofence
+    /** Ein Tracker lässt sich jeder Markierung außer ÖPNV zuordnen; sie folgt dann seiner Position. */
+    fun zeigtTracker(m: Markierung) = !m.typ.istOepnv
+    fun mitTracker(m: Markierung, trackerId: String?): Markierung = m.copy(trackerId = trackerId?.takeIf { it.isNotBlank() })
 
     fun radiusBereich(m: Markierung): ClosedFloatingPointRange<Double> = radiusMin(m)..radiusMax(m)
     fun radiusMin(m: Markierung): Double = if (m.typ == Form.Haltestellen) 50.0 else 5.0

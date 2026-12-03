@@ -48,6 +48,17 @@ struct Mehr: View {
                     Text("Fragt nach Face ID oder dem Gerätecode, wenn die App eine Zeit lang im Hintergrund war.")
                 }
                 Section {
+                    NavigationLink {
+                        TrackerListe()
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Tracker")
+                            Text(stand.tracker.isEmpty ? "Keine angelegt" : "\(stand.tracker.count) angelegt · Zustand, Befehle, Zuordnung")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                Section {
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
                     Button("Abmelden", role: .destructive) { abmelden = true }
                 }

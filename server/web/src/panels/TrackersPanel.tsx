@@ -2,6 +2,7 @@ import { useSignal } from '@preact/signals';
 import { adminStatus, api, attempt, command, del, focusRequest, newId, put, refreshStatus, tables, trackerPositions } from '../store';
 import type { Tracker } from '../types';
 import { ago, Field, Section, TextInput } from '../ui';
+import { TrackerDetail } from './TrackerDetail';
 import { UsbSetup } from './UsbSetup';
 
 /** GPS-Tracker: eigene Geräte (SinoTrack/H02, ohne Hersteller-Server) und PAJ-Geräte über das PAJ-Portal. */
@@ -15,6 +16,7 @@ export function TrackersPanel() {
   const ownEmail = useSignal('');
   const ownPassword = useSignal('');
   const pajDevices = useSignal<{ kennung: string; name: string }[] | null>(null);
+  const offen = useSignal<string | null>(null);
   const trackers = Object.values(tables.tracker.value).sort((a, b) => a.data.name.localeCompare(b.data.name));
   const host = location.hostname;
 
@@ -48,7 +50,7 @@ export function TrackersPanel() {
                 <div class="grow">
                   <b>{t.data.name}</b>
                   <small>
-                    {t.data.anbieter === 'paj' ? 'PAJ' : 'SinoTrack'}, <span class="mono">{t.data.kennung}</span>, {t.data.kontoEmail ? `, Konto ${t.data.kontoEmail}` : ''}, {usage(t.id)}
+                    {t.data.anbieter === 'paj' ? 'PAJ' : 'SinoTrack'}, <span class="mono">{t.data.kennung}</span>{t.data.kontoEmail ? `, Konto ${t.data.kontoEmail}` : ''}, {usage(t.id)}
                   </small>
                   <small class="hint">{position ? `Letzte Position ${ago(position.ts)}` : 'Noch keine Position empfangen'}</small>
                 </div>
@@ -57,6 +59,9 @@ export function TrackersPanel() {
                     Zeigen
                   </button>
                 )}
+                <button class="quiet" aria-expanded={offen.value === t.id} onClick={() => (offen.value = offen.value === t.id ? null : t.id)}>
+                  {offen.value === t.id ? 'Schließen' : 'Zustand und Befehle'}
+                </button>
                 <button
                   class="quiet"
                   onClick={() => {
@@ -92,6 +97,7 @@ export function TrackersPanel() {
                 >
                   Löschen
                 </button>
+                {offen.value === t.id && <TrackerDetail id={t.id} />}
               </li>
             );
           })}

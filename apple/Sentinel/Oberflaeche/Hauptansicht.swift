@@ -92,7 +92,7 @@ struct Lagebildschirm: View {
     }
 
     private func naviBeenden() {
-        modell.verbindung = nil
+        modell.oepnvVerbindung = nil
         modell.navigator.stoppen()
         steuerung.navigation(ort: nil)
     }
@@ -294,7 +294,7 @@ struct Lagebildschirm: View {
                             hinfuehren(n.ziel)
                         }), modusWaehlen: { hinfuehren($0) }, zielImOepnv: Navizielaufloesung.shared.oepnvFahrzeug(ziel: n.ziel, stand: modell.stand) != nil,
                            busUndBahn: modell.stand.ich?.data.fortbewegung == .fahrzeug ? nil : { verbindungenOffen = true },
-                           mitVerbindung: modell.verbindung != nil, beenden: naviBeenden)
+                           mitVerbindung: modell.oepnvVerbindung != nil, beenden: naviBeenden)
                     } else {
                         VStack(spacing: 8) {
                             if modell.einsatzbetrieb { HStack(spacing: 8) {

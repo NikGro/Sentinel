@@ -51,6 +51,12 @@ fun Mehr(modell: AppModell, stand: LageStand, hauptmenue: () -> Unit) {
     var profil by remember { mutableStateOf(false) }
     var lage by remember { mutableStateOf(false) }
     var abmelden by remember { mutableStateOf(false) }
+    // Unterseiten: "tracker" (Liste) bzw. "tracker:<id>" (ein Tracker).
+    var seite by remember { mutableStateOf<String?>(null) }
+    when {
+        seite == "tracker" -> { TrackerListe(stand, { seite = null }) { seite = "tracker:$it" }; return }
+        seite?.startsWith("tracker:") == true -> { TrackerDetail(modell, stand, seite!!.removePrefix("tracker:")) { seite = "tracker" }; return }
+    }
     val kontext = LocalContext.current
     val version = runCatching { kontext.packageManager.getPackageInfo(kontext.packageName, 0).versionName }.getOrNull() ?: ""
     Column(Modifier.fillMaxSize()) {
@@ -90,6 +96,13 @@ fun Mehr(modell: AppModell, stand: LageStand, hauptmenue: () -> Unit) {
                 if (an) Box(Modifier.padding(horizontal = 16.dp)) {
                     Auswahl("Sperren", AppSperre.fristen.map { it.sekunden to it.titel }, frist) { modell.sperreSetzen(true, it) }
                 }
+            }
+            item {
+                ListItem(
+                    headlineContent = { Text("Tracker") },
+                    supportingContent = { Text(if (stand.tracker.isEmpty()) "Keine angelegt" else "${stand.tracker.size} angelegt · Zustand, Befehle, Zuordnung") },
+                    modifier = Modifier.clickable { seite = "tracker" },
+                )
             }
             item { HorizontalDivider() }
             item { ListItem(headlineContent = { Text("Version") }, trailingContent = { Text(version) }) }

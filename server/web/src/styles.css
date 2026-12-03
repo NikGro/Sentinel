@@ -1378,3 +1378,54 @@ pre {
 .history-ranges { display: flex; flex-wrap: wrap; gap: 6px; }
 .history-free { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .history-bar input[type='range'] { width: 100%; }
+
+/* Tracker: Zustand und Befehle aufgeklappt unter der Listenzeile */
+.list li:has(> .tracker-detail) {
+  flex-wrap: wrap;
+}
+.tracker-detail {
+  flex-basis: 100%;
+  padding: 4px 0 8px 18px;
+}
+.tracker-detail h3 {
+  font-size: 13px;
+  margin: 14px 0 6px;
+}
+.tracker-detail fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.tracker-detail ul.plain {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.tracker-detail .messages li {
+  display: grid;
+  gap: 2px;
+  padding: 4px 0;
+  border: 0;
+}
+.tracker-detail .messages code {
+  font-size: 11px;
+  word-break: break-all;
+}
+.tracker-detail .accent {
+  color: var(--accent);
+}
+.tracker-detail .zustand {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 13px;
+}
+.tracker-detail .zustand dt {
+  color: var(--muted);
+}
+.tracker-detail .zustand dd {
+  margin: 0;
+}

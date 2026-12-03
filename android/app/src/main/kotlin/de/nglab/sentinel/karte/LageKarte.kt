@@ -332,7 +332,7 @@ fun LageKarte(
     val querstrassen = remember { de.nglab.sentinel.kern.navi.Querstrassen() }
     var querStand by remember { mutableStateOf(0) }
     LaunchedEffect(navi?.route) { val api = modell.api ?: return@LaunchedEffect; if (querstrassen.aktualisieren(api, navi?.route ?: emptyList())) querStand++ }
-    val verbindung by modell.verbindung.collectAsStateWithLifecycle()
+    val verbindung by modell.oepnvVerbindung.collectAsStateWithLifecycle()
     LaunchedEffect(style, ort, stand.haeltA, navi, querStand, verbindung) {
         val s = style ?: return@LaunchedEffect
         val o = ort

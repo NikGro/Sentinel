@@ -257,6 +257,12 @@ fun MarkierungsEditor(
             Auswahlfeld("Ebene", ebenen.map { it.id to it.data.name }, m.layerId) { m = m.copy(layerId = it) }
         }
 
+        if (Markierungseditor.zeigtTracker(m) && stand.tracker.isNotEmpty()) {
+            Auswahlfeld("Tracker", listOf<Pair<String?, String>>(null to "Kein Tracker") + stand.tracker.values.sortedBy { it.data.name }.map { it.id to it.data.name }, m.trackerId) {
+                m = Markierungseditor.mitTracker(m, it)
+            }
+        }
+
         if (Markierungseditor.zeigtLebensdauer(m)) {
             val optionen = buildList {
                 if (!neu) add(null to (m.ablauf?.let { "Bis ${Format.datumUhrzeit(it)}" } ?: "Unverändert"))

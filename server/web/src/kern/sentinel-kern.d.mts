@@ -14,6 +14,17 @@ export declare class WebLage {
     get quelleOepnvFahrzeuge(): string;
     kurzinfo(schluessel: string, jetztMs: number): Nullable<string>;
     objektsuche(text: string, jetztMs: number): string;
+    trackerZeilen(id: string, statusJson: string, jetztMs: number): string;
+    trackerZuordnungen(id: string): string;
+    trackerKurzstand(id: string, jetztMs: number): string;
+    trackerAktiv(id: string, jetztMs: number): boolean;
+    trackerBefehlGueltig(id: string, text: string): boolean;
+    trackerBefehlVorlage(id: string): string;
+    trackerZustandHinweis(id: string): string;
+    trackerBefehlHinweis(empfang: boolean): string;
+    trackerNachrichtTitel(ts: number, richtung: string): string;
+    trackerIntervalle(): Array<number>;
+    trackerIntervallText(sekunden: number): string;
     verlaufBeginnen(schluessel: string, titel: string): Nullable<string>;
     verlaufZeitraeume(jetztMs: number, mitternachtMs: number): string;
     verlaufGeladen(antwort: string, titel: string, vonMs: number, bisMs: number, frei: boolean): void;

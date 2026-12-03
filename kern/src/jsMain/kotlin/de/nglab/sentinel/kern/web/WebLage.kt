@@ -98,6 +98,45 @@ class WebLage {
         }
     }.toString()
 
+    // ── Tracker (wie in den Apps): das Web lädt /api/v1/trackers/:id/status selbst und reicht `status` hierher ──
+
+    private val ta = de.nglab.sentinel.kern.tracker.Trackeransicht
+
+    /** Zustand als JSON-Liste [{ titel, wert, warnung }]; `[]` für unbekannte Tracker. */
+    fun trackerZeilen(id: String, statusJson: String, jetztMs: Double): String {
+        val t = lage.stand.value.tracker[id]?.data ?: return "[]"
+        val z = runCatching { json.decodeFromString(de.nglab.sentinel.kern.tracker.TrackerZustand.serializer(), statusJson) }.getOrNull() ?: return "[]"
+        return buildJsonArray {
+            ta.zeilen(t, z, jetztMs.toLong()).forEach { add(buildJsonObject { put("titel", it.titel); put("wert", it.wert); put("warnung", it.warnung) }) }
+        }.toString()
+    }
+
+    /** Zuordnungen als JSON-Liste [{ art, name, id }]. */
+    fun trackerZuordnungen(id: String): String = buildJsonArray {
+        ta.zuordnungen(lage.stand.value, id).forEach { add(buildJsonObject { put("art", it.art); put("name", it.name); put("id", it.id) }) }
+    }.toString()
+
+    fun trackerKurzstand(id: String, jetztMs: Double): String =
+        lage.stand.value.tracker[id]?.let { ta.kurzstand(lage.stand.value, it, jetztMs.toLong()) } ?: ""
+
+    fun trackerAktiv(id: String, jetztMs: Double): Boolean = ta.aktiv(lage.stand.value, id, jetztMs.toLong())
+
+    fun trackerBefehlGueltig(id: String, text: String): Boolean =
+        lage.stand.value.tracker[id]?.let { ta.eigenerBefehlGueltig(it.data, text) } ?: false
+
+    fun trackerBefehlVorlage(id: String): String = lage.stand.value.tracker[id]?.let { ta.befehlVorlage(it.data) } ?: ""
+
+    fun trackerZustandHinweis(id: String): String = lage.stand.value.tracker[id]?.let { ta.zustandHinweis(it.data) } ?: ""
+
+    fun trackerBefehlHinweis(empfang: Boolean): String = ta.befehlHinweis(empfang)
+
+    fun trackerNachrichtTitel(ts: Double, richtung: String): String =
+        ta.nachrichtTitel(de.nglab.sentinel.kern.tracker.TrackerNachricht(ts.toLong(), "", richtung))
+
+    fun trackerIntervalle(): Array<Int> = ta.intervalle.toTypedArray()
+
+    fun trackerIntervallText(sekunden: Int): String = ta.intervallText(sekunden)
+
     // ── Verlauf (wie in den Apps): das Web lädt /api/v1/spur selbst und reicht die Antwort hierher ──
 
     private var verlauf: de.nglab.sentinel.kern.spur.Verlauf? = null

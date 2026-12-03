@@ -157,6 +157,7 @@ struct MarkierungsEditor: View {
     @State private var symbol = ""
     @State private var radius: Double = 150
     @State private var ebene = ""
+    @State private var trackerId = ""
     @State private var ausloeser: Ausloeser = .verlassen
     @State private var ziele: Set<String> = []
     @State private var lebensdauer: Int = 0
@@ -166,11 +167,12 @@ struct MarkierungsEditor: View {
 
     private var aktuell: Markierung {
         let m = bearbeitung.markierung
-        return Markierungseditor.shared.aendern(
+        let geaendert = Markierungseditor.shared.aendern(
             m: m, titel: titel, notiz: notiz, farbe: farbe, symbol: symbol,
             radius: Markierungseditor.shared.zeigtRadius(m: m) ? KotlinDouble(value: radius) : m.radius,
             layerId: ebene, ausloeser: m.typ == .geofence ? ausloeser : m.ausloeser, ziele: Array(ziele).sorted()
         )
+        return Markierungseditor.shared.mitTracker(m: geaendert, trackerId: trackerId)
     }
 
     var body: some View {
@@ -267,6 +269,17 @@ struct MarkierungsEditor: View {
                     }
                 }
 
+                if Markierungseditor.shared.zeigtTracker(m: m) && !stand.tracker.isEmpty {
+                    Section {
+                        Picker("Tracker", systemImage: "sensor.tag.radiowaves.forward", selection: $trackerId) {
+                            Text("Kein Tracker").tag("")
+                            ForEach(stand.tracker.values.sorted { $0.data.name < $1.data.name }, id: \.id) { t in Text(t.data.name).tag(t.id) }
+                        }
+                    } footer: {
+                        Text("Mit Tracker folgt die Markierung seiner Position.")
+                    }
+                }
+
                 if Markierungseditor.shared.zeigtLebensdauer(m: m) {
                     Section {
                         Picker("Lebensdauer", systemImage: "timer", selection: $lebensdauer) {
@@ -325,6 +338,7 @@ struct MarkierungsEditor: View {
             symbol = m.symbol
             radius = Markierungseditor.shared.radius(m: m)
             ebene = m.layerId
+            trackerId = m.trackerId ?? ""
             ausloeser = m.ausloeser ?? .verlassen
             ziele = Set(m.ziele)
             lebensdauer = bearbeitung.neu ? 0 : Self.unveraendert
