@@ -89,6 +89,8 @@ export const tool = signal<Tool>({ kind: 'auswahl' });
 export const targetLayer = signal('lage');
 export const hiddenLayers = signal<Set<string>>(new Set());
 export const selectedObject = signal<string | null>(null);
+/** Stelle des letzten Klicks auf ein Objekt (für den Wert an der Stelle einer Linie). */
+export const lastObjectClick = signal<{ lat: number; lon: number } | null>(null);
 export const focusRequest = signal<{ lat: number; lon: number; at: number } | null>(null);
 
 const stored = (key: string, fallback: boolean) => {

@@ -40,7 +40,7 @@ export interface MapBackend {
   setLage(quellen: Record<string, string>): void;
   setQuelle(id: string, json: string): void;
   /** Antippen von Lage-Objekten (Schlüssel „art:kennung“, oberstes zuerst). */
-  onObjectClick(handler: (treffer: string[]) => void): void;
+  onObjectClick(handler: (treffer: string[], point: GeoPoint) => void): void;
   zoom(): number;
   center(): GeoPoint;
   /** Verkehrslage und Sperrungen (TomTom) ein- oder ausblenden. */

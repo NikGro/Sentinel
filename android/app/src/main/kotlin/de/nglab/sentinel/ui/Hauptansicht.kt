@@ -185,6 +185,8 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
     var verlaufStand by remember { mutableStateOf(0) }
     var verlaufAnteil by remember { mutableStateOf(1f) }
     var verlaufStelle by remember { mutableStateOf<String?>(null) }
+    // Zuletzt angetippte Stelle der Karte (für den Wert an der Stelle einer Linie oder Spur).
+    var tippPunkt by remember { mutableStateOf<GeoPunkt?>(null) }
     var spurenStand by remember { mutableStateOf(0) }
     val bereich = androidx.compose.runtime.rememberCoroutineScope()
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -297,9 +299,12 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
             platzierung = platzierung,
             beiTipp = { punkt ->
                 if (platzierung != null) platzierung = platzierung?.tippen(punkt)
-                else verlauf?.stelle(punkt, 60.0)?.let { st ->
-                    // Angetippte Stelle der Spur: Regler dorthin, Werte anzeigen
-                    verlaufAnteil = st.anteil.toFloat(); verlaufStelle = st.text; steuerung.markieren(st.punkt)
+                else {
+                    tippPunkt = punkt
+                    verlauf?.stelle(punkt, 60.0)?.let { st ->
+                        // Angetippte Stelle der Spur: Regler dorthin, Werte anzeigen
+                        verlaufAnteil = st.anteil.toFloat(); verlaufStelle = st.text; steuerung.markieren(st.punkt)
+                    }
                 }
             },
             beiLangemDruck = { punkt ->
@@ -497,7 +502,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
         ModalBottomSheet(onDismissRequest = { auswahl = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)) {
             val ort by modell.ort.collectAsStateWithLifecycle()
             val kontext = androidx.compose.ui.platform.LocalContext.current
-            Kurzuebersicht(modell, stand, a, ort?.let { GeoPunkt(it.lat, it.lon) }, live, sonderbereich) { k, info ->
+            Kurzuebersicht(modell, stand, a, ort?.let { GeoPunkt(it.lat, it.lon) }, tippPunkt, live, sonderbereich) { k, info ->
                 auswahl = null
                 when (k) {
                     Kurzaktion.Hinfuehren -> when (a.art) {
@@ -752,12 +757,13 @@ private fun Lageleiste(stand: LageStand, oeffnen: () -> Unit) {
 
 /** Kurzübersicht eines angetippten Objekts: Inhalt aus dem Kern (gleich wie auf iOS), Aktionen als Knöpfe. */
 @Composable
-private fun Kurzuebersicht(modell: AppModell, stand: LageStand, a: KartenObjekt, ich: GeoPunkt?, live: de.nglab.sentinel.kern.oepnv.OepnvLive, bereich: de.nglab.sentinel.kern.lage.Bereich, aktion: (Kurzaktion, Kurzinfo) -> Unit) {
+private fun Kurzuebersicht(modell: AppModell, stand: LageStand, a: KartenObjekt, ich: GeoPunkt?, tipp: GeoPunkt?, live: de.nglab.sentinel.kern.oepnv.OepnvLive, bereich: de.nglab.sentinel.kern.lage.Bereich, aktion: (Kurzaktion, Kurzinfo) -> Unit) {
     val jetzt = System.currentTimeMillis()
     val info = (live.kurzinfo(a, jetzt) ?: Kurzinfo.fuer(stand, a, jetzt, ich)) ?: run {
         Text("Nicht mehr in der Lage", modifier = Modifier.padding(20.dp))
         return
     }
+    val infoMitStelle = de.nglab.sentinel.kern.lage.Tippstelle.ergaenzen(info, stand, a, tipp, modell.spuren)
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(44.dp).background(hexFarbe(info.farbe), CircleShape), contentAlignment = Alignment.Center) {
@@ -781,10 +787,10 @@ private fun Kurzuebersicht(modell: AppModell, stand: LageStand, a: KartenObjekt,
         }
         // Straßenbild bei festen Orten (Ziele, Markierungen), nicht bei bewegten Kräften und Fahrzeugen
         if (a.art == Objektart.Ziel || a.art == Objektart.Markierung) info.ort?.let { StrassenbildVorschau(modell, it) }
-        if (info.zeilen.isNotEmpty()) {
+        if (infoMitStelle.zeilen.isNotEmpty()) {
             Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-                    info.zeilen.forEachIndexed { i, z ->
+                    infoMitStelle.zeilen.forEachIndexed { i, z ->
                         if (i > 0) androidx.compose.material3.HorizontalDivider()
                         Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(z.titel, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(110.dp))

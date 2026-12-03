@@ -57,6 +57,8 @@ struct Lagebildschirm: View {
     @State private var verlaufStand = 0
     @State private var verlaufAnteil = 1.0
     @State private var verlaufStelle: String?
+    /// Zuletzt angetippte Stelle der Karte (für den Wert an der Stelle einer Linie oder Spur).
+    @State private var tippPunkt: GeoPunkt?
     @State private var spurenStand = 0
 
     private func verlaufLaden(_ v: Verlauf, _ z: Zeitraum) {
@@ -163,8 +165,9 @@ struct Lagebildschirm: View {
 
     var body: some View {
         LageKarte(modell: modell, steuerung: steuerung, platzierung: platzierung, beiTipp: { punkt in
-                if platzierung != nil { platzierung = platzierung?.tippen(p: punkt) }
-                else if let st = verlauf?.stelle(p: punkt, toleranzMeter: 60) {
+                if platzierung != nil { platzierung = platzierung?.tippen(p: punkt); return }
+                tippPunkt = punkt
+                if let st = verlauf?.stelle(p: punkt, toleranzMeter: 60) {
                     // Angetippte Stelle der Spur: Regler dorthin, Werte anzeigen
                     verlaufAnteil = st.anteil; verlaufStelle = st.text; steuerung.markieren(st.punkt)
                 }
@@ -351,7 +354,7 @@ struct Lagebildschirm: View {
                 .presentationBackgroundInteraction(.enabled)
             }
             .sheet(item: $auswahl) { a in
-                Kurzuebersicht(objekt: a.objekt, live: live) { k, info in
+                Kurzuebersicht(objekt: a.objekt, live: live, tipp: tippPunkt) { k, info in
                     auswahl = nil
                     // Vergleich über den Kotlin-Namen (Swift-Schreibweise mehrteiliger Namen ist nicht festgelegt).
                     switch k.name {
@@ -633,6 +636,7 @@ struct Kurzuebersicht: View {
     @Environment(AppModell.self) private var modell
     let objekt: KartenObjekt
     var live: OepnvLive?
+    var tipp: GeoPunkt? = nil
     var aktion: (Kurzaktion, Kurzinfo) -> Void = { _, _ in }
 
     /// Aktionen, die es in dieser Ausbaustufe schon gibt (Details folgen mit der Zielansicht).
@@ -641,7 +645,8 @@ struct Kurzuebersicht: View {
     var body: some View {
         let ich = modell.standort.aktuell.map { GeoPunkt(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude) }
         let jetzt = Int64(Date.now.timeIntervalSince1970 * 1000)
-        if let info = live?.kurzinfo(objekt: objekt, jetztMs: jetzt) ?? Kurzinfo.companion.fuer(stand: modell.stand, objekt: objekt, jetztMs: jetzt, ich: ich) {
+        if let info = (live?.kurzinfo(objekt: objekt, jetztMs: jetzt) ?? Kurzinfo.companion.fuer(stand: modell.stand, objekt: objekt, jetztMs: jetzt, ich: ich))
+            .map({ Tippstelle.shared.ergaenzen(info: $0, stand: modell.stand, objekt: objekt, tipp: tipp, spuren: modell.spuren) }) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(spacing: 12) {

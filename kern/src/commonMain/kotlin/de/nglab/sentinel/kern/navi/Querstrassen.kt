@@ -81,10 +81,13 @@ class Querstrassen {
         }
 
         /** Meter entlang der Linie bis zum Lotpunkt von `p`, wenn `p` nah an ihr liegt; sonst `null`. */
-        fun entlang(linie: List<GeoPunkt>, p: GeoPunkt): Double? {
+        fun entlang(linie: List<GeoPunkt>, p: GeoPunkt): Double? = entlang(linie, p, AUF_ROUTE_M)
+
+        /** Wie [entlang], mit eigener Toleranz (z. B. für einen Fingertipp). */
+        fun entlang(linie: List<GeoPunkt>, p: GeoPunkt, toleranzMeter: Double): Double? {
             var summe = 0.0
             var bester: Double? = null
-            var besterAbstand = AUF_ROUTE_M
+            var besterAbstand = toleranzMeter
             for (i in 0 until linie.lastIndex) {
                 val a = linie[i]; val b = linie[i + 1]
                 val k = cos(a.lat * PI / 180) * 111_320.0

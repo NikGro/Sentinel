@@ -14,6 +14,7 @@ export declare class WebLage {
     get quelleOepnvFahrzeuge(): string;
     kurzinfo(schluessel: string, jetztMs: number): Nullable<string>;
     objektsuche(text: string, jetztMs: number): string;
+    tippstelle(markierungId: string, lat: number, lon: number): string;
     trackerZeilen(id: string, statusJson: string, jetztMs: number): string;
     trackerZuordnungen(id: string): string;
     trackerKurzstand(id: string, jetztMs: number): string;

@@ -379,6 +379,9 @@ struct LageKarte: UIViewRepresentable {
                 beiTipp(GeoPunkt(lat: k.latitude, lon: k.longitude))
                 return
             }
+            // Jeder Tipp geht an die Ansicht (Stelle auf Spur bzw. Linie), danach die Auswahl.
+            let k = karte.convert(p, toCoordinateFrom: karte)
+            beiTipp(GeoPunkt(lat: k.latitude, lon: k.longitude))
             let r: CGFloat = 24
             let merkmale = karte.visibleFeatures(in: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r), styleLayerIdentifiers: antippbar)
             guard let erstes = merkmale.first(where: { $0.attribute(forKey: "id") != nil || $0.attribute(forKey: "point_count") != nil }) else { return }

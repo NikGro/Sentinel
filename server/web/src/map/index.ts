@@ -23,6 +23,7 @@ import type { ColorScheme, MapBackend, Pin, Shape } from './backend';
 import { createMapLibreBackend } from './maplibre';
 import { kernStand, lagekern } from './kern';
 import { history, historyClick, historyOffer } from '../panels/History';
+import { lastObjectClick } from '../store';
 
 /**
  * Lagekarte der Kommandozentrale: übersetzt den Zustand aus dem Store in Formen und Marker
@@ -117,8 +118,9 @@ function bind(map: MapBackend, disposers: (() => void)[]): void {
   const takt = window.setInterval(() => map.setQuelle(lagekern.quelleOepnvFahrzeuge, lagekern.oepnvFahrzeuge(Date.now(), [...hiddenLayers.value])), 250);
   disposers.push(() => window.clearInterval(takt));
   // Antippen: Markierung öffnet den Editor, alles andere wird gezeigt.
-  map.onObjectClick((treffer) => {
+  map.onObjectClick((treffer, point) => {
     if (tool.value.kind !== 'auswahl') return;
+    lastObjectClick.value = point;
     const schluessel = lagekern.tippen(treffer, Date.now());
     if (!schluessel) return;
     const [art, id] = [schluessel.slice(0, schluessel.indexOf(':')), schluessel.slice(schluessel.indexOf(':') + 1)];

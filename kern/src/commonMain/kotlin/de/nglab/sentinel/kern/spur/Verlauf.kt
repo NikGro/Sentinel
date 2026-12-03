@@ -96,23 +96,7 @@ class Verlauf(val objekt: KartenObjekt, val titel: String, private val quelleArt
      * Werte an einer angetippten Stelle der Spur: nächster Punkt (höchstens `toleranzMeter` entfernt) mit Zeit,
      * Tempo und Quelle; `null`, wenn die Stelle nicht auf der Spur liegt.
      */
-    fun stelle(p: GeoPunkt, toleranzMeter: Double): Spurstelle? {
-        val s = spur ?: return null
-        val i = s.punkte.indices.minByOrNull { s.punkte[it].punkt.distanz(p) } ?: return null
-        val pt = s.punkte[i]
-        if (pt.punkt.distanz(p) > toleranzMeter) return null
-        val tempo = s.tempo(i)?.first ?: pt.tempo
-        val zeilen = listOfNotNull(
-            Format.datumUhrzeit(pt.zeitMs),
-            tempo?.let { Format.kmh(it) },
-            pt.quelle.titel,
-            pt.info,
-            s.standzeiten.firstOrNull { pt.zeitMs in it.vonMs..it.bisMs }?.let { "Standzeit ${Format.dauer(it.dauerMs / 1000.0)}" },
-        )
-        val erster = s.punkte.first().zeitMs
-        val dauer = (s.punkte.last().zeitMs - erster).coerceAtLeast(1)
-        return Spurstelle(pt.punkt, pt.zeitMs, ((pt.zeitMs - erster).toDouble() / dauer).coerceIn(0.0, 1.0), zeilen.joinToString(" · "))
-    }
+    fun stelle(p: GeoPunkt, toleranzMeter: Double): Spurstelle? = spur?.let { stelleIn(it, p, toleranzMeter) }
 
     /** Text zur Zeit des Reglers: Uhrzeit, Tempo und Quelle des nächstliegenden Punkts. */
     fun werteBei(zeitMs: Long): String? {
@@ -123,6 +107,24 @@ class Verlauf(val objekt: KartenObjekt, val titel: String, private val quelleArt
     }
 
     companion object {
+        /** Nächster Spurpunkt zur angetippten Stelle mit Uhrzeit, Tempo, Quelle und Standzeit; `null`, wenn zu weit weg. */
+        fun stelleIn(s: Spur, p: GeoPunkt, toleranzMeter: Double): Spurstelle? {
+            val i = s.punkte.indices.minByOrNull { s.punkte[it].punkt.distanz(p) } ?: return null
+            val pt = s.punkte[i]
+            if (pt.punkt.distanz(p) > toleranzMeter) return null
+            val tempo = s.tempo(i)?.first ?: pt.tempo
+            val zeilen = listOfNotNull(
+                Format.datumUhrzeit(pt.zeitMs),
+                tempo?.let { Format.kmh(it) },
+                pt.quelle.titel,
+                pt.info,
+                s.standzeiten.firstOrNull { pt.zeitMs in it.vonMs..it.bisMs }?.let { "Standzeit ${Format.dauer(it.dauerMs / 1000.0)}" },
+            )
+            val erster = s.punkte.first().zeitMs
+            val dauer = (s.punkte.last().zeitMs - erster).coerceAtLeast(1)
+            return Spurstelle(pt.punkt, pt.zeitMs, ((pt.zeitMs - erster).toDouble() / dauer).coerceIn(0.0, 1.0), zeilen.joinToString(" · "))
+        }
+
         /** Verlauf für ein angetipptes Objekt; Markierungen mit Tracker zeigen den Verlauf des Trackers. */
         fun fuer(stand: LageStand, o: KartenObjekt, titel: String): Verlauf? {
             if (o.art == Objektart.Markierung || o.art == Objektart.Spur) {
@@ -199,6 +201,10 @@ class Spurenlader {
         }
         return geaendert
     }
+
+    /** Werte an der angetippten Stelle einer Spur-Markierung (geladene Spur). */
+    fun stelle(markierungId: String, p: GeoPunkt, toleranzMeter: Double): Spurstelle? =
+        geladen[markierungId]?.let { Verlauf.stelleIn(it.spur, p, toleranzMeter) }
 
     fun merkmale(stand: LageStand): List<JsonObject> = geladen.flatMap { (id, e) ->
         val d = stand.markierungen[id]?.data ?: return@flatMap emptyList()

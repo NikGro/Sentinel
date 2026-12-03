@@ -4985,6 +4985,15 @@ function minWithOrNull(_this__u8e3s4, comparator) {
   }
   return min;
 }
+function sum(_this__u8e3s4) {
+  var sum = 0.0;
+  var _iterator__ex2g4s = _this__u8e3s4.b1();
+  while (_iterator__ex2g4s.c1()) {
+    var element = _iterator__ex2g4s.d1();
+    sum = sum + element;
+  }
+  return sum;
+}
 function average(_this__u8e3s4) {
   var sum = 0.0;
   var count = 0;
@@ -5031,15 +5040,6 @@ function zipWithNext(_this__u8e3s4) {
     tmp$ret$0 = result;
   }
   return tmp$ret$0;
-}
-function sum(_this__u8e3s4) {
-  var sum = 0.0;
-  var _iterator__ex2g4s = _this__u8e3s4.b1();
-  while (_iterator__ex2g4s.c1()) {
-    var element = _iterator__ex2g4s.d1();
-    sum = sum + element;
-  }
-  return sum;
 }
 function toMutableList_1(_this__u8e3s4) {
   if (isInterface(_this__u8e3s4, Collection))
@@ -5137,11 +5137,11 @@ function coerceIn_0(_this__u8e3s4, minimumValue, maximumValue) {
 function coerceAtLeast_0(_this__u8e3s4, minimumValue) {
   return compare(_this__u8e3s4, minimumValue) < 0 ? minimumValue : _this__u8e3s4;
 }
-function coerceAtMost(_this__u8e3s4, maximumValue) {
-  return _this__u8e3s4 > maximumValue ? maximumValue : _this__u8e3s4;
-}
 function coerceAtLeast_1(_this__u8e3s4, minimumValue) {
   return _this__u8e3s4 < minimumValue ? minimumValue : _this__u8e3s4;
+}
+function coerceAtMost(_this__u8e3s4, maximumValue) {
+  return _this__u8e3s4 > maximumValue ? maximumValue : _this__u8e3s4;
 }
 function coerceIn_1(_this__u8e3s4, minimumValue, maximumValue) {
   if (minimumValue > maximumValue)
@@ -12656,6 +12656,7 @@ export {
   roundToInt as roundToInt1ue8x8yshtznx,
   round as round2mrvepag8eey0,
   ClosedRange as ClosedRangehokgr73im9z3,
+  coerceAtLeast_1 as coerceAtLeastklytehohcpeq,
   coerceAtLeast_0 as coerceAtLeast3qxv4gros2xti,
   coerceAtLeast as coerceAtLeast2bkz8m9ik7hep,
   coerceAtMost as coerceAtMost322komnqp70ag,

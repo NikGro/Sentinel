@@ -42,6 +42,9 @@ Bedienung geprüft ist noch nichts davon; dafür braucht es den Server mit den n
   Mobilfunk, Satelliten, Zündung, Strom, Alarm), Umbenennen, Zuordnungen, Befehle über die Datenverbindung
   (Intervall, Alarm scharf/unscharf, eigener H02-Befehl), letzte Nachrichten, Löschen. Markierungen lassen sich
   einem Tracker zuordnen. SMS-Befehle bleiben weg (in 0.18 auf Wunsch entfernt).
+- Antippen einer Linie bzw. Spur zeigt den Wert an der Stelle (Weg vom Anfang/bis zum Ende bzw. Uhrzeit, Tempo,
+  Quelle) in der Kurzübersicht; im Web im Markierungs-Editor. Tipps auf die Karte erreichen jetzt auch außerhalb des
+  Platzierungsmodus die Ansicht (vorher wirkte die Stelle im Verlauf nicht).
 - Verwaltung unter Mehr: Zugangscode (anzeigen, erneuern), Geräte (sperren), Tracker übernehmen (unbekannte
   SinoTrack, PAJ-Konto verbinden/entfernen, Geräte abrufen), Ebenen (laden, zurückziehen, löschen), Argus-Import
   als Paket, Bestreifung bzw. Lage zurücksetzen.
@@ -50,9 +53,6 @@ Bedienung geprüft ist noch nichts davon; dafür braucht es den Server mit den n
 
 **Einsatzbetrieb**
 3. Navigation zu einem Ziel im ÖPNV: überschlagendes Anfahren (Halte voraus ist fertig).
-
-**Karte**
-14. Punkt auf Linie bzw. Spur antippen (Wert an der Stelle; Durchschalten übereinanderliegender Formen ist fertig).
 
 **ÖPNV, Navigation, Suche**
 17. Linien- und Haltestellensuche in der Live-Ansicht (ÖPNV-Strecke im Editor ist fertig).

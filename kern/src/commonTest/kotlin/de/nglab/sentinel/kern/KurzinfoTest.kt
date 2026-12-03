@@ -39,3 +39,17 @@ class KurzinfoTest {
         assertNull(Kurzinfo.fuer(stand, KartenObjekt(Objektart.Ziel, "weg"), 0, null))
     }
 }
+
+class TippstelleTest {
+    @Test
+    fun linieZeigtWegVomAnfangUndBisZumEnde() {
+        val linie = Markierung(layerId = "lage", typ = Form.Linie, punkte = listOf(GeoPunkt(53.55, 10.0), GeoPunkt(53.55, 10.02)))
+        val stand = LageStand(ichId = "ich", markierungen = mapOf("l" to Versioniert("l", data = linie)))
+        val o = KartenObjekt(Objektart.Markierung, "l")
+        val z = de.nglab.sentinel.kern.lage.Tippstelle.zeile(stand, o, GeoPunkt(53.5501, 10.01), null)
+        kotlin.test.assertNotNull(z)
+        kotlin.test.assertTrue(z.wert.contains("vom Anfang") && z.wert.contains("bis zum Ende"))
+        kotlin.test.assertNull(de.nglab.sentinel.kern.lage.Tippstelle.zeile(stand, o, GeoPunkt(53.56, 10.01), null))
+        kotlin.test.assertNull(de.nglab.sentinel.kern.lage.Tippstelle.zeile(stand, o, null, null))
+    }
+}

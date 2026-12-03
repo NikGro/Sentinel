@@ -238,6 +238,8 @@ fun LageKarte(
                         tipp(GeoPunkt(lage.latitude, lage.longitude))
                         return@addOnMapClickListener true
                     }
+                    // Jeder Tipp geht an die Ansicht (Stelle auf Spur bzw. Linie), danach die Auswahl.
+                    tipp(GeoPunkt(lage.latitude, lage.longitude))
                     val p = karte.projection.toScreenLocation(lage)
                     val r = 24f * resources.displayMetrics.density
                     val treffer = karte.queryRenderedFeatures(RectF(p.x - r, p.y - r, p.x + r, p.y + r), *ANTIPPBAR)

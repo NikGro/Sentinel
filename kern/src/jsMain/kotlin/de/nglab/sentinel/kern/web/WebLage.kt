@@ -98,6 +98,12 @@ class WebLage {
         }
     }.toString()
 
+    /** Wert an der angeklickten Stelle einer Linie (wie in den Apps); leer, wenn es dort keinen gibt. */
+    fun tippstelle(markierungId: String, lat: Double, lon: Double): String =
+        de.nglab.sentinel.kern.lage.Tippstelle.zeile(
+            lage.stand.value, KartenObjekt(de.nglab.sentinel.kern.karte.Objektart.Markierung, markierungId), GeoPunkt(lat, lon), null,
+        )?.wert ?: ""
+
     // ── Tracker (wie in den Apps): das Web lädt /api/v1/trackers/:id/status selbst und reicht `status` hierher ──
 
     private val ta = de.nglab.sentinel.kern.tracker.Trackeransicht
