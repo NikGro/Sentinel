@@ -61,10 +61,13 @@ data class Streckenentwurf(
  * Takt. Ergebnis ist eine Markierung `oepnv-linie`, deren Fahrzeug(e) das Fahrmodell (`OepnvSimulation`) bewegt.
  */
 object Streckeneditor {
-    /** Takt-Auswahl in Minuten; `null` heißt: nur eine Fahrt. */
-    val takte: List<Int?> = listOf(null, 5, 10, 15, 20, 30, 60)
+    /** Takt-Auswahl in Minuten; 0 heißt: nur eine Fahrt. */
+    val takte: List<Int> = listOf(0, 5, 10, 15, 20, 30, 60)
 
-    fun taktText(t: Int?): String = if (t == null) "Einzelfahrt" else "alle $t min"
+    fun taktText(minuten: Int): String = if (minuten <= 0) "Einzelfahrt" else "alle $minuten min"
+
+    /** Gewählter Takt in Minuten (0 = Einzelfahrt). */
+    fun takt(e: Streckenentwurf): Int = e.takt ?: 0
 
     fun artName(typ: String): String = when (typ) {
         "subway" -> "U-Bahn"
@@ -115,7 +118,7 @@ object Streckeneditor {
     fun endHalte(e: Streckenentwurf): List<Pair<Int, String>> = e.linie.halte.withIndex().filter { it.index > 0 }.map { it.index to it.value.name }
 
     fun mitAbfahrt(e: Streckenentwurf, ms: Long): Streckenentwurf = e.copy(abfahrtMs = ms)
-    fun mitTakt(e: Streckenentwurf, takt: Int?): Streckenentwurf = e.copy(takt = takt?.takeIf { it > 0 })
+    fun mitTakt(e: Streckenentwurf, minuten: Int): Streckenentwurf = e.copy(takt = minuten.takeIf { it > 0 })
     fun mitEbenen(e: Streckenentwurf, fahrzeug: Boolean, strecke: Boolean, halte: Boolean): Streckenentwurf =
         e.copy(fahrzeug = fahrzeug, strecke = strecke, halte = halte)
 

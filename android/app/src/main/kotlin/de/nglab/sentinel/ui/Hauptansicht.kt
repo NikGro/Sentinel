@@ -155,6 +155,8 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
     // Anlegen: Plus-Menü (optional an einem Ort), Platzierungsmodus, danach Editor
     var plus by remember { mutableStateOf(false) }
     var plusOrt by remember { mutableStateOf<GeoPunkt?>(null) }
+    var streckeNahe by remember { mutableStateOf<GeoPunkt?>(null) }
+    var streckeOffen by remember { mutableStateOf(false) }
     var platzierung by remember { mutableStateOf<Platzierung?>(null) }
     var editor by remember { mutableStateOf<Markierungsbearbeitung?>(null) }
     var neuesZiel by remember { mutableStateOf<Ziel?>(null) }
@@ -268,6 +270,13 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
             val m = o?.let { de.nglab.sentinel.kern.spur.Verlauf.standortspur(stand, GeoPunkt(it.lat, it.lon), System.currentTimeMillis()) }
             if (m != null) modell.lage.markierungSichern(m, Lage.neueId())
             plusOrt = null
+            return
+        }
+        if (was == Anlegbar.OepnvStrecke) {
+            streckeNahe = plusOrt ?: modell.ort.value?.let { GeoPunkt(it.lat, it.lon) }
+            plusOrt = null
+            steuerung.markieren(null)
+            streckeOffen = true
             return
         }
         val ort = plusOrt
@@ -584,6 +593,12 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
     if (plus) {
         ModalBottomSheet(onDismissRequest = { plus = false; plusOrt = null; steuerung.markieren(null) }) {
             PlusMenue(dauerhaftBearbeiten = if (sonderbereich == de.nglab.sentinel.kern.lage.Bereich.Lage) ({ plus = false; plusOrt = null; steuerung.markieren(null); modell.dauerhaftOffen.value = true }) else null, waehlen = ::anlegen)
+        }
+    }
+
+    if (streckeOffen) {
+        ModalBottomSheet(onDismissRequest = { streckeOffen = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            StreckenEditor(modell, streckeNahe, Sonderbereich.zielEbene(stand, sonderbereich)) { streckeOffen = false }
         }
     }
 

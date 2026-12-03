@@ -74,6 +74,7 @@ struct Lagebildschirm: View {
     // Anlegen: Plus-Menü (optional an einem Ort), Platzierungsmodus, danach Editor
     @State private var plus = false
     @State private var plusOrt: GeoPunkt?
+    @State private var strecke: StreckenAuswahl?
     @State private var platzierung: Platzierung?
     @State private var editor: Markierungsbearbeitung?
     @State private var neuesZiel: NeuesZielAuswahl?
@@ -126,6 +127,14 @@ struct Lagebildschirm: View {
                 _ = modell.lage.markierungSichern(m: m, id: Lage.companion.neueId())
             }
             plusOrt = nil
+            return
+        }
+        if was is AnlegbarOepnvStrecke {
+            let nahe = plusOrt ?? modell.standort.aktuell.map { GeoPunkt(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude) }
+            plusOrt = nil
+            steuerung.markieren(nil)
+            let ebene = Sonderbereich.shared.zielEbene(stand: modell.stand, b: modell.bereich)
+            nachSchliessen { strecke = StreckenAuswahl(nahe: nahe, ebene: ebene) }
             return
         }
         let ort = plusOrt
@@ -378,6 +387,7 @@ struct Lagebildschirm: View {
                     platzierung = Platzierung(zweck: PlatzierungZweckVerschieben(markierungId: id), punkte: [])
                 }
             }
+            .sheet(item: $strecke) { a in StreckenEditor(auswahl: a) }
             .sheet(item: $neuesZiel) { n in
                 ZielAnlegen(ziel: n.ziel)
             }

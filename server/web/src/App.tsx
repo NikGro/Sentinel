@@ -6,6 +6,7 @@ import { InstancesPanel } from './panels/InstancesPanel';
 import { LagePanel } from './panels/LagePanel';
 import { LayersPanel } from './panels/LayersPanel';
 import { MapToolbar, ObjectEditor } from './panels/MapTools';
+import { TransitRouteEditor } from './panels/TransitRoute';
 import { SystemPanel } from './panels/SystemPanel';
 import { TargetsPanel } from './panels/TargetsPanel';
 import { TeamPanel } from './panels/TeamPanel';
@@ -141,6 +142,7 @@ function Console() {
         <AreaBar />
         <MapLayers />
         <ObjectEditor />
+        <TransitRouteEditor />
         <MapToolbar />
         {notice.value && (
           <div class="notice" role="status">

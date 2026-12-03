@@ -26,37 +26,37 @@ class Js {
 }
 class Node {
   constructor(item, next) {
-    this.e1c_1 = item;
-    this.f1c_1 = next;
+    this.m1j_1 = item;
+    this.n1j_1 = next;
   }
 }
 class engines$iterator$1 {
   constructor() {
-    this.g1c_1 = engines_getInstance().c1c_1.kotlinx$atomicfu$value;
+    this.o1j_1 = engines_getInstance().k1j_1.kotlinx$atomicfu$value;
   }
-  y() {
-    var result = ensureNotNull(this.g1c_1);
-    this.g1c_1 = result.f1c_1;
-    return result.e1c_1;
+  c1() {
+    var result = ensureNotNull(this.o1j_1);
+    this.o1j_1 = result.n1j_1;
+    return result.m1j_1;
   }
-  x() {
-    return !(null == this.g1c_1);
+  b1() {
+    return !(null == this.o1j_1);
   }
 }
 class engines {
   constructor() {
     engines_instance = this;
-    this.c1c_1 = atomic$ref$1(null);
+    this.k1j_1 = atomic$ref$1(null);
   }
-  d1c(item) {
+  l1j(item) {
     $l$loop: while (true) {
-      var current = this.c1c_1.kotlinx$atomicfu$value;
+      var current = this.k1j_1.kotlinx$atomicfu$value;
       var new_0 = new Node(item, current);
-      if (this.c1c_1.atomicfu$compareAndSet(current, new_0))
+      if (this.k1j_1.atomicfu$compareAndSet(current, new_0))
         break $l$loop;
     }
   }
-  w() {
+  a1() {
     return new engines$iterator$1();
   }
 }
@@ -70,7 +70,7 @@ function Js_getInstance() {
   return Js_instance;
 }
 function initHook$init$() {
-  engines_getInstance().d1c(Js_instance);
+  engines_getInstance().l1j(Js_instance);
   return Unit_instance;
 }
 var engines_instance;

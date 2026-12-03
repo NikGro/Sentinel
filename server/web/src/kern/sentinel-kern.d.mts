@@ -13,6 +13,10 @@ export declare class WebLage {
     tippen(treffer: Array<string>, jetztMs: number): Nullable<string>;
     get quelleOepnvFahrzeuge(): string;
     kurzinfo(schluessel: string, jetztMs: number): Nullable<string>;
+    get streckenTakte(): Array<number>;
+    streckenTaktText(minuten: number): string;
+    streckenStart(linie: string, lat: number, lon: number, mitOrt: boolean): number;
+    strecke(linie: string, start: number, ende: number, abfahrtMs: number, takt: number, fahrzeug: boolean, strecke: boolean, halte: boolean, layerId: string, jetztMs: number): string;
     symbolFuerBild(bildname: string): Nullable<string>;
 }
 export declare namespace WebLage {

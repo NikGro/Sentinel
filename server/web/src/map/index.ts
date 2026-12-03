@@ -41,6 +41,9 @@ export const trafficVisible = signal(false);
 /** Grundkarte („standard“, „satellit“), 3D und ausgeblendete Zielarten/-gruppen; wie in den Apps nur auf diesem Gerät. */
 export const grundkarte = signal<'standard' | 'satellit'>('standard');
 export const dreiD = signal(true);
+let aktiveKarte: MapBackend | null = null;
+/** Kartenmitte (für Suchen „in der Nähe“, z. B. Linien im Streckeneditor). */
+export const mapCenter = (): GeoPoint | null => aktiveKarte?.center() ?? null;
 export const hiddenTargetKinds = signal<Set<string>>(new Set());
 export const hiddenTargetGroups = signal<Set<string>>(new Set());
 
@@ -82,6 +85,7 @@ export function createMap(container: HTMLElement): () => void {
   void createBackend(container).then((created) => {
     if (disposed) return created.destroy();
     backend = created;
+    aktiveKarte = created;
     mapProvider.value = created.provider;
     bind(created, disposers);
     disposers.push(effect(() => created.setTraffic(trafficVisible.value)));

@@ -42,6 +42,7 @@ export interface MapBackend {
   /** Antippen von Lage-Objekten (Schlüssel „art:kennung“, oberstes zuerst). */
   onObjectClick(handler: (treffer: string[]) => void): void;
   zoom(): number;
+  center(): GeoPoint;
   /** Verkehrslage und Sperrungen (TomTom) ein- oder ausblenden. */
   setTraffic(on: boolean): void;
   onClick(handler: (point: GeoPoint) => void): void;

@@ -1,5 +1,6 @@
 import { useSignal } from '@preact/signals';
 import { finishDrawing } from '../map';
+import { routeEditorOpen } from './TransitRoute';
 import { canRedo, canUndo, deleteObject, isLocked, layers, nameOf, newId, put, redo, saveObject, selectedObject, tables, targetLayer, tool, undo, uploadFile } from '../store';
 import { PALETTE, SHAPE_TITEL, ZIEL_TITEL, type Attachment, type MapObject, type Shape, type Target, type ZielArt } from '../types';
 import { ago, dateTime, Field, TextInput } from '../ui';
@@ -51,6 +52,9 @@ export function MapToolbar() {
             {SHAPE_TITEL[shape]}
           </button>
         ))}
+        <button class={routeEditorOpen.value ? 'active' : ''} onClick={() => ((routeEditorOpen.value = !routeEditorOpen.value), (tool.value = { kind: 'auswahl' }))}>
+          ÖPNV-Strecke
+        </button>
         <span class="divider" />
         {(Object.keys(ZIEL_TITEL) as ZielArt[]).map((art) => (
           <button key={art} class={`ziel-${art}`} onClick={() => placeTarget(art)}>

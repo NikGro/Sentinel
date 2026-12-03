@@ -48,8 +48,7 @@ Bedienung geprüft ist noch nichts davon; dafür braucht es den Server mit den n
 14. Punkt auf Linie bzw. Spur antippen (Wert an der Stelle; Durchschalten übereinanderliegender Formen ist fertig).
 
 **ÖPNV, Navigation, Suche**
-17. ÖPNV-Strecke im Editor anlegen (Linie suchen, Richtung, Start/Ende, Abfahrt, Takt); Linien- und
-    Haltestellensuche in der Live-Ansicht.
+17. Linien- und Haltestellensuche in der Live-Ansicht (ÖPNV-Strecke im Editor ist fertig).
 18. Querstraßen als Sprechblasen während der Navigation; Zielfahne.
 19. Zu Fuß/ÖPNV: Verbindung mit Bus und Bahn als Schrittfolge.
 20. Spracheingabe in der Suche; „live“-Kennzeichen bei bewegten Treffern.

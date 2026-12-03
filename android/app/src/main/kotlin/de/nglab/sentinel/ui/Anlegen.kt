@@ -101,6 +101,7 @@ private fun Anlegekachel(e: Anlegbar, modifier: Modifier, aktion: () -> Unit) {
         is Anlegbar.NeuesZiel -> SentinelFarben.ziele
         is Anlegbar.NeueForm -> hexFarbe(Formen.farbe(e.form))
         Anlegbar.Standortspur -> hexFarbe("#FF375F")
+        Anlegbar.OepnvStrecke -> hexFarbe(Formen.farbe(de.nglab.sentinel.kern.modell.Form.OepnvLinie))
     }
     Column(
         modifier.clickable(onClick = aktion).padding(vertical = 4.dp).testTag("Anlegen ${e.titel}"),

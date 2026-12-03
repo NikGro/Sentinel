@@ -9,6 +9,12 @@ import de.nglab.sentinel.kern.karte.Symbol
 import de.nglab.sentinel.kern.karte.Szene
 import de.nglab.sentinel.kern.lage.Kurzinfo
 import de.nglab.sentinel.kern.lage.Lage
+import de.nglab.sentinel.kern.modell.GeoPunkt
+import de.nglab.sentinel.kern.modell.Markierung
+import de.nglab.sentinel.kern.oepnv.OsmLinie
+import de.nglab.sentinel.kern.oepnv.Streckenentwurf
+import de.nglab.sentinel.kern.oepnv.Streckeneditor
+import de.nglab.sentinel.kern.protokoll.json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -73,6 +79,36 @@ class WebLage {
             put("symbol", k.symbol.material)
             put("zeilen", buildJsonArray { k.zeilen.forEach { z -> add(buildJsonArray { add(JsonPrimitive(z.titel)); add(JsonPrimitive(z.wert)) }) } })
             put("ort", k.ort?.let { buildJsonArray { add(JsonPrimitive(it.lat)); add(JsonPrimitive(it.lon)) } } ?: kotlinx.serialization.json.JsonNull)
+        }.toString()
+    }
+
+    /** Takt-Auswahl des Streckeneditors (Minuten, 0 = Einzelfahrt) und ihre Beschriftung. */
+    val streckenTakte: Array<Int> get() = Streckeneditor.takte.toTypedArray()
+    fun streckenTaktText(minuten: Int): String = Streckeneditor.taktText(minuten)
+
+    /** Starthalt für eine neu gewählte Linie (`linie` = JSON von /oepnv/linien/:id): nächster Halt zum Ort. */
+    fun streckenStart(linie: String, lat: Double, lon: Double, mitOrt: Boolean): Int =
+        Streckeneditor.neu(json.decodeFromString(OsmLinie.serializer(), linie), if (mitOrt) GeoPunkt(lat, lon) else null, 0).start
+
+    /**
+     * Streckenentwurf auswerten wie in den Apps (Start/Ende werden geordnet): JSON
+     * { start, ende, fehlt, zusammenfassung, markierung } – `markierung` ist die fertige Markierung zum Speichern.
+     */
+    fun strecke(
+        linie: String, start: Int, ende: Int, abfahrtMs: Double, takt: Int,
+        fahrzeug: Boolean, strecke: Boolean, halte: Boolean, layerId: String, jetztMs: Double,
+    ): String {
+        val l = json.decodeFromString(OsmLinie.serializer(), linie)
+        var e = Streckenentwurf(l, 0, l.halte.lastIndex.coerceAtLeast(0), abfahrtMs.toLong(), null)
+        e = Streckeneditor.mitEnde(Streckeneditor.mitStart(e, start), ende)
+        e = Streckeneditor.mitEbenen(Streckeneditor.mitTakt(e, takt), fahrzeug, strecke, halte)
+        val fehlt = Streckeneditor.fehlt(e)
+        return buildJsonObject {
+            put("start", e.start)
+            put("ende", e.ende)
+            put("fehlt", fehlt)
+            put("zusammenfassung", if (fehlt == null) Streckeneditor.zusammenfassung(e) else "")
+            if (fehlt == null) put("markierung", json.encodeToJsonElement(Markierung.serializer(), Streckeneditor.markierung(e, layerId, jetztMs.toLong())))
         }.toString()
     }
 

@@ -130,6 +130,10 @@ export function createMapLibreBackend(container: HTMLElement, scheme: ColorSchem
     zoom() {
       return map.getZoom();
     },
+    center() {
+      const c = map.getCenter();
+      return { lat: c.lat, lon: c.lng };
+    },
     setTraffic(an: boolean) {
       verkehr = an;
       verkehrAnwenden();

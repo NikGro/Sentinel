@@ -77,7 +77,9 @@ data class Abfahrt(
 
 /** Verkehrsarten: OSM-Typ, Farbe und Symbol einer Linie (gleich auf allen Plattformen). */
 object Linienart {
+    /** Verkehrsart aus dem Transitous-Modus („SUBWAY“); OpenStreetMap-Arten („subway“) bleiben, wie sie sind. */
     fun typ(mode: String): String = when (mode) {
+        "bus", "trolleybus", "subway", "light_rail", "train", "tram", "ferry" -> mode
         "SUBWAY" -> "subway"
         "TRAM" -> "tram"
         "FERRY" -> "ferry"
