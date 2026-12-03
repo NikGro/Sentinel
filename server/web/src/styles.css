@@ -797,6 +797,27 @@ pre {
   inset: 0;
 }
 
+/* Sonderbereich (dauerhafte Orte, Paket): gelbe Leiste oben über der Karte. */
+.area-bar {
+  position: absolute;
+  z-index: 6;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 12px;
+  background: #f5c518;
+  color: #1a1a1a;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+.area-bar div { display: flex; flex-direction: column; }
+.area-bar span { font-size: 12px; }
+.area-bar button { background: #1a1a1a; color: #fff; border: none; }
+
 /* Verkehrslage ein/aus: rechts unter der Kartensteuerung (Zoom, Kompass). */
 .map-layers {
   position: absolute;

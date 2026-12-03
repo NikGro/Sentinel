@@ -10,7 +10,7 @@ import { SystemPanel } from './panels/SystemPanel';
 import { TargetsPanel } from './panels/TargetsPanel';
 import { TeamPanel } from './panels/TeamPanel';
 import { TrackersPanel } from './panels/TrackersPanel';
-import { api, attempt, authed, command, connect, connected, disconnect, focusRequest, hiddenLayers, loadCoverage, loadReach, memberLabel, messages, notice, online, operation, positions, reachModes, refreshStatus, membersHere, showCoverage, tables, instanz, currentInstance } from './store';
+import { api, attempt, authed, command, connect, connected, disconnect, focusRequest, hiddenLayers, loadCoverage, loadReach, memberLabel, messages, notice, online, operation, positions, reachModes, refreshStatus, membersHere, showCoverage, tables, instanz, currentInstance, openInstance, permanentUnlocked, targetLayer } from './store';
 import { FORTBEWEGUNG_TITEL } from './types';
 import { ago } from './ui';
 
@@ -138,6 +138,7 @@ function Console() {
 
       <main class="map-area">
         <div ref={mapRef} class="map" />
+        <AreaBar />
         <MapLayers />
         <ObjectEditor />
         <MapToolbar />
@@ -315,6 +316,41 @@ function MapLayers() {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Sonderbereich wie in den Apps: gelbe Leiste über der Karte mit „Fertig“. */
+function AreaBar() {
+  const inst = currentInstance.value;
+  const paketLayer = tables.layer.value[targetLayer.value];
+  let text: string | null = null;
+  let hint = '';
+  let done = () => {};
+  if (inst && inst.data.art === 'paket') {
+    text = `Paket „${inst.data.name}“ vorbereiten`;
+    hint = 'Kein Einsatzbetrieb. Die Kräfte sehen das Paket erst nach dem Laden.';
+    done = () => openInstance('haupt');
+  } else if (paketLayer && paketLayer.data.art === 'paket') {
+    text = `Paket „${paketLayer.data.name}“ vorbereiten`;
+    hint = 'Neue Marker landen im Paket. Die Kräfte sehen es erst nach dem Laden.';
+    done = () => (targetLayer.value = 'lage');
+  } else if (permanentUnlocked.value) {
+    text = 'Dauerhafte Orte bearbeiten';
+    hint = 'Die dauerhaften Orte sind entsperrt.';
+    done = () => {
+      permanentUnlocked.value = false;
+      if (targetLayer.value === 'dauerhaft') targetLayer.value = 'lage';
+    };
+  }
+  if (!text) return null;
+  return (
+    <div class="area-bar" role="status">
+      <div>
+        <strong>{text}</strong>
+        <span>{hint}</span>
+      </div>
+      <button onClick={done}>Fertig</button>
     </div>
   );
 }
