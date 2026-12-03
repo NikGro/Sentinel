@@ -197,7 +197,8 @@ struct Hauptmenue: View {
                 Section("Pakete") {
                     ForEach(stand.pakete, id: \.id) { p in
                         Menu {
-                            Button("Bearbeiten", systemImage: "pencil.and.outline") {
+                            Button("Vorbereiten", systemImage: "pencil.and.outline") {
+                                if !stand.istPaketbereich { modell.vorherigeInstanz = stand.instanz }
                                 _ = modell.lage.instanzWechseln(id: p.id)
                                 schliessen()
                             }

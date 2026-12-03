@@ -29,6 +29,13 @@ final class AppModell {
     private(set) var zugang: Zugang?
     /// Letzte Meldung (Fehler, Hinweise) für das Banner.
     var meldung: Meldung?
+    /// „Dauerhafte Orte bearbeiten“ ist offen (nur auf diesem Gerät).
+    var dauerhaftOffen = false
+    /// Instanz vor dem Öffnen eines Pakets; „Fertig“ kehrt dorthin zurück.
+    @ObservationIgnored var vorherigeInstanz: String?
+    /// Aktueller Sonderbereich (laufende Lage, dauerhafte Orte, Paket).
+    var bereich: Bereich { Sonderbereich.shared.aktuell(stand: stand, dauerhaftOffen: dauerhaftOffen) }
+    var einsatzbetrieb: Bool { Sonderbereich.shared.einsatzbetrieb(b: bereich) }
 
     @ObservationIgnored let lage = Lage(sender: KeinSender())
     @ObservationIgnored private let verbindung = Bruecke.shared.neueVerbindung()

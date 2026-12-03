@@ -134,7 +134,7 @@ struct Lagebildschirm: View {
         let p = Platzierung.companion.anlegen(was: was, start: ort)
         // Einzelner Ort schon bekannt (Suchtreffer): direkt weiter, sonst Platzierungsmodus.
         if ort != nil && !p.mehrpunkt {
-            let e = p.bestaetigen(jetztMs: jetztMs, ebene: Ebene.companion.LAGE, markierung: nil, ziel: nil)
+            let e = p.bestaetigen(jetztMs: jetztMs, ebene: Sonderbereich.shared.zielEbene(stand: modell.stand, b: modell.bereich), markierung: nil, ziel: nil)
             nachSchliessen { ergebnis(e) }
         } else {
             platzierung = p
@@ -146,7 +146,7 @@ struct Lagebildschirm: View {
         let stand = modell.stand
         let m = (p.zweck as? PlatzierungZweckVerschieben).flatMap { stand.markierungen[$0.markierungId]?.data }
         let z = (p.zweck as? PlatzierungZweckZielOrt).flatMap { stand.ziele[$0.zielId]?.data }
-        ergebnis(p.bestaetigen(jetztMs: jetztMs, ebene: Ebene.companion.LAGE, markierung: m, ziel: z))
+        ergebnis(p.bestaetigen(jetztMs: jetztMs, ebene: Sonderbereich.shared.zielEbene(stand: stand, b: modell.bereich), markierung: m, ziel: z))
     }
 
     var body: some View {
@@ -171,6 +171,12 @@ struct Lagebildschirm: View {
                 } else if let p = platzierung {
                     Platzierungsleiste(p: p, zuruecknehmen: { platzierung = p.zuruecknehmen() }, abbrechen: { platzierung = nil }) { platzierungFertig(p) }
                 } else {
+                if let text = Sonderbereich.shared.leiste(stand: modell.stand, b: modell.bereich) {
+                    Bereichsleiste(text: text, hinweis: Sonderbereich.shared.hinweis(b: modell.bereich)) {
+                        if modell.bereich.name == "Paket" { _ = modell.lage.instanzWechseln(id: Sonderbereich.shared.zurueck(stand: modell.stand, vorher: modell.vorherigeInstanz)) }
+                        modell.dauerhaftOffen = false
+                    }
+                }
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass")
                     Text("Suchen oder navigieren").foregroundStyle(.secondary)
@@ -229,7 +235,7 @@ struct Lagebildschirm: View {
             .sheet(isPresented: $lageUebersicht) { LageUebersicht().presentationDetents([.medium, .large]) }
             .overlay(alignment: .topTrailing) {
                 VStack(spacing: 8) {
-                    SosKnopf()
+                    if modell.einsatzbetrieb { SosKnopf() }
                     GlassEffectContainer(spacing: 8) {
                         VStack(spacing: 8) {
                             // Standort und Kompass in einem Knopf: heftet an (Fahrtrichtung), erneut Norden oben.
@@ -270,14 +276,14 @@ struct Lagebildschirm: View {
                         }), modusWaehlen: { hinfuehren($0) }, zielImOepnv: Navizielaufloesung.shared.oepnvFahrzeug(ziel: n.ziel, stand: modell.stand) != nil, beenden: naviBeenden)
                     } else {
                         VStack(spacing: 8) {
-                            HStack(spacing: 8) {
+                            if modell.einsatzbetrieb { HStack(spacing: 8) {
                                 AKnopf()
                                 Fortbewegungswahl {
                                     // ÖPNV braucht eine Fahrt: Live-Ansicht einschalten, Fahrzeug antippen, „Selbst einsteigen“
                                     ebenen = ebenen.mit(schluessel: "oepnvLive", an: true)
                                     modell.zeigeHinweis("ÖPNV-Fahrzeug antippen, dann „Details“ und „Selbst einsteigen“.")
                                 }
-                            }
+                            } }
                             Lageleiste().onTapGesture { lageUebersicht = true }
                         }
                     }
@@ -364,7 +370,7 @@ struct Lagebildschirm: View {
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             }
             .sheet(isPresented: $plus, onDismiss: { if platzierung == nil && editor == nil && neuesZiel == nil { plusOrt = nil; steuerung.markieren(nil) } }) {
-                PlusMenue { anlegen($0) }
+                PlusMenue(dauerhaftBearbeiten: modell.bereich.name == "Lage" ? { plus = false; modell.dauerhaftOffen = true } : nil) { anlegen($0) }
                     .presentationDetents([.medium, .large])
             }
             .sheet(item: $editor) { b in
@@ -620,7 +626,10 @@ struct Kurzuebersicht: View {
                         }
                         Spacer()
                     }
-                    let knoepfe = info.aktionen.filter { Self.umgesetzt.contains($0.name) }
+                    let knoepfe = Sonderbereich.shared.aktionen(stand: modell.stand, objekt: objekt, info: info, b: modell.bereich).filter { Self.umgesetzt.contains($0.name) }
+                    if objekt.art == .markierung, let m = modell.stand.markierungen[objekt.id]?.data, Sonderbereich.shared.gesperrt(stand: modell.stand, m: m, b: modell.bereich) {
+                        Text(Sonderbereich.shared.GESPERRT_TEXT).font(.footnote).foregroundStyle(.secondary)
+                    }
                     if !knoepfe.isEmpty {
                         HStack(spacing: 10) {
                             ForEach(knoepfe.indices, id: \.self) { i in

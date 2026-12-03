@@ -49,6 +49,11 @@ class AppModell(private val kontext: Context) {
     val phase: StateFlow<Phase> = _phase.asStateFlow()
 
     /** Letzte Meldung (Fehler, Hinweise), zur Anzeige als Banner. */
+    /** „Dauerhafte Orte bearbeiten“ ist offen (nur auf diesem Gerät). */
+    val dauerhaftOffen = MutableStateFlow(false)
+    /** Instanz vor dem Öffnen eines Pakets; „Fertig“ kehrt dorthin zurück. */
+    var vorherigeInstanz: String? = null
+
     private val _meldung = MutableStateFlow<de.nglab.sentinel.kern.lage.Meldung?>(null)
     val meldung: StateFlow<de.nglab.sentinel.kern.lage.Meldung?> = _meldung.asStateFlow()
 

@@ -202,7 +202,12 @@ fun Hauptmenue(modell: AppModell, stand: LageStand, schliessen: () -> Unit) {
                         Box {
                             IconButton(onClick = { menue = true }) { Icon(Icons.Filled.MoreVert, "Aktionen") }
                             DropdownMenu(expanded = menue, onDismissRequest = { menue = false }) {
-                                DropdownMenuItem(text = { Text("Bearbeiten") }, onClick = { menue = false; modell.lage.instanzWechseln(p.id); schliessen() })
+                                DropdownMenuItem(text = { Text("Vorbereiten") }, onClick = {
+                                    menue = false
+                                    if (!stand.istPaketbereich) modell.vorherigeInstanz = stand.instanz
+                                    modell.lage.instanzWechseln(p.id)
+                                    schliessen()
+                                })
                                 stand.aktuelleInstanz?.takeIf { !it.data.istPaket }?.let { ziel ->
                                     DropdownMenuItem(text = { Text("In „${ziel.data.name}“ übernehmen") }, onClick = { menue = false; modell.lage.paketUebernehmen(p.id) })
                                 }

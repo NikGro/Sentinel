@@ -1,5 +1,6 @@
 package de.nglab.sentinel.ui
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -81,7 +82,7 @@ fun hexFarbe(hex: String): Color = runCatching { Color(android.graphics.Color.pa
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PlusMenue(waehlen: (Anlegbar) -> Unit) {
+fun PlusMenue(dauerhaftBearbeiten: (() -> Unit)? = null, waehlen: (Anlegbar) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Hinzufügen", style = MaterialTheme.typography.titleLarge)
         for ((titel, eintraege) in listOf("Ziel" to Anlegbar.ziele, "Markierung" to Anlegbar.markierungen)) {
@@ -90,6 +91,7 @@ fun PlusMenue(waehlen: (Anlegbar) -> Unit) {
                 for (e in eintraege) Anlegekachel(e, Modifier.weight(1f)) { waehlen(e) }
             }
         }
+        dauerhaftBearbeiten?.let { androidx.compose.material3.OutlinedButton(onClick = it, modifier = Modifier.fillMaxWidth()) { Text("Dauerhafte Orte bearbeiten") } }
     }
 }
 
@@ -131,6 +133,29 @@ fun Platzierungsleiste(p: Platzierung, zuruecknehmen: () -> Unit, abbrechen: () 
                 enabled = p.kannBestaetigen,
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = SentinelFarben.setzen),
             ) { Text(if (p.mehrpunkt) "Fertig" else "Bestätigen") }
+        }
+    }
+}
+
+/** Gelbe Leiste eines Sonderbereichs (dauerhafte Orte, Paket) mit „Fertig“. */
+@Composable
+fun Bereichsleiste(text: String, hinweis: String?, fertig: () -> Unit) {
+    Surface(
+        color = SentinelFarben.setzen,
+        contentColor = Color.Black,
+        shape = RoundedCornerShape(24.dp),
+        shadowElevation = 4.dp,
+        modifier = Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().testTag("Bereichsleiste"),
+    ) {
+        Row(Modifier.padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(text, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                hinweis?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2) }
+            }
+            Button(
+                onClick = fertig,
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = SentinelFarben.setzen),
+            ) { Text("Fertig") }
         }
     }
 }

@@ -106,3 +106,18 @@ class TippfolgeTest {
         assertEquals("c", t.waehlen(listOf("ziel:c"), 13_500)?.id)
     }
 }
+
+class SonderbereichTest {
+    @Test
+    fun dauerhafteOrteGesperrtAusserhalb() {
+        val s = de.nglab.sentinel.kern.lage.Sonderbereich
+        val stand = LageStand()
+        val m = de.nglab.sentinel.kern.modell.Markierung(layerId = "dauerhaft", typ = de.nglab.sentinel.kern.modell.Form.Marker, punkte = listOf(GeoPunkt(1.0, 1.0)))
+        assertTrue(s.gesperrt(stand, m, de.nglab.sentinel.kern.lage.Bereich.Lage))
+        assertFalse(s.gesperrt(stand, m, de.nglab.sentinel.kern.lage.Bereich.DauerhafteOrte))
+        assertEquals(de.nglab.sentinel.kern.lage.Bereich.DauerhafteOrte, s.aktuell(stand, true))
+        assertEquals("dauerhaft", s.zielEbene(stand, de.nglab.sentinel.kern.lage.Bereich.DauerhafteOrte))
+        assertFalse(s.einsatzbetrieb(de.nglab.sentinel.kern.lage.Bereich.Paket))
+        assertEquals("Dauerhafte Orte bearbeiten", s.leiste(stand, de.nglab.sentinel.kern.lage.Bereich.DauerhafteOrte))
+    }
+}

@@ -36,7 +36,8 @@ Bedienung geprüft ist noch nichts davon; dafür braucht es den Server mit den n
   Aufzeichnung je Ziel. Kräfte: Suche, Fahrzeugflotte bearbeiten. Profil übernehmen bei der Einrichtung.
 - Karte: Grundkarte Satellit (TomTom-Luftbild über den eigenen Server), 3D an/aus, Zielarten und Gruppen
   ausblenden (Android, iOS, Web); mehrfach tippen schaltet durch; Fahndungsraum verschieben mit Rückfrage
-  zum Sichtungszeitpunkt.
+  zum Sichtungszeitpunkt. Sonderbereiche „Dauerhafte Orte bearbeiten“ und „Paket vorbereiten“ mit gelber Leiste
+  und „Fertig“; dort kein Einsatzbetrieb, dauerhafte Orte außerhalb gesperrt (Web: Entsperren unter Lage).
 
 ## Offen (nach Wichtigkeit)
 
@@ -45,8 +46,6 @@ Bedienung geprüft ist noch nichts davon; dafür braucht es den Server mit den n
 
 **Karte**
 14. Punkt auf Linie bzw. Spur antippen (Wert an der Stelle; Durchschalten übereinanderliegender Formen ist fertig).
-16. Sonderbereiche sichtbar machen: „Dauerhafte Orte bearbeiten“, „Paket vorbereiten“ (Leiste mit „Fertig“,
-    eingeschränkte Funktionen).
 
 **ÖPNV, Navigation, Suche**
 17. ÖPNV-Strecke im Editor anlegen (Linie suchen, Richtung, Start/Ende, Abfahrt, Takt); Linien- und

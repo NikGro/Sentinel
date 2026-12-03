@@ -64,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.verticalScroll
+import de.nglab.sentinel.kern.lage.Sonderbereich
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -227,6 +228,11 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
         steuerung.navigation(null)
     }
 
+    // Sonderbereich: dauerhafte Orte bearbeiten bzw. Paket vorbereiten (gelbe Leiste, kein Einsatzbetrieb)
+    val dauerhaftOffen by modell.dauerhaftOffen.collectAsStateWithLifecycle()
+    val bereich = Sonderbereich.aktuell(stand, dauerhaftOffen)
+    val einsatz = Sonderbereich.einsatzbetrieb(bereich)
+
     var sichtungsfrage by remember { mutableStateOf<Platzierung.Ergebnis.Verschoben?>(null) }
     sichtungsfrage?.let { e ->
         androidx.compose.material3.AlertDialog(
@@ -269,7 +275,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
         steuerung.markieren(null)
         val p = Platzierung.anlegen(was, ort)
         // Einzelner Ort schon bekannt (Suchtreffer): direkt weiter, sonst Platzierungsmodus.
-        if (ort != null && !p.mehrpunkt) ergebnis(p.bestaetigen(System.currentTimeMillis(), Ebene.LAGE)) else platzierung = p
+        if (ort != null && !p.mehrpunkt) ergebnis(p.bestaetigen(System.currentTimeMillis(), Sonderbereich.zielEbene(stand, bereich))) else platzierung = p
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -301,7 +307,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
                     platzierung = null
                     val z = p.zweck
                     ergebnis(p.bestaetigen(
-                        System.currentTimeMillis(), Ebene.LAGE,
+                        System.currentTimeMillis(), Sonderbereich.zielEbene(stand, bereich),
                         markierung = (z as? Platzierung.Zweck.Verschieben)?.let { stand.markierungen[it.markierungId]?.data },
                         ziel = (z as? Platzierung.Zweck.ZielOrt)?.let { stand.ziele[it.zielId]?.data },
                     ))
@@ -310,6 +316,12 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
         }
 
         navi?.let { n -> if (platzierung == null) NaviLeisteOben(n) }
+        if (platzierung == null && navi == null) Sonderbereich.leiste(stand, bereich)?.let { text ->
+            Bereichsleiste(text, Sonderbereich.hinweis(bereich)) {
+                if (bereich == de.nglab.sentinel.kern.lage.Bereich.Paket) modell.lage.instanzWechseln(Sonderbereich.zurueck(stand, modell.vorherigeInstanz))
+                modell.dauerhaftOffen.value = false
+            }
+        }
 
         // Notruf-Leiste (rot), solange ein Notruf läuft: wer, und direkt hinführen
         val notruf = stand.fremderNotruf
@@ -346,7 +358,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.End,
         ) {
-            SosKnopf(stand.eigenerNotruf, ausloesen = { modell.lage.notrufAusloesen() }, beenden = { modell.lage.notrufBeenden() })
+            if (einsatz) SosKnopf(stand.eigenerNotruf, ausloesen = { modell.lage.notrufAusloesen() }, beenden = { modell.lage.notrufBeenden() })
             // Standort und Kompass in einem Knopf: heftet an (Fahrtrichtung), erneut Norden oben.
             val ort by modell.ort.collectAsStateWithLifecycle()
             Kartenknopf(
@@ -387,7 +399,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
             Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (einsatz) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 AKnopf(stand, Modifier.weight(1f)) { if (stand.haeltA) modell.lage.aFreigeben() else modell.lage.aUebernehmen() }
                 Fortbewegungswahl(stand.ich?.data?.fortbewegung ?: Fortbewegung.Fuss, Modifier.weight(1.2f)) { art ->
                     when (art) {
@@ -463,7 +475,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
         ModalBottomSheet(onDismissRequest = { auswahl = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)) {
             val ort by modell.ort.collectAsStateWithLifecycle()
             val kontext = androidx.compose.ui.platform.LocalContext.current
-            Kurzuebersicht(modell, stand, a, ort?.let { GeoPunkt(it.lat, it.lon) }, live) { k, info ->
+            Kurzuebersicht(modell, stand, a, ort?.let { GeoPunkt(it.lat, it.lon) }, live, bereich) { k, info ->
                 auswahl = null
                 when (k) {
                     Kurzaktion.Hinfuehren -> when (a.art) {
@@ -570,7 +582,9 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
     }
 
     if (plus) {
-        ModalBottomSheet(onDismissRequest = { plus = false; plusOrt = null; steuerung.markieren(null) }) { PlusMenue(::anlegen) }
+        ModalBottomSheet(onDismissRequest = { plus = false; plusOrt = null; steuerung.markieren(null) }) {
+            PlusMenue(dauerhaftBearbeiten = if (bereich == de.nglab.sentinel.kern.lage.Bereich.Lage) ({ plus = false; plusOrt = null; steuerung.markieren(null); modell.dauerhaftOffen.value = true }) else null, waehlen = ::anlegen)
+        }
     }
 
     editor?.let { b ->
@@ -702,7 +716,7 @@ private fun Lageleiste(stand: LageStand, oeffnen: () -> Unit) {
 
 /** Kurzübersicht eines angetippten Objekts: Inhalt aus dem Kern (gleich wie auf iOS), Aktionen als Knöpfe. */
 @Composable
-private fun Kurzuebersicht(modell: AppModell, stand: LageStand, a: KartenObjekt, ich: GeoPunkt?, live: de.nglab.sentinel.kern.oepnv.OepnvLive, aktion: (Kurzaktion, Kurzinfo) -> Unit) {
+private fun Kurzuebersicht(modell: AppModell, stand: LageStand, a: KartenObjekt, ich: GeoPunkt?, live: de.nglab.sentinel.kern.oepnv.OepnvLive, bereich: de.nglab.sentinel.kern.lage.Bereich, aktion: (Kurzaktion, Kurzinfo) -> Unit) {
     val jetzt = System.currentTimeMillis()
     val info = (live.kurzinfo(a, jetzt) ?: Kurzinfo.fuer(stand, a, jetzt, ich)) ?: run {
         Text("Nicht mehr in der Lage", modifier = Modifier.padding(20.dp))
@@ -718,7 +732,9 @@ private fun Kurzuebersicht(modell: AppModell, stand: LageStand, a: KartenObjekt,
                 if (info.untertitel.isNotBlank()) Text(info.untertitel, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        val knoepfe = info.aktionen.filter { it in UMGESETZT }
+        val knoepfe = Sonderbereich.aktionen(stand, a, info, bereich).filter { it in UMGESETZT }
+        val gesperrt = stand.markierungen[a.id]?.data?.let { a.art == Objektart.Markierung && Sonderbereich.gesperrt(stand, it, bereich) } ?: false
+        if (gesperrt) Text(Sonderbereich.GESPERRT_TEXT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (knoepfe.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 knoepfe.forEachIndexed { i, k ->

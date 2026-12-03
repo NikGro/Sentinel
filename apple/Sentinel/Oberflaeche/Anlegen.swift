@@ -14,6 +14,7 @@ extension Color {
 
 /// Plus-Menü: Ziele und Markierungen anlegen, gleiche Reihenfolge und Begriffe wie auf Android (aus dem Kern).
 struct PlusMenue: View {
+    var dauerhaftBearbeiten: (() -> Void)? = nil
     let waehlen: (Anlegbar) -> Void
 
     var body: some View {
@@ -22,6 +23,11 @@ struct PlusMenue: View {
                 VStack(alignment: .leading, spacing: 20) {
                     abschnitt("Ziel", AnlegbarCompanion.shared.ziele)
                     abschnitt("Markierung", AnlegbarCompanion.shared.markierungen)
+                    if let dauerhaftBearbeiten {
+                        Button("Dauerhafte Orte bearbeiten", systemImage: "mappin.and.ellipse", action: dauerhaftBearbeiten)
+                            .buttonStyle(.glass)
+                            .frame(maxWidth: .infinity)
+                    }
                 }
                 .padding(20)
             }
@@ -96,6 +102,37 @@ struct Platzierungsleiste: View {
         .glassEffect(.regular.tint(.setzen), in: .capsule)
         .padding(.horizontal, 16)
         .accessibilityIdentifier("Platzierungsleiste")
+    }
+}
+
+/// Gelbe Leiste eines Sonderbereichs (dauerhafte Orte, Paket) mit „Fertig“ (gleich wie Android).
+struct Bereichsleiste: View {
+    let text: String
+    let hinweis: String?
+    let fertig: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(text).font(.subheadline.weight(.semibold)).lineLimit(2)
+                if let hinweis { Text(hinweis).font(.caption).lineLimit(2) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Fertig", action: fertig)
+                .font(.subheadline.weight(.bold))
+                .padding(.horizontal, 14)
+                .frame(height: 36)
+                .foregroundStyle(Color.setzen)
+                .background(.black, in: .capsule)
+        }
+        .foregroundStyle(.black)
+        .padding(.leading, 18)
+        .padding(.trailing, 8)
+        .padding(.vertical, 6)
+        .frame(minHeight: 52)
+        .glassEffect(.regular.tint(.setzen), in: .capsule)
+        .padding(.horizontal, 16)
+        .accessibilityIdentifier("Bereichsleiste")
     }
 }
 
