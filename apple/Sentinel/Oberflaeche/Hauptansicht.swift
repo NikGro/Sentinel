@@ -91,11 +91,13 @@ struct Lagebildschirm: View {
 
     private func hinfuehren(_ ziel: Naviziel) {
         let m = modell
+        _ = Ueberschlag.shared.abgleichen(lage: m.lage, alt: m.navigator.stand?.ziel, neu: ziel)
         m.navigator.starten(ziel, sonderrechte: sonderrechte, zuFuss: m.stand.ich?.data.fortbewegung == .fuss) { [weak m] in m?.stand ?? LageStand.companion.leer }
         steuerung.navigation(ort: modell.standort.aktuell)
     }
 
     private func naviBeenden() {
+        _ = Ueberschlag.shared.abgleichen(lage: modell.lage, alt: modell.navigator.stand?.ziel, neu: nil)
         modell.oepnvVerbindung = nil
         modell.navigator.stoppen()
         steuerung.navigation(ort: nil)
@@ -314,7 +316,8 @@ struct Lagebildschirm: View {
                             hinfuehren(n.ziel)
                         }), modusWaehlen: { hinfuehren($0) }, zielImOepnv: Navizielaufloesung.shared.oepnvFahrzeug(ziel: n.ziel, stand: modell.stand) != nil,
                            busUndBahn: modell.stand.ich?.data.fortbewegung == .fahrzeug ? nil : { verbindungenOffen = true },
-                           mitVerbindung: modell.oepnvVerbindung != nil, beenden: naviBeenden)
+                           mitVerbindung: modell.oepnvVerbindung != nil,
+                           ueberschlagHinweis: Ueberschlag.shared.hinweis(stand: modell.stand), beenden: naviBeenden)
                     } else {
                         VStack(spacing: 8) {
                             if modell.einsatzbetrieb { HStack(spacing: 8) {

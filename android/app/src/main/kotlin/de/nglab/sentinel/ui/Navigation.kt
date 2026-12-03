@@ -110,7 +110,7 @@ fun NaviLeisteOben(n: Navistand) {
 
 /** Navi-Leiste unten: Ankunft, Restzeit, Entfernung, Sonderrechte, Beenden. */
 @Composable
-fun NaviLeisteUnten(n: Navistand, sonderrechte: Boolean, sonderrechteUmschalten: () -> Unit, modusWaehlen: (Naviziel) -> Unit, beenden: () -> Unit, zielImOepnv: Boolean = false, busUndBahn: (() -> Unit)? = null, mitVerbindung: Boolean = false) {
+fun NaviLeisteUnten(n: Navistand, sonderrechte: Boolean, sonderrechteUmschalten: () -> Unit, modusWaehlen: (Naviziel) -> Unit, beenden: () -> Unit, zielImOepnv: Boolean = false, busUndBahn: (() -> Unit)? = null, mitVerbindung: Boolean = false, ueberschlagHinweis: String? = null) {
     val f = n.fortschritt
     val jetzt = System.currentTimeMillis()
     Surface(shape = RoundedCornerShape(24.dp), tonalElevation = 3.dp, shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
@@ -125,6 +125,7 @@ fun NaviLeisteUnten(n: Navistand, sonderrechte: Boolean, sonderrechteUmschalten:
                         )
                     }
                     if (n.info.verkehr) Text("Umfährt Stau oder Sperrung", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+                    ueberschlagHinweis?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
                 }
                 Button(
                     onClick = beenden,
@@ -143,13 +144,15 @@ fun NaviLeisteUnten(n: Navistand, sonderrechte: Boolean, sonderrechteUmschalten:
                 }
                 n.tempolimit?.let { Tempolimit(it) }
             }
-            // Ziel im ÖPNV: zum Fahrzeug oder ein bis zwei Halte voraus (rückt mit)
+            // Ziel im ÖPNV: zum Fahrzeug, ein bis zwei Halte voraus oder überschlagend mit anderen (rückt mit)
             if (zielImOepnv) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val basis = n.ziel.basis
                 for (halte in 1..2) {
                     val gewaehlt = (n.ziel as? Naviziel.HalteVoraus)?.halte == halte
                     FilterChip(selected = gewaehlt, onClick = { modusWaehlen(if (gewaehlt) basis else Naviziel.HalteVoraus(basis, halte)) }, label = { Text(if (halte == 1) "1 Halt voraus" else "2 Halte voraus") })
                 }
+                val ueber = n.ziel is Naviziel.Ueberschlagend
+                FilterChip(selected = ueber, onClick = { modusWaehlen(if (ueber) basis else Naviziel.Ueberschlagend(basis)) }, label = { Text("Überschlagend") })
             }
         }
     }

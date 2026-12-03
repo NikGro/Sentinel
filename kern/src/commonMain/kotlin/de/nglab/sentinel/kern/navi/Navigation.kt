@@ -30,12 +30,18 @@ sealed interface Naviziel {
     data class Parallel(val ziel: Naviziel) : Naviziel
     /** Ziel im ÖPNV: nicht zum Fahrzeug, sondern `halte` Halte voraus (rückt mit dem Fahrzeug). */
     data class HalteVoraus(val ziel: Naviziel, val halte: Int) : Naviziel
+    /**
+     * Überschlagend: mehrere Fahnder teilen sich die kommenden Halte des Fahrzeugs (der Server weist sie zu); ist das
+     * Fahrzeug am eigenen Halt vorbei, gibt es den nächsten freien dahinter.
+     */
+    data class Ueberschlagend(val ziel: Naviziel) : Naviziel
 
     /** Das eigentliche Ziel, ohne Vorlauf bzw. Parallel. */
     val basis: Naviziel get() = when (this) {
         is Vorlauf -> ziel.basis
         is Parallel -> ziel.basis
         is HalteVoraus -> ziel.basis
+        is Ueberschlagend -> ziel.basis
         else -> this
     }
 }
@@ -75,6 +81,12 @@ object Navizielaufloesung {
             val halt = oepnvFahrzeug(ziel, stand)?.let { de.nglab.sentinel.kern.oepnv.OepnvSimulation.haltVoraus(it, jetztMs, ziel.halte) }
             // Fahrzeug steht nicht (mehr) auf der Strecke: dann zum Ziel selbst.
             halt?.let { Zielort(it.first, "Haltestelle ${it.second} (vor ${basis?.titel ?: "Ziel"})") } ?: basis
+        }
+        is Naviziel.Ueberschlagend -> {
+            val basis = aufloesen(ziel.basis, stand, jetztMs)
+            // Solange der Server noch keinen Halt zugewiesen hat: einen Halt voraus.
+            Ueberschlag.meinHalt(stand)?.let { Zielort(it.punkt, "Haltestelle ${it.name} (überschlagend, vor ${basis?.titel ?: "Ziel"})") }
+                ?: aufloesen(Naviziel.HalteVoraus(ziel.basis, 1), stand, jetztMs)
         }
         is Naviziel.Vorlauf -> aufloesen(ziel.basis, stand, jetztMs)
         is Naviziel.Parallel -> aufloesen(ziel.basis, stand, jetztMs)

@@ -229,11 +229,13 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
     val ortJetzt by modell.ort.collectAsStateWithLifecycle()
 
     fun hinfuehren(ziel: Naviziel) {
+        de.nglab.sentinel.kern.navi.Ueberschlag.abgleichen(modell.lage, modell.navigator.stand.value?.ziel, ziel)
         modell.navigator.starten(ziel, sonderrechte, zuFuss = stand.ich?.data?.fortbewegung == Fortbewegung.Fuss) { modell.lage.stand.value }
         steuerung.navigation(ortJetzt?.let { GeoPunkt(it.lat, it.lon) })
     }
 
     fun naviBeenden() {
+        de.nglab.sentinel.kern.navi.Ueberschlag.abgleichen(modell.lage, modell.navigator.stand.value?.ziel, null)
         modell.oepnvVerbindung.value = null
         modell.navigator.stoppen()
         steuerung.navigation(null)
@@ -420,7 +422,8 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
                 }, modusWaehlen = { hinfuehren(it) }, beenden = ::naviBeenden,
                     zielImOepnv = de.nglab.sentinel.kern.navi.Navizielaufloesung.oepnvFahrzeug(n.ziel, stand) != null,
                     busUndBahn = if (stand.ich?.data?.fortbewegung != de.nglab.sentinel.kern.modell.Fortbewegung.Fahrzeug) ({ verbindungenOffen = true }) else null,
-                    mitVerbindung = verbindung != null)
+                    mitVerbindung = verbindung != null,
+                    ueberschlagHinweis = de.nglab.sentinel.kern.navi.Ueberschlag.hinweis(stand))
             }
         }
         verlauf?.let { v ->

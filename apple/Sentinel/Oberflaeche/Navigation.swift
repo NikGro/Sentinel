@@ -62,6 +62,7 @@ struct NaviLeisteUnten: View {
     /// Zu Fuß bzw. im ÖPNV: Verbindungen mit Bus und Bahn statt Sonderrechte.
     var busUndBahn: (() -> Void)?
     var mitVerbindung = false
+    var ueberschlagHinweis: String?
     let beenden: () -> Void
 
     var body: some View {
@@ -73,6 +74,9 @@ struct NaviLeisteUnten: View {
                         let ankunft = Date.now.addingTimeInterval(f.restSekunden)
                         Text("\(ankunft.formatted(date: .omitted, time: .shortened)) Ankunft · \(Format.shared.dauer(sekunden: f.restSekunden)) · \(Format.shared.entfernung(meter: f.restMeter))")
                             .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                    if let ueberschlagHinweis {
+                        Text(ueberschlagHinweis).font(.footnote).foregroundStyle(.tint)
                     }
                     if n.info.verkehr { Text("Umfährt Stau oder Sperrung").font(.caption).foregroundStyle(.tint) }
                 }
@@ -117,6 +121,9 @@ struct NaviLeisteUnten: View {
                         }
                         .buttonStyle(.glass).tint(gewaehlt ? .accentColor : .primary)
                     }
+                    let ueber = n.ziel is NavizielUeberschlagend
+                    Button("Überschlagend") { modusWaehlen(ueber ? basis : NavizielUeberschlagend(ziel: basis)) }
+                        .buttonStyle(.glass).tint(ueber ? .accentColor : .primary)
                 }
             }
         }

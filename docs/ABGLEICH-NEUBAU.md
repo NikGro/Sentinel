@@ -50,11 +50,13 @@ Bedienung geprüft ist noch nichts davon; dafür braucht es den Server mit den n
   als Paket, Bestreifung bzw. Lage zurücksetzen.
 - Suche nach Linien und Haltestellen (Bus und Bahn): Linien im Live-Ausschnitt filtern die Fahrzeuge (Chip zum
   Aufheben), Haltestellen springen auf der Karte hin. Sentinel Web hat jetzt ebenfalls „ÖPNV live“ unter Karte.
+- Navigation zu einem Ziel im ÖPNV: zum Fahrzeug, ein oder zwei Halte voraus oder „Überschlagend“ (der Server
+  verteilt die kommenden Halte auf alle Teilnehmer; die Navi-Leiste zeigt den eigenen Halt). Beenden bzw. Wechsel
+  des Modus tritt wieder aus.
 
 ## Offen (nach Wichtigkeit)
 
-**Einsatzbetrieb**
-3. Navigation zu einem Ziel im ÖPNV: überschlagendes Anfahren (Halte voraus ist fertig).
+Keine Punkte mehr offen.
 
 **Bewusst nicht**
 - Chat (in der alten App ausgeblendet), Demo-Lage, Entwickler-Kamera-Overlay.
