@@ -22,6 +22,7 @@ import type { GeoPoint, MapObject } from '../types';
 import type { ColorScheme, MapBackend, Pin, Shape } from './backend';
 import { createMapLibreBackend } from './maplibre';
 import { kernStand, lagekern } from './kern';
+import { history, historyClick, historyOffer } from '../panels/History';
 
 /**
  * Lagekarte der Kommandozentrale: übersetzt den Zustand aus dem Store in Formen und Marker
@@ -126,9 +127,24 @@ function bind(map: MapBackend, disposers: (() => void)[]): void {
       return;
     }
     const info = lagekern.kurzinfo(schluessel, Date.now());
-    const ort = info ? (JSON.parse(info) as { ort: [number, number] | null }).ort : null;
-    if (ort) focusRequest.value = { lat: ort[0], lon: ort[1], at: Date.now() };
+    const parsed = info ? (JSON.parse(info) as { ort: [number, number] | null; titel: string }) : null;
+    if (parsed?.ort) focusRequest.value = { lat: parsed.ort[0], lon: parsed.ort[1], at: Date.now() };
+    if (parsed && (art === 'kraft' || art === 'fahrzeug' || art === 'ziel')) historyOffer.value = { schluessel, titel: parsed.titel };
   });
+
+  // Verlauf: Linie in die Spuren-Quelle, Punkt zur Reglerzeit bzw. angeklickten Stelle
+  disposers.push(
+    effect(() => {
+      const h = history.value;
+      map.setQuelle('s-spuren', h ? lagekern.verlaufGeoJson() : '{"type":"FeatureCollection","features":[]}');
+      let punkt: [number, number] | null = h?.punkt ?? null;
+      if (h && !punkt) {
+        const bei = lagekern.verlaufBei(h.anteil);
+        punkt = bei ? (JSON.parse(bei) as { ort: [number, number] | null }).ort : null;
+      }
+      map.setPins('verlauf', punkt ? [{ id: 'verlauf', point: { lat: punkt[0], lon: punkt[1] }, signature: 'v', build: verlaufPunkt }] : []);
+    }),
+  );
 
   // Haltestellen in Umkreis-Markierungen
   disposers.push(
@@ -216,6 +232,7 @@ function bind(map: MapBackend, disposers: (() => void)[]): void {
     const current = tool.value;
     switch (current.kind) {
       case 'auswahl':
+        if (historyClick(point.lat, point.lon)) break;
         selectedObject.value = null;
         break;
       case 'zielstandort': {
@@ -274,4 +291,10 @@ export function finishDrawing(shape: MapObject['typ'], punkte: GeoPoint[]): void
   });
   tool.value = { kind: 'auswahl' };
   selectedObject.value = id;
+}
+
+function verlaufPunkt(): HTMLElement {
+  const el = document.createElement('div');
+  el.style.cssText = 'width:16px;height:16px;border-radius:50%;background:#0a84ff;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)';
+  return el;
 }

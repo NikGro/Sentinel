@@ -13,6 +13,10 @@ struct VerlaufLeiste: View {
     let zeitraumWaehlen: (Zeitraum) -> Void
     let behalten: () -> Void
     let schliessen: () -> Void
+    var stelle: String?
+    @State private var frei = false
+    @State private var von = Calendar.current.startOfDay(for: .now)
+    @State private var bis = Date.now
 
     var body: some View {
         let _ = stand
@@ -38,6 +42,12 @@ struct VerlaufLeiste: View {
                             .buttonBorderShape(.capsule)
                             .tint(v.zeitraum?.titel == z.titel ? .accentColor : .secondary)
                     }
+                    let vorgaben = Verlauf.companion.zeitraeume(jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000), mitternachtMs: mitternachtMs()).map(\.titel)
+                    let eigener = v.zeitraum.flatMap { vorgaben.contains($0.titel) ? nil : $0.titel }
+                    Button(eigener ?? "Von – bis …") { frei = true }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                        .tint(eigener != nil ? .accentColor : .secondary)
                 }
             }
             if let t = v.zeitBei(anteil: anteil) {
@@ -46,6 +56,7 @@ struct VerlaufLeiste: View {
                         .font(.subheadline.weight(.semibold)).monospacedDigit()
                     Slider(value: $anteil, in: 0...1)
                 }
+                Text(stelle ?? v.werteBei(zeitMs: t.int64Value) ?? "").font(.caption).foregroundStyle(.secondary)
             }
             if !(v.spur?.punkte.isEmpty ?? true) {
                 Button("Auf der Karte behalten", action: behalten).buttonStyle(.glass)
@@ -54,5 +65,25 @@ struct VerlaufLeiste: View {
         .padding(16)
         .glassEffect(.regular, in: .rect(cornerRadius: 24))
         .accessibilityIdentifier("Verlaufleiste")
+        .sheet(isPresented: $frei) {
+            NavigationStack {
+                Form {
+                    DatePicker("Von", selection: $von, in: ...Date.now)
+                    DatePicker("Bis", selection: $bis, in: ...Date.now)
+                }
+                .navigationTitle("Zeitraum")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { frei = false } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Laden") {
+                            frei = false
+                            zeitraumWaehlen(Verlauf.companion.freierZeitraum(vonMs: Int64(von.timeIntervalSince1970 * 1000), bisMs: Int64(bis.timeIntervalSince1970 * 1000)))
+                        }
+                    }
+                }
+            }
+            .presentationDetents([.medium])
+        }
     }
 }

@@ -14,6 +14,16 @@ export declare class WebLage {
     get quelleOepnvFahrzeuge(): string;
     kurzinfo(schluessel: string, jetztMs: number): Nullable<string>;
     objektsuche(text: string, jetztMs: number): string;
+    verlaufBeginnen(schluessel: string, titel: string): Nullable<string>;
+    verlaufZeitraeume(jetztMs: number, mitternachtMs: number): string;
+    verlaufGeladen(antwort: string, titel: string, vonMs: number, bisMs: number, frei: boolean): void;
+    verlaufBeenden(): void;
+    verlaufZusammenfassung(): string;
+    verlaufZeitraum(): string;
+    verlaufGeoJson(): string;
+    verlaufBei(anteil: number): Nullable<string>;
+    verlaufStelle(lat: number, lon: number, toleranzMeter: number): Nullable<string>;
+    verlaufRahmen(): Nullable<Array<number>>;
     get streckenTakte(): Array<number>;
     streckenTaktText(minuten: number): string;
     streckenStart(linie: string, lat: number, lon: number, mitOrt: boolean): number;

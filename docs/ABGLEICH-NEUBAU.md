@@ -51,7 +51,6 @@ Bedienung geprüft ist noch nichts davon; dafür braucht es den Server mit den n
 17. Linien- und Haltestellensuche in der Live-Ansicht (ÖPNV-Strecke im Editor ist fertig).
 
 **Verlauf, Tracker, Verwaltung**
-21. Verlauf: Tracker als Quelle, freier Zeitraum von–bis, Werte an angetippter Stelle.
 22. Tracker: Zustand, Befehle, SMS, Zuordnung.
 23. Verwaltung in der App: Geräte und Zugangscode, PAJ-Konto, Ebenen, Argus-Import, Lage zurücksetzen
     (heute in Sentinel Web vorhanden).

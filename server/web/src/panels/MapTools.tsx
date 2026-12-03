@@ -1,6 +1,7 @@
 import { useSignal } from '@preact/signals';
 import { finishDrawing } from '../map';
 import { routeEditorOpen } from './TransitRoute';
+import { startHistory } from './History';
 import { canRedo, canUndo, deleteObject, isLocked, layers, nameOf, newId, put, redo, saveObject, selectedObject, tables, targetLayer, tool, undo, uploadFile } from '../store';
 import { PALETTE, SHAPE_TITEL, ZIEL_TITEL, type Attachment, type MapObject, type Shape, type Target, type ZielArt } from '../types';
 import { ago, dateTime, Field, TextInput } from '../ui';
@@ -217,6 +218,7 @@ function ObjectForm(props: { id: string; initial: MapObject; updatedBy: string; 
           Sichern
         </button>
         <button onClick={() => (tool.value = { kind: 'verschieben', id })}>Verschieben</button>
+        {object.trackerId && <button onClick={() => startHistory(`markierung:${id}`, object.titel || 'Tracker')}>Verlauf</button>}
         <button
           class="danger"
           onClick={() => {

@@ -56,6 +56,7 @@ struct Lagebildschirm: View {
     @State private var verlauf: Verlauf?
     @State private var verlaufStand = 0
     @State private var verlaufAnteil = 1.0
+    @State private var verlaufStelle: String?
     @State private var spurenStand = 0
 
     private func verlaufLaden(_ v: Verlauf, _ z: Zeitraum) {
@@ -161,7 +162,13 @@ struct Lagebildschirm: View {
     }
 
     var body: some View {
-        LageKarte(modell: modell, steuerung: steuerung, platzierung: platzierung, beiTipp: { punkt in platzierung = platzierung?.tippen(p: punkt) },
+        LageKarte(modell: modell, steuerung: steuerung, platzierung: platzierung, beiTipp: { punkt in
+                if platzierung != nil { platzierung = platzierung?.tippen(p: punkt) }
+                else if let st = verlauf?.stelle(p: punkt, toleranzMeter: 60) {
+                    // Angetippte Stelle der Spur: Regler dorthin, Werte anzeigen
+                    verlaufAnteil = st.anteil; verlaufStelle = st.text; steuerung.markieren(st.punkt)
+                }
+            },
                   beiLangemDruck: { punkt in
                       guard platzierung == nil, modell.navigator.stand == nil else { return }
                       steuerung.markieren(punkt)
@@ -270,6 +277,7 @@ struct Lagebildschirm: View {
                     if let v = verlauf {
                         VerlaufLeiste(v: v, stand: verlaufStand, anteil: Binding(get: { verlaufAnteil }, set: { a in
                             verlaufAnteil = a
+                            verlaufStelle = nil
                             if let t = v.zeitBei(anteil: a) { steuerung.markieren(v.ort(zeitMs: t.int64Value)) }
                         }), zeitraumWaehlen: { verlaufLaden(v, $0) }, behalten: {
                             if let m = v.alsMarkierung() { _ = modell.lage.markierungSichern(m: m, id: Lage.companion.neueId()) }
@@ -279,7 +287,7 @@ struct Lagebildschirm: View {
                             verlauf = nil
                             verlaufStand += 1
                             steuerung.markieren(nil)
-                        })
+                        }, stelle: verlaufStelle)
                     } else if let n = modell.navigator.stand {
                         NaviLeisteUnten(n: n, sonderrechte: Binding(get: { sonderrechte }, set: { neu in
                             sonderrechte = neu
@@ -370,8 +378,9 @@ struct Lagebildschirm: View {
                         default: nachSchliessen { zielansicht = ZielansichtAuswahl(id: id) }
                         }
                     case "Verlauf":
-                        let v = Verlauf(objekt: a.objekt, titel: info.titel)
+                        guard let v = Verlauf.companion.fuer(stand: modell.stand, o: a.objekt, titel: info.titel) else { break }
                         verlauf = v
+                        verlaufStelle = nil
                         verlaufLaden(v, Verlauf.companion.zeitraeume(jetztMs: jetztMs, mitternachtMs: mitternachtMs())[1])
                     case "Anrufen":
                         if let t = info.telefon, let url = URL(string: "tel:\(t.filter { !$0.isWhitespace })") { UIApplication.shared.open(url) }

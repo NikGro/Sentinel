@@ -12,6 +12,9 @@ import de.nglab.sentinel.kern.modell.SpurVerweis
 import de.nglab.sentinel.kern.netz.Api
 import kotlinx.serialization.json.JsonObject
 
+/** Angetippte Stelle eines Verlaufs: Punkt, Zeit, Anteil für den Regler und Werte als Text. */
+data class Spurstelle(val punkt: GeoPunkt, val zeitMs: Long, val anteil: Double, val text: String)
+
 /** Zeitraum eines Verlaufs. */
 data class Zeitraum(val titel: String, val vonMs: Long, val bisMs: Long)
 
@@ -20,7 +23,9 @@ data class Zeitraum(val titel: String, val vonMs: Long, val bisMs: Long)
  * Laden, Darstellung, Zeitregler und Zusammenfassung. Die Plattform zeigt die Leiste unten und den Punkt zur gewählten
  * Zeit (`ort`), die Linie kommt über `geoJson` in die Quelle `s-spuren`.
  */
-class Verlauf(val objekt: KartenObjekt, val titel: String) {
+class Verlauf(val objekt: KartenObjekt, val titel: String, private val quelleArt: String?, private val quelleId: String) {
+    constructor(objekt: KartenObjekt, titel: String) : this(objekt, titel, null, objekt.id)
+
     var spur: Spur? = null
         private set
     var zeitraum: Zeitraum? = null
@@ -29,15 +34,23 @@ class Verlauf(val objekt: KartenObjekt, val titel: String) {
         private set
 
     /** Art für `GET /api/v1/spur`; `null`, wenn das Objekt keinen Verlauf hat. */
-    val art: String? get() = artFuer(objekt)
+    val art: String? get() = quelleArt ?: artFuer(objekt)
+
+    /** Art und Kennung für `GET /api/v1/spur`. */
+    val quelle: Pair<String, String> get() = (art ?: "") to quelleId
 
     suspend fun laden(api: Api, z: Zeitraum) {
         val a = art ?: return
         zeitraum = z
         fehler = null
-        spur = runCatching { Spur.ausAntwort(a, objekt.id, api.spur(a, objekt.id, z.vonMs, z.bisMs)) }
+        spur = runCatching { Spur.ausAntwort(a, quelleId, api.spur(a, quelleId, z.vonMs, z.bisMs)) }
             .onFailure { fehler = "Verlauf konnte nicht geladen werden." }
             .getOrNull()
+    }
+
+    /** Spur direkt setzen (Tests, schon geladene Daten). */
+    internal fun setzen(s: Spur, z: Zeitraum) {
+        spur = s; zeitraum = z; fehler = null
     }
 
     fun merkmale(): List<JsonObject> = spur?.let { Spurszene.merkmale(it, "verlauf:${objekt.schluessel}") } ?: emptyList()
@@ -75,11 +88,56 @@ class Verlauf(val objekt: KartenObjekt, val titel: String) {
         val start = spur?.punkte?.firstOrNull()?.punkt ?: return null
         return Markierung(
             layerId = Ebene.LAGE, typ = Form.Verlauf, titel = "Verlauf $titel", farbe = "#0A84FF", punkte = listOf(start),
-            spuren = listOf(SpurVerweis(a, objekt.id)), zeitVon = z.vonMs, zeitBis = z.bisMs,
+            spuren = listOf(SpurVerweis(a, quelleId)), zeitVon = z.vonMs, zeitBis = z.bisMs,
         )
     }
 
+    /**
+     * Werte an einer angetippten Stelle der Spur: nächster Punkt (höchstens `toleranzMeter` entfernt) mit Zeit,
+     * Tempo und Quelle; `null`, wenn die Stelle nicht auf der Spur liegt.
+     */
+    fun stelle(p: GeoPunkt, toleranzMeter: Double): Spurstelle? {
+        val s = spur ?: return null
+        val i = s.punkte.indices.minByOrNull { s.punkte[it].punkt.distanz(p) } ?: return null
+        val pt = s.punkte[i]
+        if (pt.punkt.distanz(p) > toleranzMeter) return null
+        val tempo = s.tempo(i)?.first ?: pt.tempo
+        val zeilen = listOfNotNull(
+            Format.datumUhrzeit(pt.zeitMs),
+            tempo?.let { Format.kmh(it) },
+            pt.quelle.titel,
+            pt.info,
+            s.standzeiten.firstOrNull { pt.zeitMs in it.vonMs..it.bisMs }?.let { "Standzeit ${Format.dauer(it.dauerMs / 1000.0)}" },
+        )
+        val erster = s.punkte.first().zeitMs
+        val dauer = (s.punkte.last().zeitMs - erster).coerceAtLeast(1)
+        return Spurstelle(pt.punkt, pt.zeitMs, ((pt.zeitMs - erster).toDouble() / dauer).coerceIn(0.0, 1.0), zeilen.joinToString(" · "))
+    }
+
+    /** Text zur Zeit des Reglers: Uhrzeit, Tempo und Quelle des nächstliegenden Punkts. */
+    fun werteBei(zeitMs: Long): String? {
+        val s = spur ?: return null
+        val i = s.punkte.indices.minByOrNull { kotlin.math.abs(s.punkte[it].zeitMs - zeitMs) } ?: return null
+        val pt = s.punkte[i]
+        return listOfNotNull(Format.uhrzeit(zeitMs), (s.tempo(i)?.first ?: pt.tempo)?.let { Format.kmh(it) }, pt.quelle.titel).joinToString(" · ")
+    }
+
     companion object {
+        /** Verlauf für ein angetipptes Objekt; Markierungen mit Tracker zeigen den Verlauf des Trackers. */
+        fun fuer(stand: LageStand, o: KartenObjekt, titel: String): Verlauf? {
+            if (o.art == Objektart.Markierung || o.art == Objektart.Spur) {
+                val tracker = stand.markierungen[o.id]?.data?.trackerId ?: return null
+                return Verlauf(o, titel, "tracker", tracker)
+            }
+            return if (artFuer(o) != null) Verlauf(o, titel) else null
+        }
+
+        /** Freier Zeitraum (von–bis), z. B. aus Datumswählern; vertauschte Angaben werden getauscht. */
+        fun freierZeitraum(vonMs: Long, bisMs: Long): Zeitraum {
+            val (a, b) = if (vonMs <= bisMs) vonMs to bisMs else bisMs to vonMs
+            return Zeitraum("${Format.datumUhrzeit(a)} – ${Format.datumUhrzeit(b)}", a, b)
+        }
+
         fun artFuer(o: KartenObjekt): String? = when (o.art) {
             Objektart.Kraft -> "member"
             Objektart.Fahrzeug -> "vehicle"

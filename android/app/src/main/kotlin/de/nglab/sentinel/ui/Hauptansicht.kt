@@ -184,6 +184,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
     var verlauf by remember { mutableStateOf<de.nglab.sentinel.kern.spur.Verlauf?>(null) }
     var verlaufStand by remember { mutableStateOf(0) }
     var verlaufAnteil by remember { mutableStateOf(1f) }
+    var verlaufStelle by remember { mutableStateOf<String?>(null) }
     var spurenStand by remember { mutableStateOf(0) }
     val bereich = androidx.compose.runtime.rememberCoroutineScope()
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -294,7 +295,13 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
         LageKarte(
             modell, steuerung, Modifier.fillMaxSize().testTag("Lagekarte"),
             platzierung = platzierung,
-            beiTipp = { punkt -> platzierung = platzierung?.tippen(punkt) },
+            beiTipp = { punkt ->
+                if (platzierung != null) platzierung = platzierung?.tippen(punkt)
+                else verlauf?.stelle(punkt, 60.0)?.let { st ->
+                    // Angetippte Stelle der Spur: Regler dorthin, Werte anzeigen
+                    verlaufAnteil = st.anteil.toFloat(); verlaufStelle = st.text; steuerung.markieren(st.punkt)
+                }
+            },
             beiLangemDruck = { punkt ->
                 if (platzierung == null && navi == null) {
                     steuerung.markieren(punkt)
@@ -402,10 +409,11 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
             Box(Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 12.dp)) {
                 VerlaufLeiste(
                     v, verlaufStand, verlaufAnteil,
-                    anteilSetzen = { a -> verlaufAnteil = a; v.zeitBei(a.toDouble())?.let { t -> steuerung.markieren(v.ort(t)) } },
+                    anteilSetzen = { a -> verlaufAnteil = a; verlaufStelle = null; v.zeitBei(a.toDouble())?.let { t -> steuerung.markieren(v.ort(t)) } },
                     zeitraumWaehlen = { verlaufLaden(v, it) },
                     behalten = { v.alsMarkierung()?.let { modell.lage.markierungSichern(it, Lage.neueId()) }; verlauf = null; steuerung.markieren(null) },
                     schliessen = { verlauf = null; verlaufStand++; steuerung.markieren(null) },
+                    stelle = verlaufStelle,
                 )
             }
         }
@@ -500,8 +508,9 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
                     Kurzaktion.Verschieben -> platzierung = Platzierung(Platzierung.Zweck.Verschieben(a.id))
                     Kurzaktion.StandortSetzen -> platzierung = Platzierung(Platzierung.Zweck.ZielOrt(a.id))
                     Kurzaktion.Verlauf -> {
-                        val v = de.nglab.sentinel.kern.spur.Verlauf(a, info.titel)
+                        val v = de.nglab.sentinel.kern.spur.Verlauf.fuer(stand, a, info.titel) ?: return@Kurzuebersicht
                         verlauf = v
+                        verlaufStelle = null
                         val jetzt = System.currentTimeMillis()
                         val mitternacht = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
                         verlaufLaden(v, de.nglab.sentinel.kern.spur.Verlauf.zeitraeume(jetzt, mitternacht)[1])

@@ -98,6 +98,63 @@ class WebLage {
         }
     }.toString()
 
+    // ── Verlauf (wie in den Apps): das Web lädt /api/v1/spur selbst und reicht die Antwort hierher ──
+
+    private var verlauf: de.nglab.sentinel.kern.spur.Verlauf? = null
+
+    /** Verlauf für ein angeklicktes Objekt beginnen; JSON { art, id, titel } für die Anfrage oder `null` ohne Verlauf. */
+    fun verlaufBeginnen(schluessel: String, titel: String): String? {
+        val o = KartenObjekt.von(schluessel) ?: return null
+        val v = de.nglab.sentinel.kern.spur.Verlauf.fuer(lage.stand.value, o, titel) ?: return null
+        verlauf = v
+        val (art, id) = v.quelle
+        return buildJsonObject { put("art", art); put("id", id); put("titel", v.titel) }.toString()
+    }
+
+    /** Zeitraum-Vorgaben als JSON [{ titel, von, bis }]. */
+    fun verlaufZeitraeume(jetztMs: Double, mitternachtMs: Double): String = kotlinx.serialization.json.buildJsonArray {
+        de.nglab.sentinel.kern.spur.Verlauf.zeitraeume(jetztMs.toLong(), mitternachtMs.toLong()).forEach { z ->
+            add(buildJsonObject { put("titel", z.titel); put("von", z.vonMs); put("bis", z.bisMs) })
+        }
+    }.toString()
+
+    /** Antwort von /api/v1/spur übernehmen; `frei` = eigener Zeitraum von–bis. */
+    fun verlaufGeladen(antwort: String, titel: String, vonMs: Double, bisMs: Double, frei: Boolean) {
+        val v = verlauf ?: return
+        val (art, id) = v.quelle
+        val z = if (frei) de.nglab.sentinel.kern.spur.Verlauf.freierZeitraum(vonMs.toLong(), bisMs.toLong())
+        else de.nglab.sentinel.kern.spur.Zeitraum(titel, vonMs.toLong(), bisMs.toLong())
+        v.setzen(de.nglab.sentinel.kern.spur.Spur.ausAntwort(art, id, json.parseToJsonElement(antwort)), z)
+    }
+
+    fun verlaufBeenden() { verlauf = null }
+    fun verlaufZusammenfassung(): String = verlauf?.zusammenfassung() ?: ""
+    fun verlaufZeitraum(): String = verlauf?.zeitraum?.titel ?: ""
+    /** Linie des Verlaufs für die Quelle `s-spuren`. */
+    fun verlaufGeoJson(): String = de.nglab.sentinel.kern.spur.Spurszene.sammlung(verlauf?.merkmale() ?: emptyList())
+    /** Zeit, Ort [lat, lon] und Werte zum Reglerstand: JSON { zeit, ort, text } oder `null`. */
+    fun verlaufBei(anteil: Double): String? {
+        val v = verlauf ?: return null
+        val t = v.zeitBei(anteil) ?: return null
+        val o = v.ort(t)
+        return buildJsonObject {
+            put("zeit", t)
+            put("ort", o?.let { buildJsonArray { add(JsonPrimitive(it.lat)); add(JsonPrimitive(it.lon)) } } ?: kotlinx.serialization.json.JsonNull)
+            put("text", v.werteBei(t) ?: "")
+        }.toString()
+    }
+    /** Angeklickte Stelle der Spur: JSON { anteil, ort, text } oder `null`, wenn nicht auf der Spur. */
+    fun verlaufStelle(lat: Double, lon: Double, toleranzMeter: Double): String? {
+        val st = verlauf?.stelle(GeoPunkt(lat, lon), toleranzMeter) ?: return null
+        return buildJsonObject {
+            put("anteil", st.anteil)
+            put("ort", buildJsonArray { add(JsonPrimitive(st.punkt.lat)); add(JsonPrimitive(st.punkt.lon)) })
+            put("text", st.text)
+        }.toString()
+    }
+    /** Rahmen [süd, west, nord, ost] zum Einpassen. */
+    fun verlaufRahmen(): Array<Double>? = verlauf?.rahmen()?.toTypedArray()
+
     /** Takt-Auswahl des Streckeneditors (Minuten, 0 = Einzelfahrt) und ihre Beschriftung. */
     val streckenTakte: Array<Int> get() = Streckeneditor.takte.toTypedArray()
     fun streckenTaktText(minuten: Int): String = Streckeneditor.taktText(minuten)

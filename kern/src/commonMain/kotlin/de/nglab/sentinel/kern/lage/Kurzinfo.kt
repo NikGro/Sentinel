@@ -152,6 +152,7 @@ data class Kurzinfo(
                             Kurzaktion.Hinfuehren,
                             Kurzaktion.Bearbeiten,
                             Kurzaktion.Verschieben.takeIf { !d.typ.istOepnv && !d.istStandortspur },
+                            Kurzaktion.Verlauf.takeIf { d.trackerId != null },
                         ),
                     )
                 }
