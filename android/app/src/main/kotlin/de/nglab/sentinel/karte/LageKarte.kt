@@ -328,7 +328,11 @@ fun LageKarte(
     // Eigener Standort; in der Navigation auf die Route gelegt und als Navi-Pfeil, die Route beginnt dort.
     val navi by modell.navigator.stand.collectAsStateWithLifecycle()
     val rest = remember { Routenrest() }
-    LaunchedEffect(style, ort, stand.haeltA, navi) {
+    // Querstraßen voraus als Sprechblasen an der Route (einmal je Strecke vom Server geladen).
+    val querstrassen = remember { de.nglab.sentinel.kern.navi.Querstrassen() }
+    var querStand by remember { mutableStateOf(0) }
+    LaunchedEffect(navi?.route) { val api = modell.api ?: return@LaunchedEffect; if (querstrassen.aktualisieren(api, navi?.route ?: emptyList())) querStand++ }
+    LaunchedEffect(style, ort, stand.haeltA, navi, querStand) {
         val s = style ?: return@LaunchedEffect
         val o = ort
         val n = navi
@@ -336,7 +340,8 @@ fun LageKarte(
         val punkt = aufRoute?.let { GeoPunkt(it.latitude, it.longitude) } ?: o?.let { GeoPunkt(it.lat, it.lon) }
         val richtung = aufRoute?.takeIf { it.hasBearing() }?.bearing?.toDouble() ?: o?.richtung
         s.getSourceAs<GeoJsonSource>(Quellen.ICH)?.setGeoJson(szene.ich(punkt, richtung, if (n != null) "pfeil" else "punkt", stand.haeltA))
-        s.getSourceAs<GeoJsonSource>(Quellen.ROUTE)?.setGeoJson(szene.route(if (n != null) rest.rest(n.route, punkt) else emptyList(), n?.info?.sonderrechte == true))
+        val linie = if (n != null) rest.rest(n.route, punkt) else emptyList()
+        s.getSourceAs<GeoJsonSource>(Quellen.ROUTE)?.setGeoJson(szene.navigation(linie, n?.info?.sonderrechte == true, querstrassen.voraus(linie, 900.0, 3), null))
         // Angeheftet: Kamera folgt dem Standort.
         if (punkt != null) steuerung.folgen(punkt, o?.tempo, richtung, null)
     }

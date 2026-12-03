@@ -190,6 +190,9 @@ struct LageKarte: UIViewRepresentable {
         private var letzterStand: LageStand?
         private var letzterOrt: Date?
         private let rest = Routenrest()
+        /// Querstraßen voraus als Sprechblasen an der Route (einmal je Strecke vom Server geladen).
+        private let querstrassen = Querstrassen()
+        private var querSchluessel = ""
         private let tippfolge = Tippfolge(fristMs: 4000)
         var stilAdresse = ""
         private var anzeige = Anzeige(ausgeblendeteEbenen: [], ausgeblendeteZielarten: [], ausgeblendeteGruppen: [])
@@ -284,7 +287,11 @@ struct LageKarte: UIViewRepresentable {
             let richtung: KotlinDouble? = (anzeige?.course ?? -1) >= 0 ? KotlinDouble(value: anzeige!.course) : nil
             setzen(stil, Quellen.shared.ICH, szene.ich(p: punkt, richtung: richtung, darstellung: navi != nil ? "pfeil" : "punkt", mitA: stand.haeltA))
             let linie = navi.map { rest.rest(neueRoute: $0.route, ort: punkt) } ?? []
-            setzen(stil, Quellen.shared.ROUTE, szene.route(punkte: linie, sonderrechte: navi?.info.sonderrechte ?? false))
+            querstrassenLaden(navi?.route ?? [])
+            setzen(stil, Quellen.shared.ROUTE, szene.navigation(
+                punkte: linie, sonderrechte: navi?.info.sonderrechte ?? false,
+                querstrassen: querstrassen.voraus(rest: linie, bisMeter: 900, hoechstens: 3), ziel: nil
+            ))
             // Angeheftet: Kamera folgt dem Standort.
             if let anzeige, anzeige.timestamp != letzterOrt {
                 letzterOrt = anzeige.timestamp
@@ -294,6 +301,17 @@ struct LageKarte: UIViewRepresentable {
 
         private var letzteWegZeit: String?
         private var letzteBestreifung: String?
+        private func querstrassenLaden(_ route: [GeoPunkt]) {
+            let schluessel = "\(route.count)|\(route.first?.lat ?? 0)|\(route.last?.lat ?? 0)|\(route.last?.lon ?? 0)"
+            guard schluessel != querSchluessel, let api = modell.api else { return }
+            querSchluessel = schluessel
+            Task { @MainActor in
+                if (try? await querstrassen.aktualisieren(api: api, route: route))?.boolValue == true {
+                    aktualisieren(stand: modell.stand, ort: modell.standort.aktuell)
+                }
+            }
+        }
+
         func flaechenSetzen(wegZeit: String?, bestreifung: String?) {
             guard let stil else { return }
             let leer = #"{"type":"FeatureCollection","features":[]}"#

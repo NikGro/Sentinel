@@ -122,6 +122,37 @@ export function lageEbenen(variante: Variante): Ebene[] {
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': ['case', ['get', 'sonderrechte'], '#FF3B30', '#0A84FF'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 5, 16, 10, 19, 20] },
     },
+    // Navigation: Querstraßen voraus als Sprechblasen, Zielfahne am Routenende
+    {
+      id: 'lage-route-querstrassen',
+      type: 'symbol',
+      source: 's-route',
+      filter: ['==', ['get', 'art'], 'querstrasse'],
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-font': SCHRIFT_FETT,
+        'text-size': 13,
+        'text-anchor': 'bottom',
+        'text-offset': [0, -0.8],
+        'text-padding': 6,
+        'text-max-width': 12,
+      },
+      paint: { 'text-color': '#FFFFFF', 'text-halo-color': '#1C1C1E', 'text-halo-width': 3.5 },
+    },
+    {
+      id: 'lage-route-ziel-grund',
+      type: 'symbol',
+      source: 's-route',
+      filter: ['==', ['get', 'art'], 'ziel'],
+      layout: { 'icon-image': ['case', ['get', 'sonderrechte'], 'grund-#FF3B30', 'grund-#0A84FF'], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
+    },
+    {
+      id: 'lage-route-ziel',
+      type: 'symbol',
+      source: 's-route',
+      filter: ['==', ['get', 'art'], 'ziel'],
+      layout: { 'icon-image': 'sym-fahne', 'icon-allow-overlap': true, 'icon-ignore-placement': true },
+    },
     // Spuren: nach Quelle gefärbt, Lücken gestrichelt; Standortspur mit Farbverlauf (Blau alt, Rot neu)
     {
       id: 'lage-spuren-luecke',

@@ -298,6 +298,18 @@ class Szene {
         if (punkte.size < 2) sammlung(emptyList())
         else sammlung(listOf(merkmal(linie(punkte), buildJsonObject { put("sonderrechte", sonderrechte) })))
 
+    /**
+     * Routenlinie mit Beschriftung: die nächsten Querstraßen als Sprechblasen (`art` = „querstrasse“) und die
+     * Zielfahne am Routenende (`art` = „ziel“). Ohne Route leer.
+     */
+    fun navigation(punkte: List<GeoPunkt>, sonderrechte: Boolean, querstrassen: List<de.nglab.sentinel.kern.navi.QuerstrasseVoraus>, ziel: GeoPunkt?): String {
+        if (punkte.size < 2) return sammlung(emptyList())
+        val merkmale = mutableListOf(merkmal(linie(punkte), buildJsonObject { put("sonderrechte", sonderrechte) }))
+        querstrassen.forEach { q -> merkmale += merkmal(punkt(q.punkt), buildJsonObject { put("art", "querstrasse"); put("name", q.name) }) }
+        (ziel ?: punkte.last()).let { merkmale += merkmal(punkt(it), buildJsonObject { put("art", "ziel"); put("sonderrechte", sonderrechte) }) }
+        return sammlung(merkmale)
+    }
+
     fun ich(p: GeoPunkt?, richtung: Double?, darstellung: String, mitA: Boolean): String =
         sammlung(listOfNotNull(p?.let {
             merkmal(punkt(it), buildJsonObject {

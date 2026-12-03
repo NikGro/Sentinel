@@ -160,6 +160,15 @@ class Api(private val client: HttpClient, val server: String, private val token:
         return e.jsonObject["name"]?.jsonPrimitive?.content?.takeIf { it != "null" }
     }
 
+    /** Querstraßen entlang einer Route (Name, Kreuzungspunkt, Meter ab Routenbeginn). */
+    suspend fun routeQuerstrassen(punkte: List<GeoPunkt>): JsonElement = element(HttpMethod.Post, "api/v1/route/querstrassen") {
+        jsonInhalt(buildJsonObject {
+            put("punkte", kotlinx.serialization.json.buildJsonArray {
+                punkte.forEach { p -> add(buildJsonObject { put("lat", p.lat); put("lon", p.lon) }) }
+            })
+        })
+    }
+
     /** Querstraßen einer Straße (Name und Kreuzungspunkte) aus dem Straßenverzeichnis des Servers. */
     suspend fun kreuzungStrassen(strasse: String, nahe: GeoPunkt): List<Pair<String, List<GeoPunkt>>> {
         val e = element(HttpMethod.Get, "api/v1/kreuzung/strassen") { parameter("a", strasse); parameter("lat", nahe.lat); parameter("lon", nahe.lon) }
