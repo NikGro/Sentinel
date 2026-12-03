@@ -5,6 +5,10 @@ import SwiftUI
 enum Suchergebnis {
     case ort(Suchtreffer)
     case objekt(KartenObjekt, GeoPunkt?)
+    /// ÖPNV live: alle Fahrzeuge einer Linie im Ausschnitt.
+    case linie(String)
+    /// ÖPNV live: Haltestelle.
+    case halt(HaltTreffer)
 }
 
 /// Suche wie in einer Navi-App: Objekte der Lage (A-Position zuerst, Kräfte, Ziele, Markierungen) und Orte aus der
@@ -12,8 +16,11 @@ enum Suchergebnis {
 struct Suche: View {
     @Environment(AppModell.self) private var modell
     @Environment(\.dismiss) private var schliessen
+    /// ÖPNV live an: Linien im Ausschnitt und Haltestellen mit suchen.
+    var live: OepnvLive? = nil
     let waehlen: (Suchergebnis) -> Void
     @State private var text = ""
+    @State private var halte: [HaltTreffer] = []
     @State private var orte: [Suchtreffer] = []
     @State private var fehler: String?
     @FocusState private var fokus: Bool
@@ -23,6 +30,35 @@ struct Suche: View {
     var body: some View {
         NavigationStack {
             List {
+                let linien = live?.linienTreffer(text: text) ?? []
+                if !linien.isEmpty || !halte.isEmpty {
+                    Section("Bus und Bahn") {
+                        ForEach(linien, id: \.name) { l in
+                            Button {
+                                waehlen(.linie(l.name))
+                                schliessen()
+                            } label: {
+                                HStack(spacing: 10) {
+                                    Linienschild(name: l.name, mode: l.typ, eigene: l.farbe)
+                                    Text("Alle Fahrzeuge der Linie \(l.name)").foregroundStyle(.primary)
+                                }
+                            }
+                        }
+                        ForEach(Array(halte.enumerated()), id: \.offset) { _, h in
+                            Button {
+                                waehlen(.halt(h))
+                                schliessen()
+                            } label: {
+                                Label {
+                                    VStack(alignment: .leading) {
+                                        Text(h.name).foregroundStyle(.primary)
+                                        if h.meter > 0 { Text(Format.shared.entfernung(meter: h.meter)).font(.caption).foregroundStyle(.secondary) }
+                                    }
+                                } icon: { Image(systemName: "tram.fill") }
+                            }
+                        }
+                    }
+                }
                 let objekte = Objektsuche.shared.treffer(stand: modell.stand, text: text, jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000), hoechstens: 8)
                 if !objekte.isEmpty {
                     Section("In der Lage") {
@@ -60,7 +96,7 @@ struct Suche: View {
                     if let fehler = fehler ?? sprache.fehler { Text(fehler).foregroundStyle(.red) }
                 }
             }
-            .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: "Adresse, Kreuzung, Ort oder Objekt")
+            .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: live != nil ? "Adresse, Objekt, Linie oder Haltestelle" : "Adresse, Kreuzung, Ort oder Objekt")
             .searchFocused($fokus)
             .navigationTitle("Suchen")
             .navigationBarTitleDisplayMode(.inline)
@@ -77,6 +113,14 @@ struct Suche: View {
             }
             .onAppear { fokus = true }
             .onDisappear { sprache.stoppen() }
+            .task(id: text) {
+                halte = []
+                guard live != nil, let api = modell.api else { return }
+                try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled else { return }
+                let nahe = modell.standort.aktuell.map { GeoPunkt(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude) }
+                halte = (try? await OepnvLive.companion.haltestellen(api: api, text: text, nahe: nahe)) ?? []
+            }
             .task(id: text) {
                 orte = []
                 fehler = nil

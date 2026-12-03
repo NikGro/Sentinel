@@ -51,6 +51,10 @@ import androidx.compose.ui.platform.LocalContext
 sealed interface Suchergebnis {
     data class Ort(val treffer: Suchtreffer) : Suchergebnis
     data class Objekt(val objekt: KartenObjekt, val punkt: GeoPunkt?) : Suchergebnis
+    /** ÖPNV live: alle Fahrzeuge einer Linie im Ausschnitt. */
+    data class Linie(val name: String) : Suchergebnis
+    /** ÖPNV live: Haltestelle. */
+    data class Halt(val halt: de.nglab.sentinel.kern.oepnv.HaltTreffer) : Suchergebnis
 }
 
 /**
@@ -58,10 +62,11 @@ sealed interface Suchergebnis {
  * Ortssuche (Anschriften, Kreuzungen, Orte, Einrichtungen). Gleicher Aufbau wie auf iOS.
  */
 @Composable
-fun Suche(modell: AppModell, stand: LageStand, schliessen: () -> Unit, waehlen: (Suchergebnis) -> Unit) {
+fun Suche(modell: AppModell, stand: LageStand, live: de.nglab.sentinel.kern.oepnv.OepnvLive?, schliessen: () -> Unit, waehlen: (Suchergebnis) -> Unit) {
     var text by remember { mutableStateOf("") }
     var orte by remember { mutableStateOf<List<Suchtreffer>>(emptyList()) }
     var fehler by remember { mutableStateOf<String?>(null) }
+    var halte by remember { mutableStateOf<List<de.nglab.sentinel.kern.oepnv.HaltTreffer>>(emptyList()) }
     val fokus = remember { FocusRequester() }
     val ort = modell.ort.value?.let { GeoPunkt(it.lat, it.lon) }
 
@@ -75,6 +80,15 @@ fun Suche(modell: AppModell, stand: LageStand, schliessen: () -> Unit, waehlen: 
             .onSuccess { orte = it }
             .onFailure { fehler = it.message }
     }
+    // ÖPNV live an: Linien im Ausschnitt und Haltestellen
+    LaunchedEffect(text, live != null) {
+        halte = emptyList()
+        val api = modell.api ?: return@LaunchedEffect
+        if (live == null) return@LaunchedEffect
+        delay(300)
+        halte = de.nglab.sentinel.kern.oepnv.OepnvLive.haltestellen(api, text, ort)
+    }
+    val linien = remember(text, live) { live?.linienTreffer(text) ?: emptyList() }
 
     val objekte = remember(text, stand) { Objektsuche.treffer(stand, text, System.currentTimeMillis()) }
     // Spracheingabe (Spracherkennung des Systems, Deutsch)
@@ -88,7 +102,7 @@ fun Suche(modell: AppModell, stand: LageStand, schliessen: () -> Unit, waehlen: 
         OutlinedTextField(
             value = text,
             onValueChange = { text = it },
-            placeholder = { Text("Adresse, Kreuzung, Ort oder Objekt") },
+            placeholder = { Text(if (live != null) "Adresse, Objekt, Linie oder Haltestelle" else "Adresse, Kreuzung, Ort oder Objekt") },
             leadingIcon = { Icon(Icons.Filled.Search, null) },
             trailingIcon = {
                 Row {
@@ -107,6 +121,25 @@ fun Suche(modell: AppModell, stand: LageStand, schliessen: () -> Unit, waehlen: 
             modifier = Modifier.fillMaxWidth().padding(16.dp).focusRequester(fokus),
         )
         LazyColumn(Modifier.fillMaxSize()) {
+            if (linien.isNotEmpty() || halte.isNotEmpty()) {
+                item { Text("Bus und Bahn", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+                items(linien, key = { "l" + it.name }) { l ->
+                    ListItem(
+                        headlineContent = { Text("Alle Fahrzeuge der Linie ${l.name}") },
+                        leadingContent = { Linienschild(l.name, l.typ, l.farbe) },
+                        modifier = Modifier.clickable { waehlen(Suchergebnis.Linie(l.name)) },
+                    )
+                }
+                items(halte, key = { "h" + it.name + it.lat }) { h ->
+                    ListItem(
+                        headlineContent = { Text(h.name) },
+                        supportingContent = { if (h.meter > 0) Text(de.nglab.sentinel.kern.format.Format.entfernung(h.meter)) },
+                        leadingContent = { Icon(Icons.Filled.Place, null) },
+                        modifier = Modifier.clickable { waehlen(Suchergebnis.Halt(h)) },
+                    )
+                }
+                item { HorizontalDivider() }
+            }
             if (objekte.isNotEmpty()) {
                 item { Text("In der Lage", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
                 items(objekte, key = { it.objekt.schluessel }) { t ->

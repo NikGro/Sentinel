@@ -49,6 +49,8 @@ struct Lagebildschirm: View {
     private var liveAn: Bool { ebenen.oepnvLive }
     @State private var live = OepnvLive()
     @State private var liveStand = 0
+    /// Linienfilter der Live-Ansicht (aus der Suche), mit Chip zum Aufheben.
+    @State private var linienFilter: String?
     @State private var liveAnstoss = 0
     @State private var fahrtAnsicht: ZielansichtAuswahl?
     @State private var abfahrtenHalt: LiveHaltAuswahl?
@@ -208,6 +210,21 @@ struct Lagebildschirm: View {
                 .glassEffect(.regular.interactive(), in: .capsule)
                 .padding(.horizontal, 22)
                 .onTapGesture { sucht = true }
+                if let l = linienFilter {
+                    Button {
+                        live.linienFilter = nil
+                        linienFilter = nil
+                        liveStand += 1
+                    } label: {
+                        Label("Linie \(l)", systemImage: "xmark.circle.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 14)
+                            .frame(height: 34)
+                    }
+                    .buttonStyle(.plain)
+                    .glassEffect(.regular.interactive(), in: .capsule)
+                    .accessibilityHint("Filter aufheben")
+                }
                 }
                 // Notruf-Leiste (rot), solange ein Notruf läuft: wer, und direkt hinführen
                 if let notruf = modell.stand.fremderNotruf, platzierung == nil {
@@ -316,8 +333,18 @@ struct Lagebildschirm: View {
                 .padding(.bottom, 4)
             }
             .sheet(isPresented: $sucht) {
-                Suche { ergebnis in
+                Suche(live: liveAn ? live : nil) { ergebnis in
                     switch ergebnis {
+                    case .linie(let name):
+                        live.linienFilter = name
+                        linienFilter = name
+                        liveStand += 1
+                        let punkte = live.linienPunkte(name: name)
+                        if !punkte.isEmpty {
+                            steuerung.zeigen(GeoPunkt(lat: punkte.map(\.lat).reduce(0, +) / Double(punkte.count), lon: punkte.map(\.lon).reduce(0, +) / Double(punkte.count)), zoom: 13)
+                        }
+                    case .halt(let h):
+                        steuerung.zeigen(h.punkt, zoom: 16)
                     case .objekt(let objekt, let punkt):
                         if let punkt { steuerung.zeigen(punkt) }
                         auswahl = KartenObjektAuswahl(objekt: objekt)
@@ -493,6 +520,8 @@ struct Lagebildschirm: View {
             .task(id: liveAn ? liveAnstoss : -1) {
                 guard liveAn else {
                     live.leeren()
+                    live.linienFilter = nil
+                    linienFilter = nil
                     liveStand += 1
                     return
                 }

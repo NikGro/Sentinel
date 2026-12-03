@@ -60,3 +60,18 @@ class HalteVorausTest {
         assertNull(de.nglab.sentinel.kern.oepnv.OepnvSimulation.haltVoraus(m, 10_000_000, 1))
     }
 }
+
+class LiveSucheTest {
+    @Test
+    fun linienTrefferUndFilter() {
+        val h = de.nglab.sentinel.kern.oepnv.LiveHalt("A", "a", 53.55, 10.0)
+        val h2 = de.nglab.sentinel.kern.oepnv.LiveHalt("B", "b", 53.56, 10.01)
+        fun ab(trip: String, name: String) = de.nglab.sentinel.kern.oepnv.LiveAbschnitt(trip, name, "BUS", h, h2, 1_000_000, 1_100_000)
+        val live = de.nglab.sentinel.kern.oepnv.OepnvLive()
+        live.setzen(listOf(ab("1", "U3"), ab("2", "U31"), ab("3", "U3"), ab("4", "S1")))
+        kotlin.test.assertEquals(listOf("U3", "U31"), live.linienTreffer("u3").map { it.name })
+        live.linienFilter = "U3"
+        kotlin.test.assertEquals(2, live.fahrzeugMerkmale(1_050_000).size)
+        kotlin.test.assertTrue(live.linienPunkte("u3").isNotEmpty())
+    }
+}

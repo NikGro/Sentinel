@@ -31,6 +31,15 @@ data class LiveHalt(val name: String, val stopId: String, val lat: Double, val l
     val punkt: GeoPunkt get() = GeoPunkt(lat, lon)
 }
 
+/** Linie im Live-Ausschnitt (Suchtreffer). */
+data class LiveLinie(val name: String, val typ: String, val farbe: String)
+
+/** Haltestelle aus der Suche. */
+@Serializable
+data class HaltTreffer(val name: String, val lat: Double, val lon: Double, val meter: Double = 0.0) {
+    val punkt: GeoPunkt get() = GeoPunkt(lat, lon)
+}
+
 /** Ein fahrendes Fahrzeug auf einem Abschnitt zwischen zwei Halten (Transitous über den eigenen Server). */
 @Serializable
 data class LiveAbschnitt(
@@ -138,6 +147,25 @@ class OepnvLive {
 
     private val szene = Szene()
 
+    /** Nur die Fahrzeuge dieser Linie zeigen (Suche „Alle Fahrzeuge der Linie …“); Haltestellen dann ausgeblendet. */
+    var linienFilter: String? = null
+
+    private fun passt(a: LiveAbschnitt): Boolean = linienFilter?.let { a.name.equals(it, ignoreCase = true) } ?: true
+
+    /** Linien im Ausschnitt, deren Name mit dem Text beginnt (höchstens 12, natürlich sortiert). */
+    fun linienTreffer(text: String): List<LiveLinie> {
+        val q = text.trim().lowercase()
+        if (q.isEmpty()) return emptyList()
+        return abschnitte.filter { it.name.lowercase().startsWith(q) }.distinctBy { it.name.lowercase() }
+            .map { LiveLinie(it.name, Linienart.typ(it.mode), Linienart.farbe(Linienart.typ(it.mode), it.name)) }
+            .sortedWith(compareBy<LiveLinie> { it.name.length }.thenBy { it.name })
+            .take(12)
+    }
+
+    /** Alle Punkte der Fahrzeuge einer Linie im Ausschnitt (zum Hinzoomen). */
+    fun linienPunkte(name: String): List<GeoPunkt> =
+        abschnitte.filter { it.name.equals(name, ignoreCase = true) }.flatMap { weg(it).ifEmpty { listOf(it.from.punkt, it.to.punkt) } }
+
     /** Daten für den Kartenausschnitt laden. Fehler lassen den letzten Stand stehen. */
     suspend fun laden(api: Api, sued: Double, west: Double, nord: Double, ost: Double, zoom: Double) {
         if (zoom < MIN_ZOOM_FAHRZEUGE) {
@@ -154,6 +182,8 @@ class OepnvLive {
         }.getOrDefault(halte) else emptyList()
     }
 
+    internal fun setzen(a: List<LiveAbschnitt>) { abschnitte = a }
+
     fun leeren() {
         abschnitte = emptyList(); halte = emptyList(); zuGross = false
     }
@@ -169,7 +199,7 @@ class OepnvLive {
     }
 
     /** Merkmale der Fahrzeuge (für `s-oepnv-fahrzeuge`, gleiche Eigenschaften wie übernommene Fahrzeuge). */
-    fun fahrzeugMerkmale(jetztMs: Long): List<JsonObject> = abschnitte.mapNotNull { a ->
+    fun fahrzeugMerkmale(jetztMs: Long): List<JsonObject> = abschnitte.filter { passt(it) }.mapNotNull { a ->
         val p = position(a, jetztMs) ?: return@mapNotNull null
         val typ = Linienart.typ(a.mode)
         szene.merkmal(szene.punkt(p), buildJsonObject {
@@ -182,7 +212,7 @@ class OepnvLive {
     }
 
     /** Haltestellen als GeoJSON (Quelle `s-oepnv-live-halte`). */
-    fun halteGeoJson(): String = szene.sammlung(halte.map { h ->
+    fun halteGeoJson(): String = szene.sammlung(halte.filter { linienFilter == null }.map { h ->
         szene.merkmal(szene.punkt(h.punkt), buildJsonObject {
             put("id", "${Objektart.HaltLive.schluessel}:${h.stopId}")
             put("art", Objektart.HaltLive.schluessel)
@@ -225,6 +255,14 @@ class OepnvLive {
         const val MIN_ZOOM_HALTE = 14.0
         /** Neu laden spätestens nach dieser Zeit (Fahrzeuge erreichen ihre nächsten Halte). */
         const val AKTUALISIEREN_MS = 20_000L
+
+        /** Haltestellen zum Text (eigene Daten, sonst Transitous), nächstgelegene zuerst. */
+        suspend fun haltestellen(api: Api, text: String, nahe: GeoPunkt?): List<HaltTreffer> {
+            if (text.trim().length < 3) return emptyList()
+            return runCatching {
+                json.decodeFromJsonElement(ListSerializer(HaltTreffer.serializer()), api.oepnvHaltestellenSuche(text.trim(), nahe).jsonObject["haltestellen"]!!)
+            }.getOrDefault(emptyList())
+        }
 
         suspend fun fahrt(api: Api, tripId: String): Fahrt? = runCatching { json.decodeFromJsonElement(Fahrt.serializer(), api.oepnvFahrt(tripId)) }.getOrNull()
 

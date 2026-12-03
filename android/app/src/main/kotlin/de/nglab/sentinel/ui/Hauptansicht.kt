@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.DirectionsWalk
@@ -179,6 +180,8 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
     val live = remember { de.nglab.sentinel.kern.oepnv.OepnvLive() }
     var liveStand by remember { mutableStateOf(0) }
     var liveAnstoss by remember { mutableStateOf(0) }
+    // Linienfilter der Live-Ansicht (aus der Suche), mit Chip zum Aufheben.
+    var linienFilter by remember { mutableStateOf<String?>(null) }
     var fahrtAnsicht by remember { mutableStateOf<String?>(null) }
     // Verlauf eines Objekts und Spur-Markierungen
     var verlauf by remember { mutableStateOf<de.nglab.sentinel.kern.spur.Verlauf?>(null) }
@@ -209,7 +212,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
     }
     var abfahrten by remember { mutableStateOf<de.nglab.sentinel.kern.oepnv.LiveHalt?>(null) }
     androidx.compose.runtime.LaunchedEffect(liveAn, liveAnstoss) {
-        if (!liveAn) { live.leeren(); liveStand++; return@LaunchedEffect }
+        if (!liveAn) { live.leeren(); live.linienFilter = null; linienFilter = null; liveStand++; return@LaunchedEffect }
         while (true) {
             val b = steuerung.ausschnitt()
             val api = modell.api
@@ -321,6 +324,16 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
             wegZeitJson = remember(flaechenStand) { flaechen.wegZeitGeoJson() },
             bestreifungJson = remember(flaechenStand) { flaechen.bestreifungGeoJson(System.currentTimeMillis()) },
         ) { auswahl = it }
+
+        linienFilter?.let { l ->
+            androidx.compose.material3.InputChip(
+                selected = true,
+                onClick = { live.linienFilter = null; linienFilter = null; liveStand++ },
+                label = { Text("Linie $l") },
+                trailingIcon = { Icon(Icons.Filled.Close, "Filter aufheben", Modifier.size(18.dp)) },
+                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 64.dp),
+            )
+        }
 
         platzierung?.let { p ->
             Platzierungsleiste(
@@ -467,13 +480,19 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
 
     if (sucht) {
         ModalBottomSheet(onDismissRequest = { sucht = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-            Suche(modell, stand, schliessen = { sucht = false }) { e ->
+            Suche(modell, stand, if (liveAn) live else null, schliessen = { sucht = false }) { e ->
                 sucht = false
                 when (e) {
                     is Suchergebnis.Objekt -> {
                         e.punkt?.let { steuerung.zeigen(it) }
                         auswahl = e.objekt
                     }
+                    is Suchergebnis.Linie -> {
+                        live.linienFilter = e.name; linienFilter = e.name; liveStand++
+                        val punkte = live.linienPunkte(e.name)
+                        if (punkte.isNotEmpty()) steuerung.zeigen(GeoPunkt(punkte.map { it.lat }.average(), punkte.map { it.lon }.average()), 13.0)
+                    }
+                    is Suchergebnis.Halt -> steuerung.zeigen(e.halt.punkt, 16.0)
                     is Suchergebnis.Ort -> {
                         steuerung.zeigen(e.treffer.punkt, 17.0)
                         steuerung.markieren(e.treffer.punkt)
