@@ -102,7 +102,11 @@ final class RundgangTest: XCTestCase {
                 let x = app.buttons.matching(NSPredicate(format: "identifier == 'OepnvLeiste' AND label == 'Abbrechen'")).firstMatch
                 (x.exists ? x : knopf("Abbrechen")).tap()
                 sleep(1)
-                if !knopf("Ebenen").waitForExistence(timeout: 3) { XCTFail("Fehlt: ÖPNV-Karte schließt mit X") }
+                if !knopf("Ebenen").waitForExistence(timeout: 3) {
+                    bild("02b-oepnv-nach-x")
+                    for z in app.debugDescription.split(separator: "\n") where z.contains("Button") { print("KNOPFBAUM \(z)") }
+                    XCTFail("Fehlt: ÖPNV-Karte schließt mit X (\(x.exists ? "X gefunden" : "X nicht gefunden"))")
+                }
             } else {
                 XCTFail("Fehlt: ÖPNV-Karte (Hinweisleiste)")
             }
