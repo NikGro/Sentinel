@@ -70,6 +70,14 @@ final class AppModell {
             guard let self, self.stand.imDienst else { return }
             self.lage.positionSenden(p: p)
         }
+        #if DEBUG
+        // Beispiellage für Oberflächentests und Bildschirmfotos (Startargument „-demo“), ohne Server.
+        if ProcessInfo.processInfo.arguments.contains("-demo") {
+            zugang = Zugang(server: Beispiellage.shared.SERVER, geraetId: Beispiellage.shared.ICH, token: "demo")
+            Beispiellage.shared.laden(lage: lage, jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000))
+            return
+        }
+        #endif
         if let z = Zugangsablage.laden() {
             zugang = z
             phase = .verbinde

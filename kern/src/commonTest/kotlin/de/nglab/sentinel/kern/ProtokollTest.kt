@@ -58,3 +58,20 @@ class ProtokollTest {
         assertNotNull(fahnder)
     }
 }
+
+class BeispiellageTest {
+    @Test
+    fun beispiellageWirdVollstaendigGelesen() {
+        val lage = de.nglab.sentinel.kern.lage.Lage()
+        de.nglab.sentinel.kern.lage.Beispiellage.laden(lage, 1_700_000_000_000)
+        val s = lage.stand.value
+        assertTrue(s.hatStand)
+        assertEquals("Falke", s.ich?.data?.spitzname)
+        assertEquals(3, s.fahnder.size)
+        assertEquals(2, s.fahrzeuge.size)
+        assertEquals(3, s.markierungen.size)
+        assertEquals(2, s.ziele.size)
+        assertEquals("4711", s.einsatz.funkkanal)
+        assertEquals("Adler", s.aHalter?.data?.spitzname)
+    }
+}
