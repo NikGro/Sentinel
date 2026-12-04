@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.EditCalendar
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
@@ -146,6 +147,26 @@ fun Platzierungsleiste(p: Platzierung, zuruecknehmen: () -> Unit, abbrechen: () 
                 enabled = p.kannBestaetigen,
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = SentinelFarben.setzen),
             ) { Text(if (p.mehrpunkt) "Fertig" else "Übernehmen") }
+        }
+    }
+}
+
+/** Gelbe Leiste der ÖPNV-Karte (wie die Platzierungsleiste): Hinweis, X, beim Übernehmen „Strecke nach Fahrplan“. */
+@Composable
+fun OepnvLeiste(zweck: de.nglab.sentinel.kern.oepnv.OepnvZweck, abbrechen: () -> Unit, nachFahrplan: () -> Unit) {
+    Surface(
+        color = SentinelFarben.setzen,
+        contentColor = Color.Black,
+        shape = RoundedCornerShape(24.dp),
+        shadowElevation = 4.dp,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().testTag("OepnvLeiste"),
+    ) {
+        Row(Modifier.padding(start = 6.dp, end = 8.dp).height(52.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = abbrechen) { Icon(Icons.Filled.Close, "Abbrechen") }
+            Text(zweck.hinweis, fontWeight = FontWeight.SemiBold, maxLines = 2, modifier = Modifier.weight(1f))
+            if (zweck == de.nglab.sentinel.kern.oepnv.OepnvZweck.Uebernehmen) {
+                IconButton(onClick = nachFahrplan) { Icon(Icons.Filled.EditCalendar, "Strecke nach Fahrplan") }
+            }
         }
     }
 }

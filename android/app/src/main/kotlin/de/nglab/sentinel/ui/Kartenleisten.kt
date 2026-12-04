@@ -110,7 +110,7 @@ fun Rundknopf(titel: String, bild: ImageVector, hervorgehoben: Boolean = false, 
 
 /** Obere Leiste: „Suchen oder navigieren“ und daneben „Zu Objekten navigieren“. */
 @Composable
-fun Suchleiste(suchen: () -> Unit, objekte: (() -> Unit)?) {
+fun Suchleiste(titel: String = "Suchen oder navigieren", suchen: () -> Unit, objekte: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Mass.abstand), verticalAlignment = Alignment.CenterVertically) {
         Surface(
             onClick = suchen,
@@ -121,7 +121,7 @@ fun Suchleiste(suchen: () -> Unit, objekte: (() -> Unit)?) {
         ) {
             Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Filled.Search, null)
-                Text("Suchen oder navigieren", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(titel, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         objekte?.let { Rundknopf(Objektliste.TITEL, Icons.Filled.ShareLocation, hervorgehoben = true, aktion = it) }

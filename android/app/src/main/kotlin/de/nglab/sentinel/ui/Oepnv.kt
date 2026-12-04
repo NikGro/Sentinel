@@ -54,19 +54,19 @@ fun Linienschild(name: String, mode: String, eigene: String? = null) {
 private fun Color.luminanz() = 0.299f * red + 0.587f * green + 0.114f * blue
 
 /**
- * Fahrtverlauf eines ÖPNV-Fahrzeugs (Halte mit Zeiten) und Übernehmen in die Lage: nur Fahrzeug (verschwindet nach
- * der Ankunft) oder mit Strecke und Halten. Gleich aufgebaut wie auf iOS.
+ * Fahrtverlauf eines ÖPNV-Fahrzeugs (Halte mit Zeiten) und Übernehmen in die Lage mit den Teilen Fahrzeug, Strecke,
+ * Haltestellen. Von der ÖPNV-Karte aus bestimmt der Zweck die Aktion; ohne Zweck gibt es alle drei. Gleich wie iOS.
  */
 @Composable
-fun FahrtAnsicht(modell: AppModell, tripId: String, fertig: () -> Unit) {
+fun FahrtAnsicht(modell: AppModell, tripId: String, zweck: de.nglab.sentinel.kern.oepnv.OepnvZweck? = null, fertig: () -> Unit) {
     var fahrt by remember(tripId) { mutableStateOf<Fahrt?>(null) }
     var laedt by remember(tripId) { mutableStateOf(true) }
-    var strecke by remember { mutableStateOf(true) }
-    var halte by remember { mutableStateOf(true) }
+    var teile by remember { mutableStateOf(setOf("fahrzeug")) }
     LaunchedEffect(tripId) {
         fahrt = modell.api?.let { OepnvLive.fahrt(it, tripId) }
         laedt = false
     }
+    val einsteigen = de.nglab.sentinel.kern.oepnv.Einsteigen
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val f = fahrt
         when {
@@ -78,43 +78,50 @@ fun FahrtAnsicht(modell: AppModell, tripId: String, fertig: () -> Unit) {
                     Text(f.headsign.ifBlank { Linienart.titel(Linienart.typ(f.mode), f.name) }, style = MaterialTheme.typography.titleMedium)
                 }
                 Text(if (f.realTime) "Mit Echtzeit" else "Nach Fahrplan", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = strecke, onClick = { strecke = !strecke }, label = { Text("Strecke") })
-                    FilterChip(selected = halte, onClick = { halte = !halte }, label = { Text("Halte") })
-                }
-                Button(
-                    onClick = {
-                        OepnvLive.alsStrecke(f, fahrzeug = true, strecke = strecke, halte = halte, jetztMs = System.currentTimeMillis())?.let { modell.lage.markierungSichern(it, Lage.neueId()) }
-                        fertig()
-                    },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                ) { Text(if (!strecke && !halte) "Fahrzeug übernehmen" else "In die Lage übernehmen") }
-                // Einsteigen: selbst (Fortbewegung ÖPNV) oder eine Zielperson (an das Fahrzeug gebunden)
+                val jetzt = System.currentTimeMillis()
                 val stand = modell.lage.stand.value
-                var zielWahl by remember { mutableStateOf(false) }
+                fun strecke() = "strecke" in teile
+                fun halte() = "halte" in teile
+                fun uebernehmen() {
+                    OepnvLive.alsStrecke(f, fahrzeug = "fahrzeug" in teile, strecke = strecke(), halte = halte(), jetztMs = jetzt)?.let { modell.lage.markierungSichern(it, Lage.neueId()) }
+                    fertig()
+                }
+                fun selbst() {
+                    if (strecke() || halte()) OepnvLive.alsStrecke(f, fahrzeug = true, strecke = strecke(), halte = halte(), jetztMs = jetzt)?.let { modell.lage.markierungSichern(it, Lage.neueId()) }
+                    modell.lage.fortbewegungSetzen(de.nglab.sentinel.kern.modell.Fortbewegung.Oepnv, oepnv = einsteigen.eigeneFahrt(f))
+                    fertig()
+                }
+                fun ziel(zielId: String) {
+                    einsteigen.zielEinsteigen(modell.lage, stand, f, zielId, strecke(), halte(), jetzt)
+                    fertig()
+                }
+                // Teile wie auf iOS als Pillen (mehrere wählbar)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = {
-                        modell.lage.fortbewegungSetzen(de.nglab.sentinel.kern.modell.Fortbewegung.Oepnv, oepnv = de.nglab.sentinel.kern.oepnv.Einsteigen.eigeneFahrt(f))
-                        fertig()
-                    }, modifier = Modifier.weight(1f)) { Text("Selbst einsteigen") }
-                    if (de.nglab.sentinel.kern.oepnv.Einsteigen.personen(stand).isNotEmpty()) {
-                        OutlinedButton(onClick = { zielWahl = true }, modifier = Modifier.weight(1f)) { Text("Zielperson einsteigen") }
+                    for ((k, titel) in de.nglab.sentinel.kern.oepnv.OepnvZweck.teile) {
+                        FilterChip(selected = k in teile, onClick = { teile = if (k in teile) teile - k else teile + k }, label = { Text(titel) })
                     }
                 }
-                androidx.compose.material3.DropdownMenu(expanded = zielWahl, onDismissRequest = { zielWahl = false }) {
-                    for (z in de.nglab.sentinel.kern.oepnv.Einsteigen.personen(stand)) {
-                        androidx.compose.material3.DropdownMenuItem(text = { Text(z.data.anzeigename) }, onClick = {
-                            zielWahl = false
-                            val fahrzeugId = de.nglab.sentinel.kern.oepnv.Einsteigen.vorhandenesFahrzeug(stand, f.tripId) ?: Lage.neueId().also { id ->
-                                OepnvLive.alsStrecke(f, fahrzeug = true, strecke = false, halte = false, jetztMs = System.currentTimeMillis())?.let { modell.lage.markierungSichern(it, id) }
+                val gross = Modifier.fillMaxWidth().height(48.dp)
+                when (zweck) {
+                    is de.nglab.sentinel.kern.oepnv.OepnvZweck.Einsteigen -> Button(onClick = ::selbst, modifier = gross) { Text("Einsteigen") }
+                    is de.nglab.sentinel.kern.oepnv.OepnvZweck.Zielperson -> Button(onClick = { ziel(zweck.zielId) }, modifier = gross) { Text("Einsteigen lassen") }
+                    else -> {
+                        Button(onClick = ::uebernehmen, enabled = teile.isNotEmpty(), modifier = gross) { Text("Übernehmen") }
+                        if (zweck == null) {
+                            // Von den Details aus: auch einsteigen (selbst oder Zielperson)
+                            var zielWahl by remember { mutableStateOf(false) }
+                            val personen = einsteigen.personen(stand)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = ::selbst, modifier = Modifier.weight(1f)) { Text("Selbst einsteigen") }
+                                if (personen.isNotEmpty()) OutlinedButton(onClick = { zielWahl = true }, modifier = Modifier.weight(1f)) { Text("Zielperson einsteigen") }
                             }
-                            modell.lage.setzen(de.nglab.sentinel.kern.modell.Art.Ziel, z.id, de.nglab.sentinel.kern.oepnv.Einsteigen.zielBinden(z.data, fahrzeugId))
-                            fertig()
-                        })
+                            androidx.compose.material3.DropdownMenu(expanded = zielWahl, onDismissRequest = { zielWahl = false }) {
+                                for (z in personen) androidx.compose.material3.DropdownMenuItem(text = { Text(z.data.anzeigename) }, onClick = { zielWahl = false; ziel(z.id) })
+                            }
+                        }
                     }
                 }
                 HorizontalDivider()
-                val jetzt = System.currentTimeMillis()
                 LazyColumn(Modifier.height(320.dp)) {
                     items(f.stops) { h ->
                         val zeit = h.dep ?: h.arr

@@ -132,6 +132,7 @@ fun Hauptansicht(modell: AppModell) {
                     modell, stand, aufKarte = { fokus = it; tab = Tab.Lage },
                     anlegen = { auftrag = Anlegeauftrag(was = it); tab = Tab.Lage },
                     hinfuehren = { id -> auftrag = Anlegeauftrag(ziel = Naviziel.Objekt(KartenObjekt(Objektart.Ziel, id))); tab = Tab.Lage },
+                    oepnvEinsteigen = { id -> auftrag = Anlegeauftrag(oepnv = de.nglab.sentinel.kern.oepnv.OepnvZweck.Zielperson(id)); tab = Tab.Lage },
                 )
                 Tab.Kraefte -> Kraefteliste(modell, stand) { fokus = it; tab = Tab.Lage }
                 Tab.Mehr -> Mehr(modell, stand) { hauptmenue = true }
@@ -192,6 +193,20 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
     // Linienfilter der Live-Ansicht (aus der Suche), mit Chip zum Aufheben.
     var linienFilter by remember { mutableStateOf<String?>(null) }
     var fahrtAnsicht by remember { mutableStateOf<String?>(null) }
+    // ÖPNV-Karte (wie auf iOS eine Ansicht über der Lagekarte): Zweck, solange offen; Live-Ebene davor.
+    var oepnvZweck by remember { mutableStateOf<de.nglab.sentinel.kern.oepnv.OepnvZweck?>(null) }
+    var liveVorher by remember { mutableStateOf(false) }
+    fun oepnvKarteOeffnen(zweck: de.nglab.sentinel.kern.oepnv.OepnvZweck, ort: GeoPunkt? = null) {
+        if (oepnvZweck == null) liveVorher = ebenen.oepnvLive
+        ebenen = ebenen.copy(oepnvLive = true)
+        oepnvZweck = zweck
+        ort?.let { steuerung.zeigen(it, 15.0) }
+    }
+    fun oepnvKarteSchliessen() {
+        if (oepnvZweck == null) return
+        oepnvZweck = null
+        if (!liveVorher) ebenen = ebenen.copy(oepnvLive = false)
+    }
     // Verlauf eines Objekts und Spur-Markierungen
     var verlauf by remember { mutableStateOf<de.nglab.sentinel.kern.spur.Verlauf?>(null) }
     var verlaufStand by remember { mutableStateOf(0) }
@@ -293,10 +308,9 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
             return
         }
         if (was == Anlegbar.OepnvStrecke) {
-            streckeNahe = plusOrt ?: modell.ort.value?.let { GeoPunkt(it.lat, it.lon) }
+            oepnvKarteOeffnen(de.nglab.sentinel.kern.oepnv.OepnvZweck.Uebernehmen, plusOrt)
             plusOrt = null
             steuerung.markieren(null)
-            streckeOffen = true
             return
         }
         val ort = plusOrt
@@ -334,7 +348,14 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
             spurenJson = spurenJson,
             wegZeitJson = remember(flaechenStand) { flaechen.wegZeitGeoJson() },
             bestreifungJson = remember(flaechenStand) { flaechen.bestreifungGeoJson(System.currentTimeMillis()) },
-        ) { auswahl = it }
+        ) { o ->
+            // Auf der ÖPNV-Karte: Fahrzeug öffnet die Fahrt, Haltestelle die Abfahrten (nur beim Übernehmen)
+            when {
+                oepnvZweck == null -> auswahl = o
+                o.art == Objektart.OepnvLive -> fahrtAnsicht = o.id
+                o.art == Objektart.HaltLive && oepnvZweck == de.nglab.sentinel.kern.oepnv.OepnvZweck.Uebernehmen -> abfahrten = live.halt(o.id)
+            }
+        }
 
         linienFilter?.let { l ->
             androidx.compose.material3.InputChip(
@@ -342,7 +363,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
                 onClick = { live.linienFilter = null; linienFilter = null; liveStand++ },
                 label = { Text("Linie $l") },
                 trailingIcon = { Icon(Icons.Filled.Close, "Filter aufheben", Modifier.size(18.dp)) },
-                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 64.dp),
+                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = if (oepnvZweck != null) 136.dp else 64.dp),
             )
         }
 
@@ -388,7 +409,16 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
         }
 
         // Oben: „Suchen oder navigieren“ und „Zu Objekten navigieren“
-        if (platzierung == null && navi == null) Box(Modifier.statusBarsPadding().padding(horizontal = Mass.rand, vertical = Mass.abstand)) {
+        val oz = oepnvZweck
+        if (oz != null) Column(Modifier.statusBarsPadding().padding(vertical = Mass.abstand)) {
+            Box(Modifier.padding(horizontal = Mass.rand)) { Suchleiste(titel = "Linie oder Haltestelle suchen", suchen = { sucht = true }, objekte = null) }
+            OepnvLeiste(oz, abbrechen = { oepnvKarteSchliessen() }) {
+                val b = steuerung.ausschnitt()
+                streckeNahe = b?.let { GeoPunkt((it[0] + it[2]) / 2, (it[1] + it[3]) / 2) }
+                oepnvKarteSchliessen()
+                streckeOffen = true
+            }
+        } else if (platzierung == null && navi == null) Box(Modifier.statusBarsPadding().padding(horizontal = Mass.rand, vertical = Mass.abstand)) {
             Suchleiste(suchen = { sucht = true }, objekte = if (einsatz) ({ objekteOffen = true }) else null)
         }
 
@@ -401,14 +431,17 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
             if (einsatz) SosKnopf(stand.eigenerNotruf, ausloesen = { modell.lage.notrufAusloesen() }, beenden = { modell.lage.notrufBeenden() })
             val ort by modell.ort.collectAsStateWithLifecycle()
             KompassKnopf(steuerung.anheftung != Anheftung.Frei, steuerung.richtung) { steuerung.anheftenUmschalten(ort?.let { GeoPunkt(it.lat, it.lon) }) }
-            KartenstilKnopf(ebenen) { ebenen = it }
-            Rundknopf("Ebenen", Icons.Filled.Layers) { ebenenWahl = true }
+            // Auf der ÖPNV-Karte wie früher nur SOS und Kompass
+            if (oepnvZweck == null) {
+                KartenstilKnopf(ebenen) { ebenen = it }
+                Rundknopf("Ebenen", Icons.Filled.Layers) { ebenenWahl = true }
+            }
             val aPos = stand.aPosition
-            if (einsatz && aPos != null && !stand.haeltA) {
+            if (oepnvZweck == null && einsatz && aPos != null && !stand.haeltA) {
                 Surface(onClick = { steuerung.zeigen(aPos.punkt, 17.0) }, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 3.dp,
                     modifier = Modifier.size(Mass.knopf).testTag("A-Position zeigen")) { Box(contentAlignment = Alignment.Center) { ASymbol(26) } }
             }
-            Rundknopf("Hinzufügen", Icons.Filled.Add, hervorgehoben = true) { plusOrt = null; plus = true }
+            if (oepnvZweck == null) Rundknopf("Hinzufügen", Icons.Filled.Add, hervorgehoben = true) { plusOrt = null; plus = true }
         }
 
         // Unten: in der Navigation die Navi-Leiste, sonst A-Position, Fortbewegung und Lageleiste
@@ -444,7 +477,13 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
                 )
             }
         }
-        if (navi == null && verlauf == null) Column(
+        if (oepnvZweck != null) Surface(
+            shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f),
+            modifier = Modifier.align(Alignment.BottomStart).padding(Mass.rand),
+        ) {
+            Text(de.nglab.sentinel.kern.oepnv.OepnvZweck.QUELLE, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+        } else if (navi == null && verlauf == null) Column(
             Modifier.align(Alignment.BottomCenter).padding(horizontal = Mass.rand, vertical = Mass.abstand).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(Mass.abstand),
         ) {
@@ -453,10 +492,8 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
                     when (art) {
                         Fortbewegung.Fahrzeug -> fahrzeugWahl = true
                         // ÖPNV braucht eine Fahrt: Live-Ansicht einschalten, Fahrzeug antippen, „Selbst einsteigen“
-                        else -> if (stand.ich?.data?.oepnv == null) {
-                            ebenen = ebenen.copy(oepnvLive = true)
-                            modell.zeigeHinweis("ÖPNV-Fahrzeug antippen, dann „Details“ und „Selbst einsteigen“.")
-                        } else modell.lage.fortbewegungSetzen(art, oepnv = stand.ich?.data?.oepnv)
+                        else -> if (stand.ich?.data?.oepnv == null) oepnvKarteOeffnen(de.nglab.sentinel.kern.oepnv.OepnvZweck.Einsteigen)
+                        else modell.lage.fortbewegungSetzen(art, oepnv = stand.ich?.data?.oepnv)
                     }
                 }
                 AKnopf(modell, stand, Modifier.weight(1f))
@@ -490,6 +527,16 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
         ModalBottomSheet(onDismissRequest = { sucht = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             Suche(modell, stand, if (liveAn) live else null, schliessen = { sucht = false }) { e ->
                 sucht = false
+                if (oepnvZweck != null && e !is Suchergebnis.Linie) {
+                    // Auf der ÖPNV-Karte führt die Suche nur die Karte dorthin
+                    when (e) {
+                        is Suchergebnis.Objekt -> e.punkt?.let { steuerung.zeigen(it, 16.0) }
+                        is Suchergebnis.Halt -> steuerung.zeigen(e.halt.punkt, 16.0)
+                        is Suchergebnis.Ort -> steuerung.zeigen(e.treffer.punkt, 16.0)
+                        else -> Unit
+                    }
+                    return@Suche
+                }
                 when (e) {
                     is Suchergebnis.Objekt -> {
                         e.punkt?.let { steuerung.zeigen(it) }
@@ -565,6 +612,10 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
         val a = auftrag ?: return@LaunchedEffect
         a.was?.let { anlegen(it) }
         a.ziel?.let { hinfuehren(it) }
+        a.oepnv?.let { z ->
+            val ort = (z as? de.nglab.sentinel.kern.oepnv.OepnvZweck.Zielperson)?.let { Kurzinfo.fuer(stand, KartenObjekt(Objektart.Ziel, it.zielId), System.currentTimeMillis(), null)?.ort }
+            oepnvKarteOeffnen(z, ort)
+        }
         auftragErledigt()
     }
 
@@ -577,11 +628,11 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
     }
 
     fahrtAnsicht?.let { id ->
-        ModalBottomSheet(onDismissRequest = { fahrtAnsicht = null }) { FahrtAnsicht(modell, id) { fahrtAnsicht = null } }
+        ModalBottomSheet(onDismissRequest = { fahrtAnsicht = null }) { FahrtAnsicht(modell, id, oepnvZweck) { fahrtAnsicht = null; oepnvKarteSchliessen() } }
     }
     abfahrten?.let { h ->
         ModalBottomSheet(onDismissRequest = { abfahrten = null }) {
-            AbfahrtenAnsicht(modell, h, fahrtWaehlen = { abfahrten = null; fahrtAnsicht = it }) { abfahrten = null }
+            AbfahrtenAnsicht(modell, h, fahrtWaehlen = { abfahrten = null; fahrtAnsicht = it }) { abfahrten = null; oepnvKarteSchliessen() }
         }
     }
 
@@ -597,6 +648,10 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
                 standortSetzen = { zielansicht = null; platzierung = Platzierung(Platzierung.Zweck.ZielOrt(id)) },
                 oeffnen = { zielansicht = it },
                 hinfuehren = { zielansicht = null; hinfuehren(Naviziel.Objekt(KartenObjekt(Objektart.Ziel, id))) },
+                oepnvEinsteigen = {
+                    zielansicht = null
+                    oepnvKarteOeffnen(de.nglab.sentinel.kern.oepnv.OepnvZweck.Zielperson(id), Kurzinfo.fuer(stand, KartenObjekt(Objektart.Ziel, id), System.currentTimeMillis(), null)?.ort)
+                },
             )
         }
     }
@@ -663,7 +718,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
 }
 
 /** Auftrag aus einem anderen Tab an die Karte: anlegen oder hinführen. */
-private class Anlegeauftrag(val was: Anlegbar? = null, val ziel: Naviziel? = null)
+private class Anlegeauftrag(val was: Anlegbar? = null, val ziel: Naviziel? = null, val oepnv: de.nglab.sentinel.kern.oepnv.OepnvZweck? = null)
 
 /** Offener Markierungseditor: Kennung, Ausgangsstand, neu angelegt oder bestehend. */
 private data class Markierungsbearbeitung(val id: String, val markierung: Markierung, val neu: Boolean)

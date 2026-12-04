@@ -87,7 +87,7 @@ import de.nglab.sentinel.kern.modell.Ziel
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun Zielliste(modell: AppModell, stand: LageStand, aufKarte: (KartenObjekt) -> Unit, anlegen: (Anlegbar) -> Unit = {}, hinfuehren: (String) -> Unit = {}) {
+fun Zielliste(modell: AppModell, stand: LageStand, aufKarte: (KartenObjekt) -> Unit, anlegen: (Anlegbar) -> Unit = {}, hinfuehren: (String) -> Unit = {}, oepnvEinsteigen: (String) -> Unit = {}) {
     var offen by rememberSaveable { mutableStateOf<String?>(null) }
     var suche by rememberSaveable { mutableStateOf("") }
     var auswahl by remember { mutableStateOf(setOf<String>()) }
@@ -98,7 +98,7 @@ fun Zielliste(modell: AppModell, stand: LageStand, aufKarte: (KartenObjekt) -> U
     var mehrMenue by remember { mutableStateOf(false) }
     offen?.let { id ->
         if (stand.ziele[id] != null) {
-            Zielansicht(modell, stand, id, zurueck = { offen = null }, aufKarte = { aufKarte(KartenObjekt(Objektart.Ziel, id)) }, oeffnen = { offen = it }, hinfuehren = { hinfuehren(id) })
+            Zielansicht(modell, stand, id, zurueck = { offen = null }, aufKarte = { aufKarte(KartenObjekt(Objektart.Ziel, id)) }, oeffnen = { offen = it }, hinfuehren = { hinfuehren(id) }, oepnvEinsteigen = { oepnvEinsteigen(id) })
             return
         }
     }
@@ -273,7 +273,7 @@ private fun Zielzeile(modell: AppModell, stand: LageStand, id: String, gewaehlt:
 /** Zielansicht wie auf iOS: Hinführen, Standort mit Quelle, Unterwegs, Karte mit Kurzangaben, Angaben, Beziehungen. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Zielansicht(modell: AppModell, stand: LageStand, id: String, zurueck: () -> Unit, aufKarte: () -> Unit, standortSetzen: (() -> Unit)? = null, oeffnen: ((String) -> Unit)? = null, hinfuehren: (() -> Unit)? = null) {
+fun Zielansicht(modell: AppModell, stand: LageStand, id: String, zurueck: () -> Unit, aufKarte: () -> Unit, standortSetzen: (() -> Unit)? = null, oeffnen: ((String) -> Unit)? = null, hinfuehren: (() -> Unit)? = null, oepnvEinsteigen: (() -> Unit)? = null) {
     val v = stand.ziele[id] ?: return
     var bearbeiten by remember(id) { mutableStateOf(false) }
     if (bearbeiten) {
@@ -319,14 +319,17 @@ fun Zielansicht(modell: AppModell, stand: LageStand, id: String, zurueck: () -> 
 
             // Unterwegs: sofort wirksam
             val bindungen = Zieleditor.bindungsziele(stand, id)
+            val oepnv = oepnvEinsteigen.takeIf { z.art == de.nglab.sentinel.kern.modell.Zielart.Person }
+            if (bindungen.size > 1 || oepnv != null) Feldtitel("Unterwegs")
             if (bindungen.size > 1) {
-                Feldtitel("Unterwegs")
                 val aktuell = Zieleditor.aktuelleBindung(stand, id)
                 Auswahl("Wo ist die Person?", bindungen.map { it.schluessel to it.titel }, aktuell?.schluessel) { s ->
                     val b = bindungen.first { it.schluessel == s }
                     Zieleditor.binden(stand, id, b, System.currentTimeMillis())?.let { neu -> modell.lage.setzen(Art.Ziel, id, neu) }
                 }
             }
+            // Wie auf iOS: Fahrt auf der ÖPNV-Karte wählen, das Fahrzeug kommt in die Lage.
+            oepnv?.let { OutlinedButton(onClick = it) { Icon(androidx.compose.material.icons.Icons.Filled.Tram, null); Text("  In Bus oder Bahn einsteigen lassen") } }
 
             // Karte: Bild, Name, Art, Kurzangaben
             Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
