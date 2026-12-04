@@ -257,6 +257,25 @@ object Markierungseditor {
         Lebensdauer(86_400, "24 Stunden"), Lebensdauer(259_200, "3 Tage"), Lebensdauer(604_800, "7 Tage"),
     )
 
+    /** Fahndungsraum: Zeit der letzten Sichtung mit Schnellwahl „Jetzt“ und „vor x Minuten“. */
+    fun zeigtSichtung(m: Markierung) = m.typ == Form.Fahndungsraum
+    val sichtungMinuten: List<Int> = listOf(0, 5, 10, 15, 30, 45, 60)
+    fun sichtungTitel(minuten: Int): String = if (minuten == 0) "Jetzt" else "vor $minuten"
+    /** Sichtung setzen, nie in der Zukunft. */
+    fun mitSichtung(m: Markierung, zeitMs: Long, jetztMs: Long): Markierung = m.copy(zeit = minOf(zeitMs, jetztMs))
+    fun sichtungVor(m: Markierung, minuten: Int, jetztMs: Long): Markierung = mitSichtung(m, jetztMs - minuten * 60_000L, jetztMs)
+
+    /** Beim neuen Fahndungsraum lassen sich die Haltestellen im Umkreis gleich mit anlegen. */
+    val haltestellenRadien: List<Double> = listOf(300.0, 500.0, 1000.0, 2000.0)
+    fun haltestellenZu(raum: Markierung, radius: Double): Markierung = Markierung(
+        layerId = raum.layerId,
+        typ = Form.Haltestellen,
+        farbe = Formen.farbe(Form.Haltestellen),
+        punkte = listOf(raum.anker),
+        radius = radius.coerceIn(50.0, 5000.0),
+        ablauf = raum.ablauf,
+    )
+
     fun zeigtSymbol(m: Markierung) = m.typ == Form.Marker
     fun zeigtFarbe(m: Markierung) = !m.istStandortspur && !m.typ.istOepnv
     fun zeigtRadius(m: Markierung) = m.typ == Form.Kreis || m.typ == Form.Haltestellen || (m.typ == Form.Geofence && m.radius != null)

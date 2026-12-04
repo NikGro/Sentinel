@@ -40,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
@@ -209,17 +210,55 @@ fun MarkierungsEditor(
     sichern: (Markierung) -> Unit,
     verschieben: () -> Unit,
     loeschen: () -> Unit,
+    /** Beim neuen Fahndungsraum: zusätzlich angelegte Haltestellen im Umkreis. */
+    dazu: (Markierung) -> Unit = {},
 ) {
     var m by remember { mutableStateOf(start) }
     var lebensdauer by remember { mutableStateOf<Int?>(if (neu) 0 else null) }
+    var haltestellen by remember { mutableStateOf(false) }
+    var haltRadius by remember { mutableStateOf(500.0) }
     val fehlt = Markierungseditor.fehlt(m)
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = abbrechen) { Text("Abbrechen") }
             Text(if (neu) "Neu: ${Formen.titel(m.typ)}" else Formen.titel(m.typ), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1)
-            Button(onClick = { sichern(Markierungseditor.sichern(m, lebensdauer, System.currentTimeMillis())) }, enabled = fehlt == null, modifier = Modifier.testTag("Sichern")) { Text("Sichern") }
+            Button(onClick = {
+                val fertig = Markierungseditor.sichern(m, lebensdauer, System.currentTimeMillis())
+                sichern(fertig)
+                if (neu && haltestellen && Markierungseditor.zeigtSichtung(fertig)) dazu(Markierungseditor.haltestellenZu(fertig, haltRadius))
+            }, enabled = fehlt == null, modifier = Modifier.testTag("Sichern")) { Text("Sichern") }
         }
         fehlt?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+
+        if (Markierungseditor.zeigtSichtung(m)) {
+            Abschnitt("Letzte Sichtung")
+            Text(m.zeit?.let { Format.uhrzeit(it) + " Uhr" } ?: "Jetzt", style = MaterialTheme.typography.titleMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 4) {
+                for (min in Markierungseditor.sichtungMinuten) {
+                    OutlinedButton(onClick = { m = Markierungseditor.sichtungVor(m, min, System.currentTimeMillis()) }, modifier = Modifier.weight(1f)) {
+                        Text(Markierungseditor.sichtungTitel(min), maxLines = 1)
+                    }
+                }
+            }
+            Text(
+                "Knöpfe: Minuten vor jetzt. Ab diesem Zeitpunkt wächst der Raum, in dem sich die Zielperson zu Fuß, mit dem ÖPNV oder dem Fahrzeug befinden kann.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+            )
+            if (neu) {
+                ListItem(
+                    headlineContent = { Text("Haltestellen im Umkreis") },
+                    supportingContent = { Text("Zeigt zusätzlich alle Bus- und Bahnhaltestellen rund um den Ort der letzten Sichtung.") },
+                    trailingContent = { Switch(haltestellen, { haltestellen = it }) },
+                )
+                if (haltestellen) {
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        Markierungseditor.haltestellenRadien.forEachIndexed { i, r ->
+                            SegmentedButton(haltRadius == r, { haltRadius = r }, SegmentedButtonDefaults.itemShape(i, Markierungseditor.haltestellenRadien.size)) { Text(Format.entfernung(r)) }
+                        }
+                    }
+                }
+            }
+        }
 
         OutlinedTextField(m.titel, { m = m.copy(titel = it) }, label = { Text(if (m.typ == Form.Text) "Text" else "Bezeichnung") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(m.notiz, { m = m.copy(notiz = it) }, label = { Text("Notiz") }, minLines = 2, modifier = Modifier.fillMaxWidth())

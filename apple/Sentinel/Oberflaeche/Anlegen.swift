@@ -150,6 +150,10 @@ struct MarkierungsEditor: View {
     @State private var ausloeser: Ausloeser = .verlassen
     @State private var ziele: Set<String> = []
     @State private var lebensdauer: Int = 0
+    /// Fahndungsraum: Zeit der letzten Sichtung; beim neuen Raum optional die Haltestellen im Umkreis dazu.
+    @State private var sichtung = Date.now
+    @State private var haltestellen = false
+    @State private var haltRadius = 500.0
 
     /// −1 = Ablauf unverändert lassen (nur bei bestehenden Markierungen).
     private static let unveraendert = -1
@@ -161,7 +165,9 @@ struct MarkierungsEditor: View {
             radius: Markierungseditor.shared.zeigtRadius(m: m) ? KotlinDouble(value: radius) : m.radius,
             layerId: ebene, ausloeser: m.typ == .geofence ? ausloeser : m.ausloeser, ziele: Array(ziele).sorted()
         )
-        return Markierungseditor.shared.mitTracker(m: geaendert, trackerId: trackerId)
+        let mitTracker = Markierungseditor.shared.mitTracker(m: geaendert, trackerId: trackerId)
+        guard Markierungseditor.shared.zeigtSichtung(m: m) else { return mitTracker }
+        return Markierungseditor.shared.mitSichtung(m: mitTracker, zeitMs: Int64(sichtung.timeIntervalSince1970 * 1000), jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000))
     }
 
     var body: some View {
@@ -170,6 +176,43 @@ struct MarkierungsEditor: View {
         let fehlt = Markierungseditor.shared.fehlt(m: m)
         NavigationStack {
             Form {
+                if Markierungseditor.shared.zeigtSichtung(m: m) {
+                    Section {
+                        DatePicker("Datum und Uhrzeit", selection: $sichtung, in: ...Date.now, displayedComponents: [.date, .hourAndMinute])
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                            ForEach(Markierungseditor.shared.sichtungMinuten.map { $0.intValue }, id: \.self) { minuten in
+                                Button { sichtung = Date.now.addingTimeInterval(TimeInterval(-minuten * 60)) } label: {
+                                    Text(Markierungseditor.shared.sichtungTitel(minuten: Int32(minuten)))
+                                        .font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.bordered)
+                                .buttonBorderShape(.capsule)
+                                .accessibilityLabel(minuten == 0 ? "Jetzt" : "vor \(minuten) Minuten")
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    } header: {
+                        Text("Letzte Sichtung")
+                    } footer: {
+                        Text("Knöpfe: Minuten vor jetzt. Ab diesem Zeitpunkt wächst der Raum, in dem sich die Zielperson zu Fuß, mit dem ÖPNV oder dem Fahrzeug befinden kann.")
+                    }
+                    if bearbeitung.neu {
+                        Section {
+                            Toggle("Haltestellen im Umkreis", systemImage: "bus.fill", isOn: $haltestellen)
+                            if haltestellen {
+                                Picker("Umkreis", selection: $haltRadius) {
+                                    ForEach(Markierungseditor.shared.haltestellenRadien.map { $0.doubleValue }, id: \.self) { meter in
+                                        Text(Format.shared.entfernung(meter: meter)).tag(meter)
+                                    }
+                                }
+                            }
+                        } footer: {
+                            Text("Zeigt zusätzlich alle Bus- und Bahnhaltestellen rund um den Ort der letzten Sichtung.")
+                        }
+                    }
+                }
+
                 Section {
                     TextField(m.typ == .text ? "Text" : "Bezeichnung", text: $titel)
                     TextField("Notiz", text: $notiz, axis: .vertical).lineLimit(2...6)
@@ -312,6 +355,9 @@ struct MarkierungsEditor: View {
                         let dauer: KotlinInt? = lebensdauer == Self.unveraendert ? nil : KotlinInt(int: Int32(lebensdauer))
                         let fertig = Markierungseditor.shared.sichern(m: m, lebensdauerSekunden: dauer, jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000))
                         _ = modell.lage.markierungSichern(m: fertig, id: bearbeitung.id)
+                        if bearbeitung.neu && haltestellen && Markierungseditor.shared.zeigtSichtung(m: fertig) {
+                            _ = modell.lage.markierungSichern(m: Markierungseditor.shared.haltestellenZu(raum: fertig, radius: haltRadius), id: Lage.companion.neueId())
+                        }
                         schliessen()
                     }
                     .disabled(fehlt != nil)
@@ -328,6 +374,7 @@ struct MarkierungsEditor: View {
             radius = Markierungseditor.shared.radius(m: m)
             ebene = m.layerId
             trackerId = m.trackerId ?? ""
+            if let z = m.zeit { sichtung = Date(timeIntervalSince1970: Double(z.int64Value) / 1000) }
             ausloeser = m.ausloeser ?? .verlassen
             ziele = Set(m.ziele)
             lebensdauer = bearbeitung.neu ? 0 : Self.unveraendert

@@ -706,6 +706,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
                 sichern = { modell.lage.markierungSichern(it, b.id); editor = null },
                 verschieben = { editor = null; platzierung = Platzierung(Platzierung.Zweck.Verschieben(b.id)) },
                 loeschen = { modell.lage.loeschen(Art.Markierung, b.id); editor = null },
+                dazu = { modell.lage.markierungSichern(it, Lage.neueId()) },
             )
         }
     }
