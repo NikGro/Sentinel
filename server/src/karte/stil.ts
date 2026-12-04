@@ -119,6 +119,61 @@ const FARBEN: Record<Variante, Farben> = {
 const NAME = ['coalesce', ['get', 'name:de'], ['get', 'name:latin'], ['get', 'name']];
 const SCHRIFT = ['Noto Sans Regular'];
 const SCHRIFT_FETT = ['Noto Sans Medium'];
+
+/**
+ * Orte der Grundkarte (Geschäfte, Gastronomie, Gesundheit …) wie in der bisherigen Karte: farbiger Kreis mit weißem
+ * Zeichen, Name in derselben Farbe. Bild „ort-<symbol>-#RRGGBB“ zeichnet die Plattform (Schlüssel aus dem Kern-Symbol).
+ */
+const ORTSARTEN: { symbol: string; farbe: string; text: [string, string]; klassen: string[] }[] = [
+  { symbol: 'essen', farbe: '#FF9500', text: ['#C46A00', '#FFB54D'], klassen: ['restaurant', 'fast_food', 'food_court'] },
+  { symbol: 'kaffee', farbe: '#FF9500', text: ['#C46A00', '#FFB54D'], klassen: ['cafe', 'bakery', 'ice_cream'] },
+  { symbol: 'bar', farbe: '#FF9500', text: ['#C46A00', '#FFB54D'], klassen: ['bar', 'pub', 'beer', 'biergarten'] },
+  { symbol: 'einkauf', farbe: '#F5B800', text: ['#9A7300', '#FFD54D'], klassen: ['shop', 'grocery', 'clothing_store', 'alcohol_shop', 'convenience', 'supermarket', 'department_store', 'mall'] },
+  { symbol: 'gesundheit', farbe: '#FF3B30', text: ['#C4281F', '#FF7A70'], klassen: ['hospital', 'doctors', 'dentist', 'pharmacy', 'clinic'] },
+  { symbol: 'bildung', farbe: '#A2845E', text: ['#7A6040', '#C9AD88'], klassen: ['school', 'college', 'university', 'kindergarten', 'library'] },
+  { symbol: 'hotel', farbe: '#AF52DE', text: ['#8A35B5', '#CF8CF0'], klassen: ['lodging', 'hotel', 'hostel'] },
+  { symbol: 'kultur', farbe: '#FF2D55', text: ['#C41E40', '#FF7090'], klassen: ['museum', 'theatre', 'cinema', 'art_gallery', 'attraction', 'castle', 'monument', 'town_hall'] },
+  { symbol: 'tanken', farbe: '#0A84FF', text: ['#0060C4', '#5AB0FF'], klassen: ['fuel'] },
+  { symbol: 'parken', farbe: '#0A84FF', text: ['#0060C4', '#5AB0FF'], klassen: ['parking'] },
+  { symbol: 'schild', farbe: '#5856D6', text: ['#3F3DB0', '#8E8CF0'], klassen: ['police'] },
+  { symbol: 'geld', farbe: '#34C759', text: ['#248A3D', '#6EDC8C'], klassen: ['bank'] },
+  { symbol: 'park', farbe: '#34C759', text: ['#248A3D', '#6EDC8C'], klassen: ['park', 'garden', 'playground'] },
+];
+
+function ortsebene(hell: boolean, halo: Record<string, unknown>): Record<string, unknown> {
+  const klasse = ['get', 'class'];
+  const bild: unknown[] = ['match', klasse];
+  const text: unknown[] = ['match', klasse];
+  for (const a of ORTSARTEN) {
+    bild.push(a.klassen, `ort-${a.symbol}-${a.farbe}`);
+    text.push(a.klassen, hell ? a.text[0] : a.text[1]);
+  }
+  bild.push('');
+  text.push('#8E8E93');
+  return {
+    id: 'orte',
+    type: 'symbol',
+    source: 'karte',
+    'source-layer': 'poi',
+    minzoom: 15,
+    // Bei 15 nur die wichtigsten, ab 17 fast alle (wie die Dichte der bisherigen Karte).
+    filter: ['all', ['==', ['geometry-type'], 'Point'], ['has', 'name'], ['in', klasse, ['literal', ORTSARTEN.flatMap((a) => a.klassen)]],
+      ['<=', ['coalesce', ['get', 'rank'], 99], ['step', ['zoom'], 6, 16, 18, 17, 60]]],
+    layout: {
+      'icon-image': bild,
+      'icon-size': 1,
+      'text-field': ['coalesce', ['get', 'name:de'], ['get', 'name:latin'], ['get', 'name']],
+      'text-font': SCHRIFT_FETT,
+      'text-size': 11,
+      'text-anchor': 'left',
+      'text-offset': [1.1, 0],
+      'text-max-width': 8,
+      'text-optional': true,
+      'symbol-sort-key': ['coalesce', ['get', 'rank'], 99],
+    },
+    paint: { 'text-color': text, ...halo },
+  };
+}
 const SCHRIFT_KURSIV = ['Noto Sans Italic'];
 
 /** Breite nach Zoom (exponentiell, wie bei Straßenkarten üblich). */
@@ -321,6 +376,7 @@ export function kartenstil(variante: Variante, basis: string, optionen: { gebaeu
       layout: { 'text-field': ['get', 'ref'], 'text-font': SCHRIFT_FETT, 'text-size': 10.5, 'symbol-placement': 'line', 'symbol-spacing': 400, 'text-rotation-alignment': 'viewport' },
       paint: { 'text-color': variante === 'hell' ? '#FFFFFF' : '#F2E6CC', 'text-halo-color': variante === 'hell' ? '#2F6FD0' : '#1F4E94', 'text-halo-width': 3 },
     },
+    ortsebene(variante === 'hell', halo),
     { id: 'hausnummer', type: 'symbol', source: 'karte', 'source-layer': 'housenumber', minzoom: 17, layout: { 'text-field': ['get', 'housenumber'], 'text-font': SCHRIFT, 'text-size': 10.5 }, paint: { 'text-color': f.hausnummer, ...halo } },
     {
       id: 'ort-klein',

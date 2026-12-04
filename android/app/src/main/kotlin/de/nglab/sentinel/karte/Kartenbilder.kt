@@ -10,6 +10,16 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.LocalCafe
+import androidx.compose.material.icons.filled.LocalBar
+import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.LocalHospital
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Hotel
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.Park
 import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
@@ -83,6 +93,16 @@ fun Symbol.bild(): ImageVector = when (this) {
     Symbol.Geld -> Icons.Filled.Euro
     Symbol.Schloss -> Icons.Filled.Lock
     Symbol.Glocke -> Icons.Filled.Notifications
+    Symbol.Essen -> Icons.Filled.Restaurant
+    Symbol.Kaffee -> Icons.Filled.LocalCafe
+    Symbol.Bar -> Icons.Filled.LocalBar
+    Symbol.Einkauf -> Icons.Filled.ShoppingBag
+    Symbol.Gesundheit -> Icons.Filled.LocalHospital
+    Symbol.Bildung -> Icons.Filled.School
+    Symbol.Hotel -> Icons.Filled.Hotel
+    Symbol.Kultur -> Icons.Filled.AccountBalance
+    Symbol.Tanken -> Icons.Filled.LocalGasStation
+    Symbol.Park -> Icons.Filled.Park
 }
 
 /**
@@ -117,6 +137,12 @@ object Kartenbilder {
                     org.maplibre.android.maps.ImageContent(px(6f), px(1f), b.width - px(6f), b.height - px(1f)),
                 )
             }
+            // Orte der Grundkarte: „ort-<symbol>-#RRGGBB“, farbiger Kreis mit weißem Zeichen (wie die bisherige Karte).
+            name.startsWith("ort-") -> {
+                val teile = name.removePrefix("ort-").split("-#")
+                val symbol = Symbol.entries.firstOrNull { it.schluessel == teile.first() }
+                if (symbol != null) style.addImage(name, ort(symbol, farbe("#" + teile.getOrElse(1) { "8E8E93" })))
+            }
             name == "sym-a" -> style.addImage(name, grossesA())
             name.startsWith("sym-") -> Symbol.entries.firstOrNull { it.bildname == name }?.let { style.addImage(name, zeichen(it.bild(), 15f, Color.WHITE)) }
             name == "zeichen-a" -> style.addImage(name, buchstabeA())
@@ -124,6 +150,17 @@ object Kartenbilder {
             name == "ich-pfeil" -> style.addImage(name, ichPfeil())
             name == "ich-fahrzeug" -> style.addImage(name, ichFahrzeug())
         }
+    }
+
+    private fun ort(symbol: Symbol, f: Int): Bitmap {
+        val g = px(22f).toInt()
+        val b = Bitmap.createBitmap(g, g, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        c.drawCircle(g / 2f, g / 2f, g / 2f - px(1f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = f; setShadowLayer(px(1f), 0f, px(0.5f), Color.argb(60, 0, 0, 0)) })
+        c.drawCircle(g / 2f, g / 2f, g / 2f - px(1f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = px(1f) })
+        val z = zeichen(symbol.bild(), 12f, Color.WHITE)
+        c.drawBitmap(z, (g - z.width) / 2f, (g - z.height) / 2f, null)
+        return b
     }
 
     private fun farbe(hex: String): Int = runCatching { Color.parseColor(hex) }.getOrDefault(Color.parseColor("#FF9F0A"))

@@ -60,7 +60,19 @@ enum class Symbol(val schluessel: String, val sf: String, val material: String) 
     Telefon("telefon", "phone.fill", "call"),
     Geld("geld", "eurosign.circle.fill", "euro"),
     Schloss("schloss", "lock.fill", "lock"),
-    Glocke("glocke", "bell.fill", "notifications");
+    Glocke("glocke", "bell.fill", "notifications"),
+
+    // Orte der Grundkarte (Geschäfte, Gastronomie …), wie in der bisherigen Karte als farbiger Kreis mit Zeichen
+    Essen("essen", "fork.knife", "restaurant"),
+    Kaffee("kaffee", "cup.and.saucer.fill", "local_cafe"),
+    Bar("bar", "wineglass.fill", "local_bar"),
+    Einkauf("einkauf", "bag.fill", "shopping_bag"),
+    Gesundheit("gesundheit", "cross.case.fill", "local_hospital"),
+    Bildung("bildung", "graduationcap.fill", "school"),
+    Hotel("hotel", "bed.double.fill", "hotel"),
+    Kultur("kultur", "building.columns.fill", "account_balance"),
+    Tanken("tanken", "fuelpump.fill", "local_gas_station"),
+    Park("park", "tree.fill", "park");
 
     /** Name des Kartenbilds, das die Plattform beim Laden der Karte anlegt (`sym-<schlüssel>`). */
     val bildname: String get() = "sym-$schluessel"

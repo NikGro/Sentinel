@@ -8,6 +8,12 @@ enum Kartenbilder {
         if name.hasPrefix("grund-") { return grund(farbe(String(name.dropFirst(6)))) }
         if name.hasPrefix("schild-") { return schild(farbe(String(name.dropFirst(7)))) }
         if name.hasPrefix("etikett-") { return etikett(farbe(String(name.dropFirst(8)))) }
+        if name.hasPrefix("ort-") {
+            // Orte der Grundkarte: „ort-<symbol>-#RRGGBB“, farbiger Kreis mit weißem Zeichen (wie die bisherige Karte).
+            let teile = name.dropFirst(4).components(separatedBy: "-#")
+            guard let symbol = Symbol.entries.first(where: { $0.schluessel == teile[0] }) else { return nil }
+            return ort(symbol.sf, farbe(teile.count > 1 ? teile[1] : "8E8E93"))
+        }
         if name == "sym-a" { return grossesA() }
         if name.hasPrefix("sym-") {
             guard let symbol = Symbol.entries.first(where: { $0.bildname == name }) else { return nil }
@@ -44,6 +50,23 @@ enum Kartenbilder {
             let rand = UIBezierPath(roundedRect: r, cornerRadius: 7)
             rand.lineWidth = 2.5
             rand.stroke()
+        }
+    }
+
+    private static func ort(_ sf: String, _ f: UIColor) -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: 22, height: 22)).image { k in
+            let r = CGRect(x: 1, y: 1, width: 20, height: 20)
+            k.cgContext.setShadow(offset: CGSize(width: 0, height: 0.5), blur: 1, color: UIColor.black.withAlphaComponent(0.25).cgColor)
+            f.setFill()
+            UIBezierPath(ovalIn: r).fill()
+            k.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
+            UIColor.white.setStroke()
+            let rand = UIBezierPath(ovalIn: r.insetBy(dx: 0.5, dy: 0.5))
+            rand.lineWidth = 1
+            rand.stroke()
+            if let z = zeichen(sf, groesse: 10, gewicht: .bold) {
+                z.draw(at: CGPoint(x: 11 - z.size.width / 2, y: 11 - z.size.height / 2))
+            }
         }
     }
 

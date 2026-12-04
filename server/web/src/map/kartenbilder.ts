@@ -95,6 +95,28 @@ function zeichen(material: string, dp = 22, farbe = '#FFFFFF'): Kartenbild | nul
   return bild(ctx);
 }
 
+/** Ort der Grundkarte: farbiger Kreis (22) mit weißem Rand und weißem Zeichen. */
+function ort(material: string, farbe: string): Kartenbild | null {
+  const pfad = SYMBOLPFADE[material];
+  if (!pfad) return null;
+  const g = px(22);
+  const ctx = leinwand(g, g);
+  ctx.beginPath();
+  ctx.arc(g / 2, g / 2, g / 2 - px(1), 0, Math.PI * 2);
+  ctx.fillStyle = farbe;
+  ctx.fill();
+  ctx.lineWidth = px(1);
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.stroke();
+  const z = px(13);
+  ctx.translate((g - z) / 2, (g - z) / 2);
+  ctx.scale(z / 24, z / 24);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill(new Path2D(pfad));
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  return bild(ctx);
+}
+
 /** Großes „A“ auf dem roten Quadrat der A-Position. */
 function grossesA(): Kartenbild {
   const g = px(22);
@@ -164,6 +186,12 @@ export function kartenbild(name: string): Kartenbild | null {
   if (name.startsWith('grund-')) return grund(name.slice(6));
   if (name.startsWith('schild-')) return schild(name.slice(7));
   if (name.startsWith('etikett-')) return etikett(name.slice(8));
+  if (name.startsWith('ort-')) {
+    // Orte der Grundkarte: „ort-<symbol>-#RRGGBB“, farbiger Kreis mit weißem Zeichen.
+    const [schluessel, hex] = name.slice(4).split('-#');
+    const material = lagekern.symbolFuerBild(`sym-${schluessel}`);
+    return material ? ort(material, `#${hex ?? '8E8E93'}`) : null;
+  }
   if (name === 'sym-a') return grossesA();
   if (name.startsWith('sym-')) {
     const material = lagekern.symbolFuerBild(name);

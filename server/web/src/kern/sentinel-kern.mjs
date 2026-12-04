@@ -14690,6 +14690,16 @@ var Symbol_Telefon_instance;
 var Symbol_Geld_instance;
 var Symbol_Schloss_instance;
 var Symbol_Glocke_instance;
+var Symbol_Essen_instance;
+var Symbol_Kaffee_instance;
+var Symbol_Bar_instance;
+var Symbol_Einkauf_instance;
+var Symbol_Gesundheit_instance;
+var Symbol_Bildung_instance;
+var Symbol_Hotel_instance;
+var Symbol_Kultur_instance;
+var Symbol_Tanken_instance;
+var Symbol_Park_instance;
 var Companion_instance_1;
 function Companion_getInstance_2() {
   Symbol_initEntries();
@@ -14698,7 +14708,7 @@ function Companion_getInstance_2() {
   return Companion_instance_1;
 }
 function values() {
-  return [Symbol_Fuss_getInstance(), Symbol_Fahrzeug_getInstance(), Symbol_Oepnv_getInstance(), Symbol_A_getInstance(), Symbol_Person_getInstance(), Symbol_Zielfahrzeug_getInstance(), Symbol_Objekt_getInstance(), Symbol_Nadel_getInstance(), Symbol_Fahne_getInstance(), Symbol_Auge_getInstance(), Symbol_Haus_getInstance(), Symbol_Gebaeude_getInstance(), Symbol_Auto_getInstance(), Symbol_Gehen_getInstance(), Symbol_Mensch_getInstance(), Symbol_Warnung_getInstance(), Symbol_Kamera_getInstance(), Symbol_Tuer_getInstance(), Symbol_Parken_getInstance(), Symbol_Bahn_getInstance(), Symbol_Kreuz_getInstance(), Symbol_Stern_getInstance(), Symbol_Verboten_getInstance(), Symbol_Text_getInstance(), Symbol_Fahndungsraum_getInstance(), Symbol_Haltestelle_getInstance(), Symbol_Geofence_getInstance(), Symbol_Bus_getInstance(), Symbol_Doppeldecker_getInstance(), Symbol_Strecke_getInstance(), Symbol_Linie_getInstance(), Symbol_Flaeche_getInstance(), Symbol_Kreis_getInstance(), Symbol_Pfeil_getInstance(), Symbol_Verlauf_getInstance(), Symbol_Ordner_getInstance(), Symbol_Aktenkoffer_getInstance(), Symbol_Schild_getInstance(), Symbol_Ziel_getInstance(), Symbol_Personen_getInstance(), Symbol_Lkw_getInstance(), Symbol_Telefon_getInstance(), Symbol_Geld_getInstance(), Symbol_Schloss_getInstance(), Symbol_Glocke_getInstance()];
+  return [Symbol_Fuss_getInstance(), Symbol_Fahrzeug_getInstance(), Symbol_Oepnv_getInstance(), Symbol_A_getInstance(), Symbol_Person_getInstance(), Symbol_Zielfahrzeug_getInstance(), Symbol_Objekt_getInstance(), Symbol_Nadel_getInstance(), Symbol_Fahne_getInstance(), Symbol_Auge_getInstance(), Symbol_Haus_getInstance(), Symbol_Gebaeude_getInstance(), Symbol_Auto_getInstance(), Symbol_Gehen_getInstance(), Symbol_Mensch_getInstance(), Symbol_Warnung_getInstance(), Symbol_Kamera_getInstance(), Symbol_Tuer_getInstance(), Symbol_Parken_getInstance(), Symbol_Bahn_getInstance(), Symbol_Kreuz_getInstance(), Symbol_Stern_getInstance(), Symbol_Verboten_getInstance(), Symbol_Text_getInstance(), Symbol_Fahndungsraum_getInstance(), Symbol_Haltestelle_getInstance(), Symbol_Geofence_getInstance(), Symbol_Bus_getInstance(), Symbol_Doppeldecker_getInstance(), Symbol_Strecke_getInstance(), Symbol_Linie_getInstance(), Symbol_Flaeche_getInstance(), Symbol_Kreis_getInstance(), Symbol_Pfeil_getInstance(), Symbol_Verlauf_getInstance(), Symbol_Ordner_getInstance(), Symbol_Aktenkoffer_getInstance(), Symbol_Schild_getInstance(), Symbol_Ziel_getInstance(), Symbol_Personen_getInstance(), Symbol_Lkw_getInstance(), Symbol_Telefon_getInstance(), Symbol_Geld_getInstance(), Symbol_Schloss_getInstance(), Symbol_Glocke_getInstance(), Symbol_Essen_getInstance(), Symbol_Kaffee_getInstance(), Symbol_Bar_getInstance(), Symbol_Einkauf_getInstance(), Symbol_Gesundheit_getInstance(), Symbol_Bildung_getInstance(), Symbol_Hotel_getInstance(), Symbol_Kultur_getInstance(), Symbol_Tanken_getInstance(), Symbol_Park_getInstance()];
 }
 function get_entries() {
   if ($ENTRIES == null)
@@ -14755,6 +14765,16 @@ function Symbol_initEntries() {
   Symbol_Geld_instance = new Symbol('Geld', 42, 'geld', 'eurosign.circle.fill', 'euro');
   Symbol_Schloss_instance = new Symbol('Schloss', 43, 'schloss', 'lock.fill', 'lock');
   Symbol_Glocke_instance = new Symbol('Glocke', 44, 'glocke', 'bell.fill', 'notifications');
+  Symbol_Essen_instance = new Symbol('Essen', 45, 'essen', 'fork.knife', 'restaurant');
+  Symbol_Kaffee_instance = new Symbol('Kaffee', 46, 'kaffee', 'cup.and.saucer.fill', 'local_cafe');
+  Symbol_Bar_instance = new Symbol('Bar', 47, 'bar', 'wineglass.fill', 'local_bar');
+  Symbol_Einkauf_instance = new Symbol('Einkauf', 48, 'einkauf', 'bag.fill', 'shopping_bag');
+  Symbol_Gesundheit_instance = new Symbol('Gesundheit', 49, 'gesundheit', 'cross.case.fill', 'local_hospital');
+  Symbol_Bildung_instance = new Symbol('Bildung', 50, 'bildung', 'graduationcap.fill', 'school');
+  Symbol_Hotel_instance = new Symbol('Hotel', 51, 'hotel', 'bed.double.fill', 'hotel');
+  Symbol_Kultur_instance = new Symbol('Kultur', 52, 'kultur', 'building.columns.fill', 'account_balance');
+  Symbol_Tanken_instance = new Symbol('Tanken', 53, 'tanken', 'fuelpump.fill', 'local_gas_station');
+  Symbol_Park_instance = new Symbol('Park', 54, 'park', 'tree.fill', 'park');
   Companion_getInstance_2();
 }
 var $ENTRIES;
@@ -14948,6 +14968,46 @@ function Symbol_Schloss_getInstance() {
 function Symbol_Glocke_getInstance() {
   Symbol_initEntries();
   return Symbol_Glocke_instance;
+}
+function Symbol_Essen_getInstance() {
+  Symbol_initEntries();
+  return Symbol_Essen_instance;
+}
+function Symbol_Kaffee_getInstance() {
+  Symbol_initEntries();
+  return Symbol_Kaffee_instance;
+}
+function Symbol_Bar_getInstance() {
+  Symbol_initEntries();
+  return Symbol_Bar_instance;
+}
+function Symbol_Einkauf_getInstance() {
+  Symbol_initEntries();
+  return Symbol_Einkauf_instance;
+}
+function Symbol_Gesundheit_getInstance() {
+  Symbol_initEntries();
+  return Symbol_Gesundheit_instance;
+}
+function Symbol_Bildung_getInstance() {
+  Symbol_initEntries();
+  return Symbol_Bildung_instance;
+}
+function Symbol_Hotel_getInstance() {
+  Symbol_initEntries();
+  return Symbol_Hotel_instance;
+}
+function Symbol_Kultur_getInstance() {
+  Symbol_initEntries();
+  return Symbol_Kultur_instance;
+}
+function Symbol_Tanken_getInstance() {
+  Symbol_initEntries();
+  return Symbol_Tanken_instance;
+}
+function Symbol_Park_getInstance() {
+  Symbol_initEntries();
+  return Symbol_Park_instance;
 }
 var Objektart_Kraft_instance;
 var Objektart_Fahrzeug_instance;
