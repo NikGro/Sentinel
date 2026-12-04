@@ -354,7 +354,7 @@ class Formen {
         tmp = 'Marker';
         break;
       case 1:
-        tmp = 'Text';
+        tmp = 'Beschriftung';
         break;
       case 2:
         tmp = 'Linie';
@@ -372,7 +372,7 @@ class Formen {
         tmp = 'Haltestellen im Umkreis';
         break;
       case 7:
-        tmp = '\xD6PNV-Strecke';
+        tmp = '\xD6PNV-Linie';
         break;
       case 8:
         tmp = '\xD6PNV-Fahrzeug';
@@ -384,10 +384,10 @@ class Formen {
         tmp = 'Haltestelle';
         break;
       case 11:
-        tmp = 'Geofence';
+        tmp = 'Geofence-Alarm';
         break;
       case 12:
-        tmp = 'Verlauf';
+        tmp = 'Standortverlauf';
         break;
       default:
         noWhenBranchMatchedException();

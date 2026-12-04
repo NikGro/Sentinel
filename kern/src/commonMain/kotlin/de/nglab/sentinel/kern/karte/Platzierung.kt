@@ -42,6 +42,12 @@ sealed interface Anlegbar {
         override val symbol: Symbol get() = Symbol.Verlauf
     }
 
+    /** Aufgezeichneten Verlauf einer Kraft, eines Fahrzeugs oder Ziels zeigen (Auswahl über `Verlauf.auswahl`). */
+    data object Standortverlauf : Anlegbar {
+        override val titel: String get() = "Standortverlauf"
+        override val symbol: Symbol get() = Symbol.Strecke
+    }
+
     /**
      * ÖPNV-Karte (wie in der früheren App): Fahrzeug, Strecke oder Haltestellen live wählen und übernehmen; von dort
      * auch eine Strecke nach Fahrplan (`Streckeneditor`).
@@ -68,7 +74,7 @@ sealed interface Anlegbar {
             ("ÖPNV" to listOf<Anlegbar>(OepnvStrecke)).takeIf { !orte },
             ("Ziele" to ziele).takeIf { !orte },
             "Markierung" to listOf(Form.Marker, Form.Text, Form.Linie, Form.Pfeil, Form.Flaeche, Form.Kreis).map { NeueForm(it) },
-            ("Auswertung" to listOf<Anlegbar>(Standortspur)).takeIf { !paket && !orte },
+            ("Auswertung" to listOf<Anlegbar>(Standortspur, Standortverlauf)).takeIf { !paket && !orte },
         )
     }
 }
@@ -77,18 +83,18 @@ sealed interface Anlegbar {
 object Formen {
     fun titel(f: Form): String = when (f) {
         Form.Marker -> "Marker"
-        Form.Text -> "Text"
+        Form.Text -> "Beschriftung"
         Form.Linie -> "Linie"
         Form.Flaeche -> "Fläche"
         Form.Kreis -> "Kreis"
         Form.Fahndungsraum -> "Fahndungsraum"
         Form.Haltestellen -> "Haltestellen im Umkreis"
-        Form.OepnvLinie -> "ÖPNV-Strecke"
+        Form.OepnvLinie -> "ÖPNV-Linie"
         Form.OepnvFahrzeug -> "ÖPNV-Fahrzeug"
         Form.Pfeil -> "Pfeil"
         Form.Haltestelle -> "Haltestelle"
-        Form.Geofence -> "Geofence"
-        Form.Verlauf -> "Verlauf"
+        Form.Geofence -> "Geofence-Alarm"
+        Form.Verlauf -> "Standortverlauf"
     }
 
     fun symbol(f: Form): Symbol = when (f) {
@@ -113,6 +119,7 @@ object Formen {
         is Anlegbar.NeueForm -> farbe(a.form)
         Anlegbar.OepnvStrecke -> farbe(Form.OepnvLinie)
         Anlegbar.Standortspur -> "#FF375F"
+        Anlegbar.Standortverlauf -> "#0A84FF"
         is Anlegbar.NeuesZiel -> null
     }
 
@@ -210,7 +217,7 @@ data class Platzierung(val zweck: Zweck, val punkte: List<GeoPunkt> = emptyList(
                 is Anlegbar.NeuesZiel -> Ergebnis.NeuesZiel(
                     Ziel(art = was.art, quelle = Standortquelle.Hand, standort = ZeitPunkt(punkte[0].lat, punkte[0].lon, jetztMs)),
                 )
-                Anlegbar.Standortspur, Anlegbar.OepnvStrecke -> null
+                Anlegbar.Standortspur, Anlegbar.Standortverlauf, Anlegbar.OepnvStrecke -> null
             }
             is Zweck.Verschieben -> markierung?.let { Ergebnis.Verschoben(z.markierungId, verschieben(it, punkte[0])) }
             is Zweck.ZielOrt -> ziel?.let {

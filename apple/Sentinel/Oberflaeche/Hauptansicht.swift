@@ -74,6 +74,7 @@ struct Lagebildschirm: View {
     @State private var verlaufStand = 0
     @State private var verlaufAnteil = 1.0
     @State private var verlaufStelle: String?
+    @State private var verlaufWahl = false
     /// Zuletzt angetippte Stelle der Karte (für den Wert an der Stelle einer Linie oder Spur).
     @State private var tippPunkt: GeoPunkt?
     @State private var spurenStand = 0
@@ -155,6 +156,12 @@ struct Lagebildschirm: View {
                 _ = modell.lage.markierungSichern(m: m, id: Lage.companion.neueId())
             }
             plusOrt = nil
+            return
+        }
+        if was is AnlegbarStandortverlauf {
+            plusOrt = nil
+            steuerung.markieren(nil)
+            nachSchliessen { verlaufWahl = true }
             return
         }
         if was is AnlegbarOepnvStrecke {
@@ -596,6 +603,15 @@ struct Lagebildschirm: View {
                 }
             }
             .sheet(item: $strecke) { a in StreckenEditor(auswahl: a) }
+            .sheet(isPresented: $verlaufWahl) {
+                VerlaufWaehlen { v in
+                    verlaufWahl = false
+                    verlauf = v
+                    verlaufStelle = nil
+                    verlaufLaden(v, Verlauf.companion.zeitraeume(jetztMs: jetztMs, mitternachtMs: mitternachtMs())[1])
+                }
+                .presentationDetents([.medium, .large])
+            }
             .sheet(isPresented: $verbindungenOffen) {
                 VerbindungenAnsicht(
                     von: modell.standort.aktuell.map { GeoPunkt(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude) },

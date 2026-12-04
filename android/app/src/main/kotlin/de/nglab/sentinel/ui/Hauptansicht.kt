@@ -151,6 +151,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
     var ebenenWahl by remember { mutableStateOf(false) }
     var objekteOffen by remember { mutableStateOf(false) }
     var fahrzeugWahl by remember { mutableStateOf(false) }
+    var verlaufWahl by remember { mutableStateOf(false) }
     val flaechen = remember { de.nglab.sentinel.kern.karte.Lageflaechen() }
     var flaechenStand by remember { mutableStateOf(0) }
     androidx.compose.runtime.LaunchedEffect(ebenen.verkehr) { steuerung.verkehr(ebenen.verkehr) }
@@ -305,6 +306,12 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
             val m = o?.let { de.nglab.sentinel.kern.spur.Verlauf.standortspur(stand, GeoPunkt(it.lat, it.lon), System.currentTimeMillis()) }
             if (m != null) modell.lage.markierungSichern(m, Lage.neueId())
             plusOrt = null
+            return
+        }
+        if (was == Anlegbar.Standortverlauf) {
+            plusOrt = null
+            steuerung.markieren(null)
+            verlaufWahl = true
             return
         }
         if (was == Anlegbar.OepnvStrecke) {
@@ -672,6 +679,29 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
         }
     }
 
+    if (verlaufWahl) {
+        ModalBottomSheet(onDismissRequest = { verlaufWahl = false }) {
+            Text("Standortverlauf", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            LazyColumn {
+                for ((gruppe, eintraege) in de.nglab.sentinel.kern.spur.Verlauf.auswahl(stand)) {
+                    item { Text(gruppe, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 24.dp, top = 12.dp)) }
+                    items(eintraege) { v ->
+                        ListItem(
+                            headlineContent = { Text(v.titel) },
+                            modifier = Modifier.clickable {
+                                verlaufWahl = false
+                                verlauf = v
+                                verlaufStelle = null
+                                val jetzt = System.currentTimeMillis()
+                                val mitternacht = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                                verlaufLaden(v, de.nglab.sentinel.kern.spur.Verlauf.zeitraeume(jetzt, mitternacht)[1])
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
     if (fahrzeugWahl) {
         ModalBottomSheet(onDismissRequest = { fahrzeugWahl = false }) {
             FahrzeugWaehlen(modell, stand) { fahrzeugWahl = false }

@@ -87,3 +87,41 @@ struct VerlaufLeiste: View {
         }
     }
 }
+
+/// „Standortverlauf“ aus dem Plus-Menü: Kraft, Fahrzeug oder Ziel wählen, dessen Verlauf dann unten erscheint.
+struct VerlaufWaehlen: View {
+    let waehlen: (Verlauf) -> Void
+    @Environment(AppModell.self) private var modell
+    @Environment(\.dismiss) private var schliessen
+
+    var body: some View {
+        let gruppen = Verlauf.companion.auswahl(stand: modell.stand)
+        NavigationStack {
+            List {
+                ForEach(gruppen.indices, id: \.self) { i in
+                    Section((gruppen[i].first as String?) ?? "") {
+                        let eintraege = (gruppen[i].second as? [Verlauf]) ?? []
+                        ForEach(eintraege.indices, id: \.self) { j in
+                            let v = eintraege[j]
+                            Button { waehlen(v) } label: {
+                                Label(v.titel, systemImage: symbol(v.objekt.art))
+                            }
+                            .foregroundStyle(.primary)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Standortverlauf")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { schliessen() } } }
+        }
+    }
+
+    private func symbol(_ art: Objektart) -> String {
+        switch art {
+        case .kraft: "figure.walk"
+        case .fahrzeug: "car.fill"
+        default: "person.fill"
+        }
+    }
+}

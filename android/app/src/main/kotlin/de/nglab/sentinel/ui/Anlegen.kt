@@ -110,6 +110,7 @@ private fun Anlegekachel(e: Anlegbar, modifier: Modifier, aktion: () -> Unit) {
         is Anlegbar.NeuesZiel -> SentinelFarben.ziele
         is Anlegbar.NeueForm -> hexFarbe(Formen.farbe(e.form))
         Anlegbar.Standortspur -> hexFarbe("#FF375F")
+        Anlegbar.Standortverlauf -> hexFarbe("#0A84FF")
         Anlegbar.OepnvStrecke -> hexFarbe(Formen.farbe(de.nglab.sentinel.kern.modell.Form.OepnvLinie))
     }
     Surface(

@@ -140,6 +140,13 @@ class Verlauf(val objekt: KartenObjekt, val titel: String, private val quelleArt
             return Zeitraum("${Format.datumUhrzeit(a)} – ${Format.datumUhrzeit(b)}", a, b)
         }
 
+        /** Wählbare Verläufe für „Standortverlauf“ im Plus-Menü, gruppiert: Kräfte, Fahrzeuge, Ziele. */
+        fun auswahl(stand: LageStand): List<Pair<String, List<Verlauf>>> = listOf(
+            "Kräfte" to stand.kraefte.map { Verlauf(KartenObjekt(Objektart.Kraft, it.id), it.data.spitzname) },
+            "Fahrzeuge" to stand.fahrzeugeSortiert.map { Verlauf(KartenObjekt(Objektart.Fahrzeug, it.id), it.data.funkrufname) },
+            "Ziele" to stand.zieleSortiert.map { Verlauf(KartenObjekt(Objektart.Ziel, it.id), it.data.anzeigename) },
+        ).filter { it.second.isNotEmpty() }
+
         fun artFuer(o: KartenObjekt): String? = when (o.art) {
             Objektart.Kraft -> "member"
             Objektart.Fahrzeug -> "vehicle"
