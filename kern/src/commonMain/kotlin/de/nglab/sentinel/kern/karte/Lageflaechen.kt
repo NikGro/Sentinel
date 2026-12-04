@@ -76,9 +76,9 @@ data class Kartenebenen(
         val standard: Kartenebenen = Kartenebenen()
         val grundkarten: List<Pair<String, String>> = listOf(STANDARD to "Karte", SATELLIT to "Satellit")
         val zielarten: List<Pair<de.nglab.sentinel.kern.modell.Zielart, String>> = listOf(
-            de.nglab.sentinel.kern.modell.Zielart.Person to "Personen",
-            de.nglab.sentinel.kern.modell.Zielart.Fahrzeug to "Fahrzeuge",
-            de.nglab.sentinel.kern.modell.Zielart.Objekt to "Objekte",
+            de.nglab.sentinel.kern.modell.Zielart.Person to "Zielperson",
+            de.nglab.sentinel.kern.modell.Zielart.Fahrzeug to "Zielfahrzeug",
+            de.nglab.sentinel.kern.modell.Zielart.Objekt to "Zielobjekt",
         )
 
         /** Schalter in der Reihenfolge der Oberfläche: Schlüssel und Titel. */

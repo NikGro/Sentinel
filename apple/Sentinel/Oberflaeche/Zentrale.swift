@@ -4,7 +4,9 @@ import SwiftUI
 /// Verwaltung unter Mehr (wie in Sentinel Web, Regeln im Kern, gleich auf Android): Geräte und Zugangscode, Tracker
 /// übernehmen, Ebenen, Argus-Import, Lage abschließen.
 struct ZentraleAnsicht: View {
+    enum Teil { case geraete, ebenen, argus }
     @Environment(AppModell.self) private var modell
+    var teil: Teil = .geraete
     @State private var s: Verwaltungsstand?
     @State private var fehler = false
     @State private var hinweis: String?
@@ -35,7 +37,7 @@ struct ZentraleAnsicht: View {
                 ProgressView()
             }
         }
-        .navigationTitle("Verwaltung")
+        .navigationTitle(teil == .geraete ? "Geräte und Zugangscode" : (teil == .ebenen ? "Ebenen und Pakete" : "Argus Predict"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await neuLaden() }
         .alert("Hinweis", isPresented: Binding(get: { hinweis != nil }, set: { if !$0 { hinweis = nil } })) {
@@ -64,6 +66,7 @@ struct ZentraleAnsicht: View {
     private func inhalt(_ s: Verwaltungsstand) -> some View {
         let stand = modell.stand
         return Form {
+            if teil == .geraete {
             Section {
                 LabeledContent("Zugangscode") {
                     Text(s.zugangscode).font(.title3.monospaced()).textSelection(.enabled)
@@ -141,7 +144,9 @@ struct ZentraleAnsicht: View {
             } footer: {
                 Text(z.empfangText(s: s) + " PAJ-Positionen holt Sentinel alle 20 Sekunden beim Hersteller ab; die Zugangsdaten werden verschlüsselt gespeichert.")
             }
+            }
 
+            if teil == .ebenen {
             Section {
                 ForEach(z.ebenen(stand: stand), id: \.id) { e in
                     HStack {
@@ -166,8 +171,9 @@ struct ZentraleAnsicht: View {
                 Text("„Laden“ macht ein Paket für alle im Einsatz sichtbar. Pakete anlegen über das Hauptmenü.")
             }
 
-            argus(s)
-
+            }
+            if teil == .argus { argus(s) }
+            if teil == .ebenen {
             Section {
                 Toggle("Zielpersonen ebenfalls ausblenden", isOn: $mitZielen)
                 Button("Bestreifung zurücksetzen") {
@@ -179,6 +185,7 @@ struct ZentraleAnsicht: View {
                 Text("Lage abschließen")
             } footer: {
                 Text(Zentrale.shared.ABSCHLUSS_HINWEIS)
+            }
             }
         }
     }

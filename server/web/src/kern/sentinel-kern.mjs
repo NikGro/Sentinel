@@ -268,7 +268,7 @@ class Companion {
     this.j21_1 = 'satellit';
     this.k21_1 = new Kartenebenen();
     this.l21_1 = listOf([to('standard', 'Karte'), to('satellit', 'Satellit')]);
-    this.m21_1 = listOf([to(Zielart_Person_getInstance(), 'Personen'), to(Zielart_Fahrzeug_getInstance(), 'Fahrzeuge'), to(Zielart_Objekt_getInstance(), 'Objekte')]);
+    this.m21_1 = listOf([to(Zielart_Person_getInstance(), 'Zielperson'), to(Zielart_Fahrzeug_getInstance(), 'Zielfahrzeug'), to(Zielart_Objekt_getInstance(), 'Zielobjekt')]);
     this.n21_1 = listOf([to('verkehr', 'Verkehr und Sperrungen'), to('oepnvLive', '\xD6PNV live'), to('bestreifung', 'Bestreifung'), to('wegZeitFuss', 'Weg-Zeit zu Fu\xDF'), to('wegZeitKfz', 'Weg-Zeit Kfz'), to('wegZeitOepnv', 'Weg-Zeit \xD6PNV')]);
   }
 }

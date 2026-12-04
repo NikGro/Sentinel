@@ -15,58 +15,52 @@ struct Kraefteliste: View {
         let fahrzeuge = Kraeftesuche.shared.fahrzeuge(stand: stand, suche: suche)
         NavigationStack {
             List {
-                if !kraefte.isEmpty { Section("Kräfte") {
-                    ForEach(kraefte, id: \.id) { f in
-                        let info = Kurzinfo.companion.fuer(stand: stand, objekt: KartenObjekt(art: .kraft, id: f.id), jetztMs: jetzt, ich: nil)
-                        NavigationLink(value: f.id) {
-                            HStack(spacing: 12) {
-                                Image(systemName: info?.symbol.sf ?? "person.fill")
-                                    .font(.system(size: 15, weight: .semibold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 36, height: 36)
-                                    .background(Color(hex: info?.farbe ?? Farben.shared.KRAEFTE).opacity(f.data.aktiv ? 1 : 0.35), in: .circle)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(f.data.spitzname + (f.id == stand.ichId ? " (ich)" : ""))
-                                    Text(Kraefteansicht.shared.status(stand: stand, f: f, jetztMs: jetzt)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                if !kraefte.isEmpty {
+                    Section {
+                        ForEach(kraefte, id: \.id) { f in
+                            NavigationLink(value: f.id) {
+                                HStack(spacing: 12) {
+                                    Kraftbild(spitzname: f.data.spitzname, foto: f.data.fotoBlob).opacity(f.data.aktiv ? 1 : 0.4)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        HStack(spacing: 6) {
+                                            Text(f.data.spitzname).font(.headline)
+                                            if stand.einsatz.a?.memberId == f.id { ASymbol(groesse: 16) }
+                                            if f.id == stand.ichId { Text("Sie").font(.caption).foregroundStyle(.secondary) }
+                                        }
+                                        let name = [f.data.name, f.data.dienststelle].filter { !$0.isEmpty }.joined(separator: ", ")
+                                        if !name.isEmpty { Text(name).foregroundStyle(.secondary) }
+                                        Label(stand.fortbewegungText(f: f.data), systemImage: f.data.fortbewegung == .fahrzeug ? "car.fill" : (f.data.fortbewegung == .oepnv ? "tram.fill" : "figure.walk"))
+                                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                    }
                                 }
-                                Spacer()
-                                if stand.istOnline(fahnderId: f.id) { Circle().fill(.green).frame(width: 10, height: 10) }
                             }
+                            .accessibilityIdentifier("Kraft \(f.data.spitzname)")
                         }
-                        .accessibilityIdentifier("Kraft \(f.data.spitzname)")
-                    }
-                } }
-
-                // Eigenes Fahrzeug: Einsteigen setzt die Fortbewegung auf „Fahrzeug“.
-                let waehlbar = Kraefteansicht.shared.waehlbareFahrzeuge(stand: stand)
-                if let ich = stand.ich, !waehlbar.isEmpty, suche.isEmpty {
-                    Section("Mein Fahrzeug") {
-                        Picker("Fahrzeug", selection: Binding(
-                            get: { ich.data.fortbewegung == .fahrzeug ? (ich.data.fahrzeugId ?? "") : "" },
-                            set: { id in
-                                if id.isEmpty { _ = modell.lage.fortbewegungSetzen(art: .fuss, fahrzeugId: nil, oepnv: nil) }
-                                else { _ = modell.lage.fortbewegungSetzen(art: .fahrzeug, fahrzeugId: id, oepnv: nil) }
-                            }
-                        )) {
-                            Text("Kein Fahrzeug").tag("")
-                            ForEach(waehlbar, id: \.id) { v in Text(v.data.funkrufname).tag(v.id) }
-                        }
+                    } header: {
+                        Text("Fahnder")
+                    } footer: {
+                        Text("Jeder Fahnder legt sich beim ersten Start selbst an und schaltet unter Mehr den Ruhemodus.")
                     }
                 }
 
                 if !fahrzeuge.isEmpty {
-                    Section("Fahrzeuge") {
+                    Section {
                         ForEach(fahrzeuge, id: \.id) { v in
                             HStack {
                                 NavigationLink(value: FahrzeugWahl(id: v.id)) {
                                     HStack(spacing: 12) {
-                                        if let foto = v.data.fotoBlob {
-                                            ServerBild(blobId: foto).frame(width: 36, height: 36).clipShape(.circle)
+                                        Group {
+                                            if let foto = v.data.fotoBlob {
+                                                ServerBild(blobId: foto)
+                                            } else {
+                                                Image(systemName: "car.fill").foregroundStyle(Color.indigo).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.indigo.opacity(0.15))
+                                            }
                                         }
+                                        .frame(width: 40, height: 40)
+                                        .clipShape(.rect(cornerRadius: 10))
                                         VStack(alignment: .leading, spacing: 2) {
-                                            Text(v.data.funkrufname).foregroundStyle(.primary)
-                                            Text([v.data.kennzeichen, Kraefteansicht.shared.fahrzeugStatus(stand: stand, v: v)].filter { !$0.isEmpty }.joined(separator: " · "))
-                                                .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                            Text(v.data.funkrufname).font(.headline).foregroundStyle(.primary)
+                                            Text(Kraefteansicht.shared.fahrzeugStatus(stand: stand, v: v)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                                         }
                                     }
                                 }
@@ -75,16 +69,20 @@ struct Kraefteliste: View {
                             }
                             .accessibilityIdentifier("Fahrzeug \(v.data.funkrufname)")
                         }
+                    } header: {
+                        Text("Fahrzeuge")
+                    } footer: {
+                        Text("Fahrzeuge bleiben dauerhaft angelegt; mit dem Schalter kommen sie in den heutigen Einsatz. Steigt der letzte Insasse aus, bleibt das Fahrzeug an Ort und Stelle.")
                     }
                 }
             }
-            .searchable(text: $suche, prompt: "Kräfte und Fahrzeuge durchsuchen")
+            .searchable(text: $suche, placement: .navigationBarDrawer(displayMode: .always), prompt: "Spitzname, Funkrufname, Kennzeichen")
             .overlay {
                 if !suche.isEmpty && kraefte.isEmpty && fahrzeuge.isEmpty { ContentUnavailableView.search(text: suche) }
             }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    NavigationLink(value: FahrzeugWahl(id: nil)) { Label("Neues Fahrzeug", systemImage: "car.badge.plus") }
+                    NavigationLink(value: FahrzeugWahl(id: nil)) { Label("Neues Fahrzeug", systemImage: "plus") }
                 }
             }
             .navigationDestination(for: FahrzeugWahl.self) { w in

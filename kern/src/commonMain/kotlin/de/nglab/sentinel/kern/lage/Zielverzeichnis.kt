@@ -3,10 +3,20 @@ package de.nglab.sentinel.kern.lage
 import de.nglab.sentinel.kern.modell.BindungsArt
 import de.nglab.sentinel.kern.modell.Versioniert
 import de.nglab.sentinel.kern.modell.Ziel
+import de.nglab.sentinel.kern.modell.Zielart
 import de.nglab.sentinel.kern.modell.Zielgruppe
 
 /** Ein Abschnitt der Zielliste: eine Gruppe (oder „Ohne Gruppe“) mit ihren Zielen. */
-data class Zielabschnitt(val gruppeId: String?, val titel: String, val farbe: String?, val ziele: List<Versioniert<Ziel>>)
+data class Zielabschnitt(
+    val gruppeId: String?,
+    val titel: String,
+    val farbe: String?,
+    val ziele: List<Versioniert<Ziel>>,
+    /** Ohne Gruppen: Abschnitt einer Zielart (wie in der früheren App), sonst `null`. */
+    val art: Zielart? = null,
+    /** Hinweis, wenn der Abschnitt leer ist. */
+    val leer: String = "Keine Ziele in dieser Gruppe.",
+)
 
 /**
  * Zielliste für alle Plattformen: Suche, Abschnitte nach Gruppen, Insassen, Auswahlmodus und Gruppen. Die Oberfläche
@@ -21,8 +31,21 @@ object Zielverzeichnis {
         return worte.all { it in text }
     }
 
+    /** Ohne Gruppen wie in der früheren App nach Art: Zielfahrzeuge, Zielpersonen, Zielobjekte. */
+    val arten: List<Triple<Zielart, String, String>> = listOf(
+        Triple(Zielart.Fahrzeug, "Zielfahrzeuge", "Keine Zielfahrzeuge."),
+        Triple(Zielart.Person, "Zielpersonen", "Keine Zielpersonen."),
+        Triple(Zielart.Objekt, "Zielobjekte", "Keine Zielobjekte."),
+    )
+
     fun abschnitte(stand: LageStand, suche: String = ""): List<Zielabschnitt> {
         val ziele = stand.zieleSortiert.filter { trifft(it.data, suche) }
+        if (stand.zielgruppen.isEmpty()) {
+            return arten.mapNotNull { (art, titel, leer) ->
+                val drin = ziele.filter { it.data.art == art }
+                if (drin.isEmpty() && suche.isNotBlank()) null else Zielabschnitt(null, titel, null, drin, art, leer)
+            }
+        }
         val liste = ArrayList<Zielabschnitt>()
         for (g in stand.zielgruppenSortiert) {
             val drin = ziele.filter { it.data.gruppeId == g.id }
@@ -32,6 +55,13 @@ object Zielverzeichnis {
         val ohne = ziele.filter { it.data.gruppeId == null || stand.zielgruppen[it.data.gruppeId] == null }
         if (ohne.isNotEmpty()) liste += Zielabschnitt(null, if (stand.zielgruppen.isEmpty()) "Ziele" else "Ohne Gruppe", null, ohne)
         return liste
+    }
+
+    /** Zweite Zeile in der Liste: Alter einer Person, Kennzeichen eines Fahrzeugs, sonst die Anschrift. */
+    fun unterzeile(z: Ziel, jahr: Int, monat: Int, tag: Int): String = when (z.art) {
+        Zielart.Person -> Zieleditor.alter(z.geburtsdatum, jahr, monat, tag)?.let { "$it Jahre" } ?: z.anschrift
+        Zielart.Fahrzeug -> z.kennzeichen.ifBlank { z.fahrzeugBeschreibung }
+        Zielart.Objekt -> ""
     }
 
     /** Personen, die in diesem Zielfahrzeug bzw. Zielobjekt sind. */

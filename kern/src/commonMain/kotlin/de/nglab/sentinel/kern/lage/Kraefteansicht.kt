@@ -22,7 +22,7 @@ object Kraefteansicht {
     fun fahrzeugStatus(stand: LageStand, v: Versioniert<Fahrzeug>): String {
         if (!stand.imEinsatz(v)) return "Nicht im Einsatz"
         val besatzung = stand.insassen(v.id).joinToString(", ") { it.data.spitzname }
-        return if (besatzung.isBlank()) "Im Einsatz · unbesetzt" else "Im Einsatz · Besatzung: $besatzung"
+        return if (besatzung.isBlank()) "Unbesetzt" else "Besetzt: $besatzung"
     }
 
     /** Fahrzeuge, in die man einsteigen kann (im Einsatz). */

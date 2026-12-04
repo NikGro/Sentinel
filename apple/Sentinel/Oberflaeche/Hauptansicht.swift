@@ -8,18 +8,23 @@ struct Hauptansicht: View {
     @State private var tab = "lage"
     /// Objekt, das die Karte beim Wechsel zum Lage-Tab zeigen soll (z. B. aus der Zielansicht).
     @State private var fokus: KartenObjektAuswahl?
+    /// Aus dem Ziele-Tab angestoßenes Anlegen (weiter auf der Karte).
+    @State private var auftrag: Anlegeauftrag?
 
     var body: some View {
-        if !modell.stand.imDienst || hauptmenue {
+        if (!modell.stand.imDienst && !modell.dauerhaftOffen) || hauptmenue {
             Hauptmenue { hauptmenue = false }
         } else {
             TabView(selection: $tab) {
-                Tab("Lage", systemImage: "map", value: "lage") { Lagebildschirm(fokus: $fokus) }
+                Tab("Lage", systemImage: "map", value: "lage") { Lagebildschirm(fokus: $fokus, auftrag: $auftrag) }
                 Tab("Ziele", systemImage: "person.crop.rectangle.stack", value: "ziele") {
-                    Zielliste { objekt in
+                    Zielliste(aufKarte: { objekt in
                         fokus = KartenObjektAuswahl(objekt: objekt)
                         tab = "lage"
-                    }
+                    }, anlegen: { was in
+                        auftrag = Anlegeauftrag(was: was)
+                        tab = "lage"
+                    })
                 }
                 Tab("Kräfte", systemImage: "person.3", value: "kraefte") {
                     Kraefteliste { objekt in
@@ -38,6 +43,7 @@ struct Hauptansicht: View {
 struct Lagebildschirm: View {
     @Environment(AppModell.self) private var modell
     @Binding var fokus: KartenObjektAuswahl?
+    @Binding var auftrag: Anlegeauftrag?
     @State private var zielansicht: ZielansichtAuswahl?
     // ÖPNV live
     // Zuschaltbare Ebenen (Verkehr, ÖPNV live, Bestreifung, Weg-Zeit)
@@ -496,50 +502,7 @@ struct Lagebildschirm: View {
             } message: { _ in
                 Text(Platzierung.companion.SICHTUNG_TEXT)
             }
-            .sheet(isPresented: $ebenenWahl) {
-                NavigationStack {
-                    Form {
-                        // Grundkarte und 3D
-                        Section {
-                            Picker("Grundkarte", selection: Binding(get: { ebenen.grundkarte }, set: { ebenen = ebenen.mitGrundkarte(g: $0) })) {
-                                ForEach(Kartenebenen.companion.grundkarten.indices, id: \.self) { i in
-                                    let g = Kartenebenen.companion.grundkarten[i]
-                                    Text((g.second as String?) ?? "").tag((g.first as String?) ?? "")
-                                }
-                            }
-                            .pickerStyle(.segmented)
-                            Toggle("Gebäude in 3D", isOn: Binding(get: { ebenen.dreiD }, set: { ebenen = ebenen.mitDreiD(an: $0) }))
-                        }
-                        Section {
-                            ForEach(Kartenebenen.companion.schalter.indices, id: \.self) { i in
-                                let eintrag = Kartenebenen.companion.schalter[i]
-                                let schluessel = (eintrag.first as String?) ?? ""
-                                Toggle((eintrag.second as String?) ?? "", isOn: Binding(get: { ebenen.an(schluessel: schluessel) }, set: { ebenen = ebenen.mit(schluessel: schluessel, an: $0) }))
-                            }
-                        } footer: {
-                            Text("Weg-Zeit-Flächen zeigen, wie weit jemand seit einer Sichtung gekommen sein kann.")
-                        }
-                        // Ziele nach Art und Gruppe ausblenden (nur auf diesem Gerät)
-                        Section("Ziele auf der Karte") {
-                            ForEach(Kartenebenen.companion.zielarten.indices, id: \.self) { i in
-                                let eintrag = Kartenebenen.companion.zielarten[i]
-                                if let art = eintrag.first {
-                                    Toggle((eintrag.second as String?) ?? "", isOn: Binding(get: { ebenen.zielartAn(art: art) }, set: { ebenen = ebenen.mitZielart(art: art, an: $0) }))
-                                }
-                            }
-                            ForEach(modell.stand.zielgruppenSortiert, id: \.id) { g in
-                                Toggle(isOn: Binding(get: { ebenen.gruppeAn(id: g.id) }, set: { ebenen = ebenen.mitGruppe(id: g.id, an: $0) })) {
-                                    Label { Text(g.data.name) } icon: { Circle().fill(Color(hex: g.data.farbe)).frame(width: 10, height: 10) }
-                                }
-                            }
-                        }
-                    }
-                    .navigationTitle("Kartenebenen")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { ebenenWahl = false } } }
-                }
-                .presentationDetents([.medium, .large])
-            }
+            .sheet(isPresented: $ebenenWahl) { KartenebenenAnsicht(ebenen: $ebenen).presentationDetents([.medium, .large]) }
             .task(id: liveAn ? liveAnstoss : -1) {
                 guard liveAn else {
                     live.leeren()
@@ -568,6 +531,11 @@ struct Lagebildschirm: View {
                     })
                 }
             }
+            .onChange(of: auftrag?.id, initial: true) {
+                guard let a = auftrag else { return }
+                auftrag = nil
+                anlegen(a.was)
+            }
             .onChange(of: fokus?.id, initial: true) {
                 guard let f = fokus else { return }
                 let info = Kurzinfo.companion.fuer(stand: modell.stand, objekt: f.objekt, jetztMs: jetztMs, ich: nil)
@@ -576,6 +544,12 @@ struct Lagebildschirm: View {
                 fokus = nil
             }
     }
+}
+
+/// Anlegen, das ein anderer Tab anstößt (z. B. „+“ in den Zielen).
+struct Anlegeauftrag: Identifiable {
+    let id = UUID()
+    let was: any Anlegbar
 }
 
 struct ZielansichtAuswahl: Identifiable {

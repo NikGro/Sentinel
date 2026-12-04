@@ -427,3 +427,56 @@ struct FahrzeugWaehlen: View {
         .tint(.primary)
     }
 }
+
+/// „Kartenebenen“: was diese Karte zeigt (nur auf diesem Gerät). Kartenstil, 3D und Verkehr stehen im Kartenstil-Menü.
+struct KartenebenenAnsicht: View {
+    @Environment(AppModell.self) private var modell
+    @Environment(\.dismiss) private var schliessen
+    @Binding var ebenen: Kartenebenen
+
+    private func schalter(_ schluessel: String) -> Binding<Bool> {
+        Binding(get: { ebenen.an(schluessel: schluessel) }, set: { ebenen = ebenen.mit(schluessel: schluessel, an: $0) })
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Ziele") {
+                    ForEach(Kartenebenen.companion.zielarten.indices, id: \.self) { i in
+                        let eintrag = Kartenebenen.companion.zielarten[i]
+                        if let art = eintrag.first {
+                            Toggle(isOn: Binding(get: { ebenen.zielartAn(art: art) }, set: { ebenen = ebenen.mitZielart(art: art, an: $0) })) {
+                                Label((eintrag.second as String?) ?? "", systemImage: art == .person ? "person.fill" : (art == .fahrzeug ? "car.fill" : "house.fill"))
+                            }
+                        }
+                    }
+                    ForEach(modell.stand.zielgruppenSortiert, id: \.id) { g in
+                        Toggle(isOn: Binding(get: { ebenen.gruppeAn(id: g.id) }, set: { ebenen = ebenen.mitGruppe(id: g.id, an: $0) })) {
+                            Label { Text(g.data.name) } icon: { Circle().fill(Color(hex: g.data.farbe)).frame(width: 10, height: 10) }
+                        }
+                    }
+                }
+                Section {
+                    Toggle(isOn: schalter("wegZeitFuss")) { Label("Zu Fuß", systemImage: "figure.walk") }.tint(.green)
+                    Toggle(isOn: schalter("wegZeitKfz")) { Label("Kfz", systemImage: "car.fill") }.tint(.red)
+                    Toggle(isOn: schalter("wegZeitOepnv")) { Label("ÖPNV", systemImage: "tram.fill") }.tint(.blue)
+                } header: {
+                    Text("Fahndungsraum")
+                } footer: {
+                    Text("Wie weit die Zielperson seit der letzten Sichtung gekommen sein kann, je Fortbewegungsart.")
+                }
+                Section {
+                    Toggle(isOn: schalter("oepnvLive")) { Label("ÖPNV live", systemImage: "tram.circle") }
+                    Toggle(isOn: schalter("bestreifung")) { Label("Bestreifung", systemImage: "figure.walk.motion") }
+                } header: {
+                    Text("Ebenen")
+                } footer: {
+                    Text("Hier bestimmen Sie nur, was Ihre Karte anzeigt. Pakete laden und Argus-Prognosen importieren: Mehr, Ebenen und Pakete.")
+                }
+            }
+            .navigationTitle("Kartenebenen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { schliessen() } } }
+        }
+    }
+}

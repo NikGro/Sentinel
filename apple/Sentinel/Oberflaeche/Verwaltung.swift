@@ -1,12 +1,95 @@
 import SentinelKern
 import SwiftUI
 
-/// Mehr-Tab: Hauptmenü, eigenes Profil, Funkkanal und Lage, Version, Abmelden (gleich aufgebaut wie auf Android).
+/// Mehr-Tab im Dienst wie in der früheren App: Weg ins Hauptmenü, Einsatz (Funkkanal, Ebenen und Pakete), Version.
 struct Mehr: View {
     @Environment(AppModell.self) private var modell
     let hauptmenue: () -> Void
-    @State private var profil = false
     @State private var lage = false
+
+    var body: some View {
+        let stand = modell.stand
+        NavigationStack {
+            List {
+                Section {
+                    Button(action: hauptmenue) {
+                        HStack {
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Hauptmenü").foregroundStyle(.primary)
+                                    Text("Im Dienst · Geöffnet: \(stand.aktuelleInstanz?.data.name ?? "")").font(.caption).foregroundStyle(.secondary)
+                                }
+                            } icon: { Image(systemName: "square.stack.3d.up.fill") }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        }
+                    }
+                    .accessibilityLabel("Hauptmenü, Im Dienst, Geöffnet: \(stand.aktuelleInstanz?.data.name ?? "")")
+                } footer: {
+                    Text("Ihr Standort wird mit den eigenen Kräften geteilt, auch im Hintergrund, und nur an den eigenen Sentinel-Server übertragen.")
+                }
+                Section("Einsatz") {
+                    Button { lage = true } label: {
+                        Zeile(titel: "Funkkanal und Einsatzinformationen", symbol: "antenna.radiowaves.left.and.right")
+                    }
+                    NavigationLink { ZentraleAnsicht(teil: .ebenen) } label: {
+                        Label("Ebenen und Pakete", systemImage: "square.3.layers.3d")
+                    }
+                }
+                Section("Über") {
+                    LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                }
+            }
+            .navigationTitle("Mehr")
+            .sheet(isPresented: $lage) { LageEditor() }
+        }
+    }
+}
+
+/// Listenzeile mit Symbol und Pfeil, für Knöpfe, die ein Fenster öffnen.
+private struct Zeile: View {
+    let titel: String
+    let symbol: String
+
+    var body: some View {
+        HStack {
+            Label(titel, systemImage: symbol).foregroundStyle(.primary)
+            Spacer()
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+        }
+    }
+}
+
+/// Rundes Bild einer Kraft: Foto oder der Spitzname auf farbigem Grund.
+struct Kraftbild: View {
+    let spitzname: String
+    var foto: String?
+    var groesse: CGFloat = 44
+
+    var body: some View {
+        Group {
+            if let foto {
+                ServerBild(blobId: foto)
+            } else {
+                Text(spitzname)
+                    .font(.system(size: groesse * 0.27, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .padding(4)
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: groesse, height: groesse)
+                    .background(Color.accentColor.opacity(0.15))
+            }
+        }
+        .frame(width: groesse, height: groesse)
+        .clipShape(.circle)
+    }
+}
+
+/// Mehr im Hauptmenü: eigenes Profil, Verwaltung, Sicherheit, Verbindung.
+private struct HauptmenueMehr: View {
+    @Environment(AppModell.self) private var modell
+    @State private var profil = false
     @State private var abmelden = false
 
     var body: some View {
@@ -14,67 +97,48 @@ struct Mehr: View {
         @Bindable var m = modell
         NavigationStack {
             List {
-                Section {
-                    Button(action: hauptmenue) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Hauptmenü").foregroundStyle(.primary)
-                            Text("Im Dienst · \(stand.aktuelleInstanz?.data.name ?? "KSOD")").font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    if let ich = stand.ich {
+                if let ich = stand.ich {
+                    Section {
                         Button { profil = true } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Mein Profil").foregroundStyle(.primary)
-                                Text([ich.data.spitzname, ich.data.dienststelle].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                            HStack(spacing: 12) {
+                                Kraftbild(spitzname: ich.data.spitzname, foto: ich.data.fotoBlob, groesse: 52)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(ich.data.spitzname).font(.title3.weight(.semibold)).foregroundStyle(.primary)
+                                    Text([ich.data.name, ich.data.dienststelle].filter { !$0.isEmpty }.joined(separator: ", ")).font(.subheadline).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                             }
                         }
-                    }
-                    Button { lage = true } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Funkkanal und Lage").foregroundStyle(.primary)
-                            let text = [stand.einsatz.funkkanal.map { "Kanal \($0)" }, stand.einsatz.titel.isEmpty ? nil : stand.einsatz.titel].compactMap { $0 }.joined(separator: " · ")
-                            Text(text.isEmpty ? "Nicht gesetzt" : text).font(.caption).foregroundStyle(.secondary)
-                        }
+                    } footer: {
+                        Text("Profil bearbeiten: Spitzname, Name, Dienststelle und Telefon.")
                     }
                 }
+                Section("Verwaltung") {
+                    NavigationLink { ZentraleAnsicht(teil: .geraete) } label: { Label("Geräte und Zugangscode", systemImage: "iphone") }
+                    NavigationLink { TrackerListe() } label: { Label("GPS-Tracker", systemImage: "dot.radiowaves.left.and.right") }
+                    NavigationLink { ZentraleAnsicht(teil: .argus) } label: { Label("Argus Predict", systemImage: "chart.bar.xaxis") }
+                }
                 Section {
-                    Toggle("App-Sperre", isOn: $m.sperreAn)
+                    Toggle(isOn: $m.sperreAn) { Label("App-Sperre", systemImage: "faceid") }
                     if modell.sperreAn {
                         Picker("Sperren", selection: $m.sperreFrist) {
                             ForEach(AppSperre.shared.fristen, id: \.sekunden) { f in Text(f.titel).tag(Int(f.sekunden)) }
                         }
                     }
+                } header: {
+                    Text("Sicherheit")
                 } footer: {
-                    Text("Fragt nach Face ID oder dem Gerätecode, wenn die App eine Zeit lang im Hintergrund war.")
+                    Text("Beim Verlassen wird die App gesperrt und erst nach Face ID, Touch ID oder Gerätecode wieder freigegeben.")
                 }
-                Section {
-                    NavigationLink {
-                        ZentraleAnsicht()
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Verwaltung")
-                            Text("Geräte und Zugangscode, Tracker übernehmen, Ebenen, Argus, Lage abschließen")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    NavigationLink {
-                        TrackerListe()
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Tracker")
-                            Text(stand.tracker.isEmpty ? "Keine angelegt" : "\(stand.tracker.count) angelegt · Zustand, Befehle, Zuordnung")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                Section {
-                    LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                Section("Verbindung") {
+                    LabeledContent("Server", value: modell.zugang.flatMap { URL(string: $0.server)?.host() } ?? "–")
+                    LabeledContent("Zustand", value: modell.verbindungszustand == .verbunden ? "Verbunden" : (modell.verbindungszustand == .verbinde ? "Verbindet" : "Getrennt"))
                     Button("Abmelden", role: .destructive) { abmelden = true }
                 }
             }
             .navigationTitle("Mehr")
             .sheet(isPresented: $profil) { if let ich = stand.ich { ProfilEditor(id: ich.id, f: ich.data) } }
-            .sheet(isPresented: $lage) { LageEditor() }
             .confirmationDialog("Abmelden?", isPresented: $abmelden, titleVisibility: .visible) {
                 Button("Abmelden", role: .destructive) { modell.abmelden() }
             } message: {
@@ -157,8 +221,20 @@ private struct LageEditor: View {
     }
 }
 
-/// Hauptmenü außerhalb bzw. oberhalb der Instanzen: öffnen, beitreten, anlegen, umbenennen, löschen; Pakete.
+/// Hauptmenü außerhalb bzw. oberhalb der Instanzen, wie in der früheren App mit den Tabs Instanzen und Mehr.
 struct Hauptmenue: View {
+    let schliessen: () -> Void
+
+    var body: some View {
+        TabView {
+            Tab("Instanzen", systemImage: "square.stack.3d.up.fill") { Instanzen(schliessen: schliessen) }
+            Tab("Mehr", systemImage: "ellipsis") { HauptmenueMehr() }
+        }
+    }
+}
+
+/// Instanzen öffnen, beitreten, anlegen, umbenennen, löschen; Sonderbereiche (dauerhafte Orte, Pakete).
+private struct Instanzen: View {
     @Environment(AppModell.self) private var modell
     let schliessen: () -> Void
     @State private var neu: NamenAuswahl?
@@ -177,18 +253,26 @@ struct Hauptmenue: View {
         let stand = modell.stand
         NavigationStack {
             List {
-                Section("Instanzen") {
+                Section {
                     ForEach(stand.eigeneInstanzen, id: \.id) { i in
+                        let offen = i.id == stand.instanz && stand.imDienst
                         Button {
-                            if i.id != stand.instanz || !stand.imDienst { _ = modell.lage.instanzWechseln(id: i.id) }
+                            if !offen { _ = modell.lage.instanzWechseln(id: i.id) }
                             schliessen()
                         } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(i.data.name).foregroundStyle(.primary)
-                                let b = Verwaltung.shared.beschreibung(stand: stand, i: i)
-                                if !b.isEmpty { Text(b).font(.caption).foregroundStyle(.secondary) }
+                            HStack(spacing: 12) {
+                                Image(systemName: "map.fill").foregroundStyle(.primary).frame(width: 28)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(i.data.name).font(.headline).foregroundStyle(.primary)
+                                    let b = Verwaltung.shared.beschreibung(stand: stand, i: i)
+                                    if offen { Text("Geöffnet").font(.caption.weight(.semibold)).foregroundStyle(.green) }
+                                    else if !b.isEmpty { Text(b).font(.caption).foregroundStyle(.secondary) }
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                             }
                         }
+                        .accessibilityIdentifier("instanz-oeffnen")
                         .contextMenu { instanzMenue(stand, i) }
                         .swipeActions {
                             if Verwaltung.shared.darfVerlassen(i: i) { Button("Verlassen") { _ = modell.lage.instanzVerlassen(id: i.id) }.tint(.orange) }
@@ -197,9 +281,13 @@ struct Hauptmenue: View {
                     Button("Neue Instanz", systemImage: "plus.circle.fill") {
                         neu = NamenAuswahl(id: "neu", titel: "Neue Instanz", paket: false, name: "", beschreibung: "")
                     }
+                } header: {
+                    Text("Meine Instanzen")
+                } footer: {
+                    Text("Antippen öffnet, nach links wischen verlässt. Jede Instanz hat ihre eigene Lage, eigene Ziele, A-Position und Notrufe. Geöffnet ist immer genau eine. Löschen lässt sich eine Instanz nach dem Verlassen unter „Weitere Instanzen“.")
                 }
                 if !stand.andereInstanzen.isEmpty {
-                    Section("Beitreten") {
+                    Section("Weitere Instanzen") {
                         ForEach(stand.andereInstanzen, id: \.id) { i in
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
@@ -214,37 +302,25 @@ struct Hauptmenue: View {
                         }
                     }
                 }
-                Section("Pakete") {
-                    ForEach(stand.pakete, id: \.id) { p in
-                        Menu {
-                            Button("Vorbereiten", systemImage: "pencil.and.outline") {
-                                if !stand.istPaketbereich { modell.vorherigeInstanz = stand.instanz }
-                                _ = modell.lage.instanzWechseln(id: p.id)
-                                schliessen()
-                            }
-                            if let ziel = stand.aktuelleInstanz, !ziel.data.istPaket {
-                                Button("In „\(ziel.data.name)“ übernehmen", systemImage: "square.and.arrow.down") { _ = modell.lage.paketUebernehmen(paketId: p.id) }
-                            }
-                            instanzMenue(stand, p)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(p.data.name).foregroundStyle(.primary)
-                                if !p.data.beschreibung.isEmpty { Text(p.data.beschreibung).font(.caption).foregroundStyle(.secondary) }
-                            }
-                        }
-                    }
-                    Button("Neues Paket", systemImage: "plus.circle.fill") {
-                        neu = NamenAuswahl(id: "neu", titel: "Neues Paket", paket: true, name: "", beschreibung: "")
-                    }
-                }
                 Section {
-                    Button("Abmelden", role: .destructive) { modell.abmelden() }
+                    Button {
+                        modell.dauerhaftOffen = true
+                        schliessen()
+                    } label: {
+                        Sonderzeile(titel: "Dauerhafte Orte bearbeiten", text: "Gilt in allen Instanzen. Nur Werkzeuge für Markierungen.", symbol: "pin.fill")
+                    }
+                    NavigationLink {
+                        PaketListe(schliessen: schliessen)
+                    } label: {
+                        Sonderzeile(titel: "Paket vorbereiten", text: "Pakete anlegen und bearbeiten, dann in einen Einsatz übernehmen.", symbol: "shippingbox.fill")
+                    }
+                } header: {
+                    Label("Sonderbereiche", systemImage: "wrench.and.screwdriver")
                 }
+                .listRowBackground(Color.purple.opacity(0.12))
             }
-            .navigationTitle("SENTINEL")
-            .toolbar {
-                if stand.imDienst { ToolbarItem(placement: .confirmationAction) { Button("Zur Lage", action: schliessen) } }
-            }
+            .navigationTitle("Hauptmenü")
+
             .sheet(item: $neu) { a in
                 NamenEditor(titel: a.titel, name0: "", beschreibung0: "") { name, beschreibung in
                     _ = modell.lage.instanzErstellen(name: name, beschreibung: beschreibung, paket: a.paket)
@@ -276,6 +352,84 @@ struct Hauptmenue: View {
         }
         if !i.data.istPaket, Verwaltung.shared.darfVerlassen(i: i) {
             Button("Verlassen", systemImage: "rectangle.portrait.and.arrow.right") { _ = modell.lage.instanzVerlassen(id: i.id) }
+        }
+    }
+}
+
+/// Zeile eines Sonderbereichs im Hauptmenü.
+private struct Sonderzeile: View {
+    let titel: String
+    let text: String
+    let symbol: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).foregroundStyle(.purple).frame(width: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(titel).font(.headline).foregroundStyle(.primary)
+                Text(text).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+/// Pakete: vorbereiten (öffnet das Paket auf der Karte), in den Einsatz übernehmen, umbenennen, löschen.
+private struct PaketListe: View {
+    @Environment(AppModell.self) private var modell
+    let schliessen: () -> Void
+    @State private var neu = false
+    @State private var umbenennen: Versioniert<Instanz>?
+    @State private var loeschen: Versioniert<Instanz>?
+
+    var body: some View {
+        let stand = modell.stand
+        List {
+                Section("Pakete") {
+                    ForEach(stand.pakete, id: \.id) { p in
+                        Menu {
+                            Button("Vorbereiten", systemImage: "pencil.and.outline") {
+                                if !stand.istPaketbereich { modell.vorherigeInstanz = stand.instanz }
+                                _ = modell.lage.instanzWechseln(id: p.id)
+                                schliessen()
+                            }
+                            if let ziel = stand.aktuelleInstanz, !ziel.data.istPaket {
+                                Button("In „\(ziel.data.name)“ übernehmen", systemImage: "square.and.arrow.down") { _ = modell.lage.paketUebernehmen(paketId: p.id) }
+                            }
+                            if Verwaltung.shared.darfBearbeiten(stand: stand, i: p) {
+                                Button("Umbenennen", systemImage: "pencil") { umbenennen = p }
+                                Button("Löschen", systemImage: "trash", role: .destructive) { loeschen = p }
+                            }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(p.data.name).foregroundStyle(.primary)
+                                if !p.data.beschreibung.isEmpty { Text(p.data.beschreibung).font(.caption).foregroundStyle(.secondary) }
+                            }
+                        }
+                    }
+                    Button("Neues Paket", systemImage: "plus.circle.fill") {
+                        neu = true
+                    }
+                }
+        }
+        .navigationTitle("Pakete")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $neu) {
+            NamenEditor(titel: "Neues Paket", name0: "", beschreibung0: "") { name, beschreibung in
+                _ = modell.lage.instanzErstellen(name: name, beschreibung: beschreibung, paket: true)
+            }
+        }
+        .sheet(isPresented: Binding(get: { umbenennen != nil }, set: { if !$0 { umbenennen = nil } })) {
+            if let p = umbenennen {
+                NamenEditor(titel: "Umbenennen", name0: p.data.name, beschreibung0: p.data.beschreibung) { name, beschreibung in
+                    _ = modell.lage.instanzBearbeiten(id: p.id, name: name, beschreibung: beschreibung)
+                }
+            }
+        }
+        .confirmationDialog("„\(loeschen?.data.name ?? "")“ löschen?", isPresented: Binding(get: { loeschen != nil }, set: { if !$0 { loeschen = nil } }), titleVisibility: .visible) {
+            Button("Löschen", role: .destructive) {
+                if let l = loeschen { _ = modell.lage.instanzLoeschen(id: l.id) }
+                loeschen = nil
+            }
         }
     }
 }

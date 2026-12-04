@@ -6,6 +6,8 @@ import SwiftUI
 struct Zielliste: View {
     @Environment(AppModell.self) private var modell
     let aufKarte: (KartenObjekt) -> Void
+    /// Neues Ziel: weiter auf der Karte (Ort antippen).
+    var anlegen: (Anlegbar) -> Void = { _ in }
     @State private var suche = ""
     @State private var auswahl = Set<String>()
     @State private var bearbeitungsmodus: EditMode = .inactive
@@ -18,11 +20,14 @@ struct Zielliste: View {
             List(selection: $auswahl) {
                 ForEach(abschnitte, id: \.gruppeId) { a in
                     Section {
-                        if a.ziele.isEmpty { Text("Keine Ziele in dieser Gruppe.").foregroundStyle(.secondary) }
+                        if a.ziele.isEmpty { Text(a.leer).foregroundStyle(.secondary) }
                         ForEach(a.ziele, id: \.id) { z in zeile(z.id) }
                     } header: {
                         HStack {
-                            if let farbe = a.farbe {
+                            if let art = a.art {
+                                Label(a.titel, systemImage: art == .person ? "person.fill" : (art == .fahrzeug ? "car.fill" : "house.fill"))
+                                    .font(.title3.weight(.semibold)).foregroundStyle(.secondary).textCase(nil)
+                            } else if let farbe = a.farbe {
                                 Label { Text(a.titel) } icon: { Circle().fill(Color(hex: farbe)).frame(width: 10, height: 10) }
                             } else {
                                 Text(a.titel)
@@ -36,7 +41,7 @@ struct Zielliste: View {
                     }
                 }
             }
-            .searchable(text: $suche, prompt: "Ziele durchsuchen")
+            .searchable(text: $suche, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, Kennzeichen, Anschrift")
             .environment(\.editMode, $bearbeitungsmodus)
             .overlay {
                 if stand.ziele.isEmpty {
@@ -68,6 +73,14 @@ struct Zielliste: View {
                             Button("Neue Gruppe", systemImage: "folder.badge.plus") { neueGruppe() }
                         }
                     }
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu("Neues Ziel", systemImage: "plus") {
+                            ForEach(AnlegbarCompanion.shared.ziele.indices, id: \.self) { i in
+                                let z = AnlegbarCompanion.shared.ziele[i]
+                                Button(z.titel, systemImage: z.symbol.sf) { anlegen(z) }
+                            }
+                        }
+                    }
                 }
             }
             .navigationDestination(for: String.self) { id in
@@ -96,23 +109,34 @@ struct Zielliste: View {
     @ViewBuilder
     private func zeile(_ id: String) -> some View {
         let stand = modell.stand
-        if let info = Kurzinfo.companion.fuer(stand: stand, objekt: KartenObjekt(art: .ziel, id: id), jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000), ich: nil) {
-            let sichtbar = stand.zielEingeblendet(id: id)
-            NavigationLink(value: id) {
-                HStack(spacing: 12) {
-                    if let foto = stand.ziele[id].flatMap({ Anhaenge.shared.titelfoto(z: $0.data) }) {
-                        ServerBild(blobId: foto).frame(width: 36, height: 36).clipShape(.circle)
-                    } else {
-                        Image(systemName: info.symbol.sf)
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 36, height: 36)
-                            .background(Color(hex: info.farbe).opacity(sichtbar ? 1 : 0.35), in: .circle)
+        if let z = stand.ziele[id], let info = Kurzinfo.companion.fuer(stand: stand, objekt: KartenObjekt(art: .ziel, id: id), jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000), ich: nil) {
+            let heute = Calendar.current.dateComponents([.year, .month, .day], from: .now)
+            let unter = Zielverzeichnis.shared.unterzeile(z: z.data, jahr: Int32(heute.year ?? 2026), monat: Int32(heute.month ?? 1), tag: Int32(heute.day ?? 1))
+            HStack(spacing: 12) {
+                NavigationLink(value: id) {
+                    HStack(spacing: 12) {
+                        Group {
+                            if let foto = Anhaenge.shared.titelfoto(z: z.data) {
+                                ServerBild(blobId: foto)
+                            } else {
+                                Image(systemName: info.symbol.sf)
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(Color(hex: info.farbe))
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .background(Color(hex: info.farbe).opacity(0.18))
+                            }
+                        }
+                        .frame(width: 40, height: 40)
+                        .clipShape(.rect(cornerRadius: 10))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(info.titel).font(.headline)
+                            if !unter.isEmpty { Text(unter).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+                        }
                     }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(info.titel)
-                        Text(info.zeilen.first { $0.titel == "Stand" }?.wert ?? info.untertitel).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    }
+                }
+                if !bearbeitungsmodus.isEditing {
+                    Toggle("Auf der Karte", isOn: Binding(get: { stand.zielEingeblendet(id: id) }, set: { _ = modell.lage.zielEinblenden(zielId: id, sichtbar: $0) }))
+                        .labelsHidden()
                 }
             }
             .tag(id)

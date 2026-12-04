@@ -93,3 +93,18 @@ class ObjektlisteTest {
         assertEquals(listOf("Ziele"), gefiltert.map { it.titel })
     }
 }
+
+class ZiellisteNachArtTest {
+    @Test
+    fun ohneGruppenNachArtWieFrueher() {
+        val lage = de.nglab.sentinel.kern.lage.Lage()
+        de.nglab.sentinel.kern.lage.Beispiellage.laden(lage, 1_700_000_000_000)
+        val s = lage.stand.value
+        val a = de.nglab.sentinel.kern.lage.Zielverzeichnis.abschnitte(s)
+        assertEquals(listOf("Zielfahrzeuge", "Zielpersonen", "Zielobjekte"), a.map { it.titel })
+        assertTrue(a[0].ziele.isEmpty())
+        assertEquals("Max Mustermann", a[1].ziele.single().data.anzeigename)
+        assertEquals("36 Jahre", de.nglab.sentinel.kern.lage.Zielverzeichnis.unterzeile(a[1].ziele.single().data, 2026, 12, 4))
+        assertEquals(listOf("Zielpersonen", "Zielobjekte"), de.nglab.sentinel.kern.lage.Zielverzeichnis.abschnitte(s, "muster").filter { it.ziele.isNotEmpty() }.map { it.titel })
+    }
+}
