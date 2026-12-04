@@ -65,7 +65,7 @@ jobs:
           xcrun xcresulttool export attachments --path apple/build/ergebnis.xcresult --output-path bilder 2>/dev/null || true
           xcrun xcresulttool export attachments --path apple/build/rundgang.xcresult --output-path bilder/rundgang 2>/dev/null || true
           grep -E "error:" apple/build.log | head -60 | tee bilder/fehler.txt || true
-          cat bilder/rundgang/manifest.json 2>/dev/null | tr -d '\n' | head -c 6000; echo
+          python3 -c 'import json,sys; [print("NAME", a["exportedFileName"], a["suggestedHumanReadableName"].split("_0_")[0]) for t in json.load(open(sys.argv[1])) for a in t.get("attachments", []) if a.get("exportedFileName", "").endswith(".png")]' bilder/rundgang/manifest.json 2>/dev/null || true
           for b in $(find bilder -name "*.png" | sort); do sips -Z 780 -s format jpeg -s formatOptions 55 "$b" --out /tmp/k.jpg >/dev/null 2>&1 || continue; echo "=====BILD $b====="; base64 -i /tmp/k.jpg | tr -d '\n'; echo; echo "=====BILD-ENDE====="; done
       - uses: actions/upload-artifact@v5
         if: always()

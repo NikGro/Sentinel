@@ -84,6 +84,7 @@ class KartenstilTest {
         assertEquals("https://s/karte/stil/dunkel.json", e.stilAdresse("https://s", true))
         val sat = e.mitGrundkarte(de.nglab.sentinel.kern.karte.Kartenebenen.SATELLIT).mitDreiD(false)
         assertEquals("https://s/karte/stil/satellit-flach.json", sat.stilAdresse("https://s", false))
+        assertEquals("https://s/karte/stil/hybrid.json", e.mitGrundkarte(de.nglab.sentinel.kern.karte.Kartenebenen.HYBRID).stilAdresse("https://s", true))
         assertTrue(sat.veraendert)
         val aus = e.mitZielart(Zielart.Fahrzeug, false).mitGruppe("g", false)
         assertTrue(aus.anzeige.zielAusgeblendet(Ziel(art = Zielart.Fahrzeug)))

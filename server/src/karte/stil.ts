@@ -175,7 +175,7 @@ function strassenEbenen(f: Farben, tunnel: boolean): Ebene[] {
 }
 
 /** Vollständiger Stil. `basis` ist die öffentliche Adresse des Servers (für Kacheln und Schriften). */
-export function kartenstil(variante: Variante, basis: string, optionen: { gebaeude3d?: boolean; lage?: boolean; luftbild?: boolean } = {}): Record<string, unknown> {
+export function kartenstil(variante: Variante, basis: string, optionen: { gebaeude3d?: boolean; lage?: boolean; luftbild?: boolean; nurLuftbild?: boolean } = {}): Record<string, unknown> {
   const f = FARBEN[variante];
   const halo = { 'text-halo-color': f.textHalo, 'text-halo-width': 1.4, 'text-halo-blur': 0.4 };
   const ebenen: Ebene[] = [
@@ -381,7 +381,8 @@ export function kartenstil(variante: Variante, basis: string, optionen: { gebaeu
     ? [
         { id: 'hintergrund', type: 'background', paint: { 'background-color': '#1B1F24' } } as Ebene,
         { id: 'luftbild', type: 'raster', source: 'luftbild', paint: { 'raster-fade-duration': 150 } } as Ebene,
-        ...ebenen.filter((e) => !ohneFlaechen.has(e.id as string)).map((e) => {
+        // Satellit: nur das Luftbild; Hybrid: dazu Straßen und Beschriftung.
+        ...(optionen.nurLuftbild ? [] : ebenen).filter((e) => !ohneFlaechen.has(e.id as string)).map((e) => {
           if (e.type === 'line' && e.source === 'karte') return { ...e, paint: { ...(e.paint as object), 'line-opacity': 0.45 } };
           if (e.type === 'fill-extrusion') return { ...e, paint: { ...(e.paint as object), 'fill-extrusion-opacity': 0.55 } };
           return e;

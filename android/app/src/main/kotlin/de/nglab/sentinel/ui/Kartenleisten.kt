@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.DirectionsWalk
@@ -160,12 +161,12 @@ fun KompassKnopf(angeheftet: Boolean, richtung: Double, aktion: () -> Unit) {
 fun KartenstilKnopf(ebenen: Kartenebenen, aendern: (Kartenebenen) -> Unit) {
     var offen by remember { mutableStateOf(false) }
     Box {
-        Rundknopf("Kartenstil", if (ebenen.grundkarte == Kartenebenen.SATELLIT) Icons.Filled.Public else Icons.Filled.Map) { offen = true }
+        Rundknopf("Kartenstil", grundkarteBild(ebenen.grundkarte)) { offen = true }
         DropdownMenu(expanded = offen, onDismissRequest = { offen = false }) {
             for ((schluessel, titel) in Kartenebenen.grundkarten) {
                 DropdownMenuItem(
                     text = { Text(titel) },
-                    leadingIcon = { Icon(if (schluessel == Kartenebenen.SATELLIT) Icons.Filled.Public else Icons.Filled.Map, null) },
+                    leadingIcon = { Icon(grundkarteBild(schluessel), null) },
                     trailingIcon = { if (ebenen.grundkarte == schluessel) Icon(Icons.Filled.Check, null) },
                     onClick = { aendern(ebenen.mitGrundkarte(schluessel)); offen = false },
                 )
@@ -183,6 +184,12 @@ fun KartenstilKnopf(ebenen: Kartenebenen, aendern: (Kartenebenen) -> Unit) {
             )
         }
     }
+}
+
+private fun grundkarteBild(g: String): ImageVector = when (g) {
+    Kartenebenen.SATELLIT -> Icons.Filled.Public
+    Kartenebenen.HYBRID -> Icons.Filled.Map
+    else -> Icons.Outlined.Map
 }
 
 /** Das rote „A“ als Symbol. */

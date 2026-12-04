@@ -29,7 +29,7 @@ data class Kartenebenen(
 ) {
     /** Stiladresse auf dem eigenen Server. */
     fun stilAdresse(server: String, dunkel: Boolean): String {
-        val name = if (grundkarte == SATELLIT) "satellit" else if (dunkel) "dunkel" else "hell"
+        val name = when { grundkarte == SATELLIT -> "satellit"; grundkarte == HYBRID -> "hybrid"; dunkel -> "dunkel"; else -> "hell" }
         return "$server/karte/stil/$name${if (dreiD) "" else "-flach"}.json"
     }
 
@@ -73,8 +73,9 @@ data class Kartenebenen(
     companion object {
         const val STANDARD = "standard"
         const val SATELLIT = "satellit"
+        const val HYBRID = "hybrid"
         val standard: Kartenebenen = Kartenebenen()
-        val grundkarten: List<Pair<String, String>> = listOf(STANDARD to "Karte", SATELLIT to "Satellit")
+        val grundkarten: List<Pair<String, String>> = listOf(STANDARD to "Karte", HYBRID to "Hybrid", SATELLIT to "Satellit")
         val zielarten: List<Pair<de.nglab.sentinel.kern.modell.Zielart, String>> = listOf(
             de.nglab.sentinel.kern.modell.Zielart.Person to "Zielperson",
             de.nglab.sentinel.kern.modell.Zielart.Fahrzeug to "Zielfahrzeug",

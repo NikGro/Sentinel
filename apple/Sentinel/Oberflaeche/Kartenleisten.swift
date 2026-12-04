@@ -132,7 +132,7 @@ struct KartenstilKnopf: View {
     }
 
     private func symbol(_ g: String) -> String {
-        g == Kartenebenen.companion.SATELLIT ? "globe.europe.africa.fill" : "map"
+        g == Kartenebenen.companion.SATELLIT ? "globe.europe.africa.fill" : (g == Kartenebenen.companion.HYBRID ? "map.fill" : "map")
     }
 }
 

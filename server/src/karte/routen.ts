@@ -50,11 +50,11 @@ export function registerKartenRoutes(app: FastifyInstance, config: KartenConfig)
 
   app.get('/karte/stil/:name', async (request, reply) => {
     const { name } = request.params as { name: string };
-    const match = /^(hell|dunkel|satellit)(-flach)?\.json$/.exec(name);
+    const match = /^(hell|dunkel|hybrid|satellit)(-flach)?\.json$/.exec(name);
     if (!match) return reply.code(404).send({ fehler: 'Unbekannter Stil.' });
     reply.header('Cache-Control', 'public, max-age=300').header('Access-Control-Allow-Origin', '*');
-    const luftbild = match[1] === 'satellit';
-    return kartenstil(luftbild ? 'dunkel' : (match[1] as Variante), config.publicUrl, { gebaeude3d: !match[2], luftbild });
+    const luftbild = match[1] === 'satellit' || match[1] === 'hybrid';
+    return kartenstil(luftbild ? 'dunkel' : (match[1] as Variante), config.publicUrl, { gebaeude3d: !match[2], luftbild, nurLuftbild: match[1] === 'satellit' });
   });
 
   app.get('/karte/kacheln/:z/:x/:y', async (request, reply) => {
