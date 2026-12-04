@@ -808,19 +808,22 @@ private fun Kurzuebersicht(modell: AppModell, stand: LageStand, a: KartenObjekt,
         }
         // Straßenbild bei festen Orten (Ziele, Markierungen), nicht bei bewegten Kräften und Fahrzeugen
         if (a.art == Objektart.Ziel || a.art == Objektart.Markierung) info.ort?.let { StrassenbildVorschau(modell, it) }
-        if (infoMitStelle.zeilen.isNotEmpty()) {
+        // Abschnitte wie auf iOS (Status, Fahrzeug, Standort, Alarm, Notiz …), darunter „Zuletzt geändert“.
+        for ((titel, zeilen) in infoMitStelle.zeilen.groupBy { it.abschnitt }) {
+            if (titel.isNotEmpty()) Text(titel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-                    infoMitStelle.zeilen.forEachIndexed { i, z ->
+                    zeilen.forEachIndexed { i, z ->
                         if (i > 0) androidx.compose.material3.HorizontalDivider()
                         Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(z.titel, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(110.dp))
-                            Text(z.wert, modifier = Modifier.weight(1f))
+                            if (z.titel.isNotEmpty()) Text(z.titel, color = if (z.wert.isEmpty()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, modifier = if (z.wert.isEmpty()) Modifier.weight(1f) else Modifier.width(110.dp))
+                            if (z.wert.isNotEmpty()) Text(z.wert, modifier = Modifier.weight(1f))
                         }
                     }
                 }
             }
         }
+        info.fusszeile?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 

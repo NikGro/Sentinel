@@ -7,6 +7,7 @@ enum Kartenbilder {
     static func bild(_ name: String) -> UIImage? {
         if name.hasPrefix("grund-") { return grund(farbe(String(name.dropFirst(6)))) }
         if name.hasPrefix("schild-") { return schild(farbe(String(name.dropFirst(7)))) }
+        if name == "sym-a" { return grossesA() }
         if name.hasPrefix("sym-") {
             guard let symbol = Symbol.entries.first(where: { $0.bildname == name }) else { return nil }
             return zeichen(symbol.sf, groesse: 13, gewicht: .bold)
@@ -60,6 +61,17 @@ enum Kartenbilder {
     static func zeichen(_ sf: String, groesse: CGFloat, gewicht: UIImage.SymbolWeight = .semibold, farbe: UIColor = .white) -> UIImage? {
         let konfig = UIImage.SymbolConfiguration(pointSize: groesse, weight: gewicht)
         return UIImage(systemName: sf, withConfiguration: konfig)?.withTintColor(farbe, renderingMode: .alwaysOriginal)
+    }
+
+    /// Großes „A“ auf dem roten Quadrat der A-Position (wie bisher, gerundete schwere Schrift).
+    private static func grossesA() -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: 22, height: 22)).image { _ in
+            let basis = UIFont.systemFont(ofSize: 19, weight: .heavy)
+            let schrift = basis.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: 19) } ?? basis
+            let text = NSAttributedString(string: "A", attributes: [.font: schrift, .foregroundColor: UIColor.white])
+            let g = text.size()
+            text.draw(at: CGPoint(x: 11 - g.width / 2, y: 11 - g.height / 2))
+        }
     }
 
     private static func buchstabeA() -> UIImage {

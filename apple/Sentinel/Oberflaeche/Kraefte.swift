@@ -105,20 +105,16 @@ private struct Kraftansicht: View {
     var body: some View {
         let ich = modell.standort.aktuell.map { GeoPunkt(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude) }
         if let info = Kurzinfo.companion.fuer(stand: modell.stand, objekt: KartenObjekt(art: .kraft, id: id), jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000), ich: ich) {
+            // Gleicher Inhalt wie die Kurzübersicht auf der Karte (wie bisher).
             List {
-                if !info.untertitel.isEmpty { Text(info.untertitel).foregroundStyle(.secondary) }
-                Section {
-                    if info.ort != nil { Button("Auf der Karte", systemImage: "map", action: aufKarte) }
-                    if let t = info.telefon, let url = URL(string: "tel:\(t.filter { !$0.isWhitespace })") {
-                        Link(destination: url) { Label("Anrufen (\(t))", systemImage: "phone.fill") }
-                    }
+                if info.ort != nil {
+                    Section { Button("Auf der Karte", systemImage: "map", action: aufKarte) }
                 }
-                Section {
-                    ForEach(info.zeilen.indices, id: \.self) { i in
-                        LabeledContent(info.zeilen[i].titel, value: info.zeilen[i].wert)
-                    }
+                KurzInhalt(objekt: KartenObjekt(art: .kraft, id: id), info: info, knoepfe: info.aktionen.filter { $0.name == "Anrufen" }) { _, i in
+                    if let t = i.telefon, let url = URL(string: "tel:\(t.filter { !$0.isWhitespace })") { UIApplication.shared.open(url) }
                 }
             }
+            .listSectionSpacing(.compact)
             .navigationTitle(info.titel)
             .navigationBarTitleDisplayMode(.inline)
         }

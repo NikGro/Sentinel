@@ -160,7 +160,9 @@ class Szene {
             if (f.data.fortbewegung == Fortbewegung.Fahrzeug && lage.fahrzeugVon(f.data) != null) continue
             val sym = if (f.data.fortbewegung == Fortbewegung.Oepnv) Symbol.Oepnv else Symbol.Fuss
             val veraltet = jetztMs - pos.ts > 120_000 || !lage.istOnline(f.id)
-            symbol(KartenObjekt(Objektart.Kraft, f.id), pos.punkt, sym, Farben.KRAEFTE, lage.beschriftung(f.data), if (f.id == aId) 0 else 2, veraltet, f.id == aId)
+            // Wer die A hält, erscheint wie bisher als rotes „A“ statt mit Fortbewegungssymbol.
+            if (f.id == aId) symbol(KartenObjekt(Objektart.Kraft, f.id), pos.punkt, Symbol.A, Farben.A_POSITION, lage.beschriftung(f.data), 0, veraltet)
+            else symbol(KartenObjekt(Objektart.Kraft, f.id), pos.punkt, sym, Farben.KRAEFTE, lage.beschriftung(f.data), 2, veraltet)
         }
         for (fz in lage.fahrzeugeSortiert) {
             if (!lage.imEinsatz(fz)) continue
@@ -168,7 +170,7 @@ class Szene {
             val besatzung = lage.insassen(fz.id)
             val titel = if (besatzung.isEmpty()) fz.data.funkrufname else "${fz.data.funkrufname} (${besatzung.joinToString(", ") { it.data.spitzname }})"
             val mitA = besatzung.any { it.id == aId }
-            symbol(KartenObjekt(Objektart.Fahrzeug, fz.id), ortung.punkt, Symbol.Fahrzeug, Farben.KRAEFTE, titel, if (mitA) 0 else 2, jetztMs - ortung.zeitMs > 300_000, mitA)
+            symbol(KartenObjekt(Objektart.Fahrzeug, fz.id), ortung.punkt, if (mitA) Symbol.A else Symbol.Fahrzeug, if (mitA) Farben.A_POSITION else Farben.KRAEFTE, titel, if (mitA) 0 else 2, jetztMs - ortung.zeitMs > 300_000)
         }
 
         // Ziele: Zielperson in Zielfahrzeug oder Gebäude steckt darin (Name in dessen Beschriftung); im ÖPNV am Fahrzeug.
@@ -184,7 +186,13 @@ class Szene {
                 if (bindung?.art == BindungsArt.Oepnv) lage.markierungen[bindung.zielId]?.data?.linie?.ref?.let { append(" (").append(it).append(")") }
             }
             val sym = when (z.data.art) {
-                Zielart.Person -> if (bindung?.art == BindungsArt.Oepnv) Symbol.Oepnv else Symbol.Person
+                // Wie bisher: Zielperson nach Fortbewegung (zu Fuß, im Fahrzeug, im ÖPNV, im Gebäude).
+                Zielart.Person -> when (bindung?.art) {
+                    BindungsArt.Oepnv -> Symbol.Oepnv
+                    BindungsArt.Fahrzeug -> Symbol.Fahrzeug
+                    BindungsArt.Objekt -> Symbol.Objekt
+                    else -> Symbol.Fuss
+                }
                 Zielart.Fahrzeug -> Symbol.Zielfahrzeug
                 Zielart.Objekt -> Symbol.Objekt
             }

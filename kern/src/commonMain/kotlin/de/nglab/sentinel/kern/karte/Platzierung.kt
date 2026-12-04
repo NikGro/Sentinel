@@ -95,12 +95,17 @@ object Formen {
         Form.Marker -> Symbol.Nadel
         Form.Text -> Symbol.Text
         Form.Fahndungsraum -> Symbol.Fahndungsraum
-        Form.Haltestellen, Form.Haltestelle -> Symbol.Haltestelle
-        Form.OepnvLinie, Form.OepnvFahrzeug -> Symbol.Bahn
+        // Wie in der bisherigen App (SF Symbols der Formen)
+        Form.Haltestellen -> Symbol.Bus
+        Form.Haltestelle -> Symbol.Haltestelle
+        Form.OepnvLinie -> Symbol.Strecke
+        Form.OepnvFahrzeug -> Symbol.Doppeldecker
         Form.Geofence -> Symbol.Geofence
         Form.Verlauf -> Symbol.Verlauf
-        Form.Kreis -> Symbol.Ziel
-        Form.Linie, Form.Pfeil, Form.Flaeche -> Symbol.Verlauf
+        Form.Kreis -> Symbol.Kreis
+        Form.Linie -> Symbol.Linie
+        Form.Pfeil -> Symbol.Pfeil
+        Form.Flaeche -> Symbol.Flaeche
     }
 
     /** Farbe eines Eintrags im Plus-Menü (Ziele haben ihre eigene Farbe in der Oberfläche). */

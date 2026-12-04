@@ -27,15 +27,18 @@ class KurzinfoTest {
     fun markierungMitRadiusUndAktionen() {
         val k = Kurzinfo.fuer(stand, KartenObjekt(Objektart.Markierung, "m"), 60_000, GeoPunkt(53.0, 10.0))!!
         assertEquals("Kreis", k.titel)
-        assertTrue(k.zeilen.any { it.titel == "Radius" && it.wert == "150 m" })
+        assertTrue(k.zeilen.any { it.titel == "Umkreis" && it.wert == "150 m" })
+        assertEquals("Kreis", k.untertitel, "Art der Form, dahinter die Ebene, sofern bekannt")
+        assertTrue(k.fusszeile!!.startsWith("Zuletzt geändert von"))
         assertEquals(listOf(Kurzaktion.Hinfuehren, Kurzaktion.Bearbeiten, Kurzaktion.Verschieben), k.aktionen)
     }
 
     @Test
-    fun zielMitEntfernung() {
+    fun zielWieBisher() {
         val k = Kurzinfo.fuer(stand, KartenObjekt(Objektart.Ziel, "z"), 60_000, GeoPunkt(53.0, 10.0))!!
         assertEquals("HH AB 1", k.titel)
-        assertTrue(k.zeilen.any { it.titel == "Entfernung" })
+        assertTrue(k.untertitel.startsWith("Zielfahrzeug"))
+        assertTrue(Kurzaktion.Bearbeiten in k.aktionen)
         assertNull(Kurzinfo.fuer(stand, KartenObjekt(Objektart.Ziel, "weg"), 0, null))
     }
 }

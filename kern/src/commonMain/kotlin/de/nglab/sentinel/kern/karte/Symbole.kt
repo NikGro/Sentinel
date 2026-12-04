@@ -10,9 +10,12 @@ enum class Symbol(val schluessel: String, val sf: String, val material: String) 
     Fahrzeug("fahrzeug", "car.fill", "directions_car"),
     Oepnv("oepnv", "tram.fill", "tram"),
 
+    /** A-Position wie bisher: rotes Quadrat mit großem „A“ (die Plattform zeichnet den Buchstaben). */
+    A("a", "a.square.fill", "title"),
+
     // Ziele
     Person("person", "person.fill", "person"),
-    Zielfahrzeug("zielfahrzeug", "car.side.fill", "directions_car"),
+    Zielfahrzeug("zielfahrzeug", "car.fill", "directions_car"),
     Objekt("objekt", "house.fill", "home"),
 
     // Markierungen
@@ -37,7 +40,14 @@ enum class Symbol(val schluessel: String, val sf: String, val material: String) 
     Text("text", "textformat", "title"),
     Fahndungsraum("fahndungsraum", "scope", "radar"),
     Haltestelle("haltestelle", "h.circle.fill", "directions_bus"),
-    Geofence("geofence", "shield.lefthalf.filled", "shield"),
+    Geofence("geofence", "bell.badge.circle", "notifications"),
+    Bus("bus", "bus.fill", "directions_bus"),
+    Doppeldecker("doppeldecker", "bus.doubledecker.fill", "directions_bus"),
+    Strecke("strecke", "point.bottomleft.forward.to.point.topright.scurvepath", "timeline"),
+    Linie("linie", "point.topleft.down.to.point.bottomright.curvepath", "timeline"),
+    Flaeche("flaeche", "pentagon", "timeline"),
+    Kreis("kreis", "circle.dashed", "my_location"),
+    Pfeil("pfeil", "arrow.up.right", "timeline"),
     Verlauf("verlauf", "point.bottomleft.forward.to.point.topright.scurvepath", "timeline"),
 
     // Gruppen

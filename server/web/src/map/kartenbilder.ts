@@ -79,6 +79,18 @@ function zeichen(material: string, dp = 22, farbe = '#FFFFFF'): Kartenbild | nul
   return bild(ctx);
 }
 
+/** Großes „A“ auf dem roten Quadrat der A-Position. */
+function grossesA(): Kartenbild {
+  const g = px(22);
+  const ctx = leinwand(g, g);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = `900 ${px(19)}px ui-rounded, system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('A', g / 2, g / 2 + px(1));
+  return bild(ctx);
+}
+
 function buchstabeA(): Kartenbild {
   const g = px(18);
   const ctx = leinwand(g, g);
@@ -135,6 +147,7 @@ function ichPfeil(): Kartenbild {
 export function kartenbild(name: string): Kartenbild | null {
   if (name.startsWith('grund-')) return grund(name.slice(6));
   if (name.startsWith('schild-')) return schild(name.slice(7));
+  if (name === 'sym-a') return grossesA();
   if (name.startsWith('sym-')) {
     const material = lagekern.symbolFuerBild(name);
     return material ? zeichen(material) : null;

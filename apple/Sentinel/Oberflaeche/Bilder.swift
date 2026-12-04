@@ -60,6 +60,8 @@ struct AnhaengeAbschnitt: View {
     @Environment(AppModell.self) private var modell
     let ziel: Ziel
     let aendern: (@escaping (Ziel) -> Ziel) -> Void
+    /// Nur ansehen (Zielansicht): ohne Hinzufügen und Entfernen.
+    var nurAnsehen = false
     @State private var auswahl: PhotosPickerItem?
     @State private var laedt = false
     @State private var fehler: String?
@@ -80,13 +82,20 @@ struct AnhaengeAbschnitt: View {
                             if titel == a.blobId { Image(systemName: "star.fill").foregroundStyle(.yellow).padding(5).shadow(radius: 2) }
                         }
                         .onTapGesture { gross = GrossesBild(id: a.blobId) }
-                        .contextMenu {
+                        .contextMenu(menuItems: { if !nurAnsehen {
                             Button("Als Titelfoto", systemImage: "star") { aendern { Anhaenge.shared.alsTitelfoto(z: $0, blobId: a.blobId) } }
                             Button("Entfernen", systemImage: "trash", role: .destructive) { aendern { Anhaenge.shared.entfernen(z: $0, blobId: a.blobId) } }
-                        }
+                        } })
                 }
             }
             .padding(.vertical, 4)
+            .fullScreenCover(item: $gross) { g in
+                ZStack {
+                    Color.black.ignoresSafeArea()
+                    ServerBild(blobId: g.id, fuellen: false)
+                }
+                .onTapGesture { gross = nil }
+            }
         }
         ForEach(Anhaenge.shared.dateien(z: ziel), id: \.blobId) { a in
             HStack {
@@ -94,8 +103,9 @@ struct AnhaengeAbschnitt: View {
                 Spacer()
                 Text(Anhaenge.shared.groesseText(bytes: a.groesse)).foregroundStyle(.secondary)
             }
-            .swipeActions { Button("Entfernen", role: .destructive) { aendern { Anhaenge.shared.entfernen(z: $0, blobId: a.blobId) } } }
+            .swipeActions { if !nurAnsehen { Button("Entfernen", role: .destructive) { aendern { Anhaenge.shared.entfernen(z: $0, blobId: a.blobId) } } } }
         }
+        if !nurAnsehen {
         HStack {
             PhotosPicker(selection: $auswahl, matching: .images) { Label("Foto hinzufügen", systemImage: "photo.badge.plus") }
                 .disabled(laedt)
@@ -105,12 +115,6 @@ struct AnhaengeAbschnitt: View {
             guard let neu else { return }
             Task { await hochladen(neu) }
         }
-        .fullScreenCover(item: $gross) { g in
-            ZStack {
-                Color.black.ignoresSafeArea()
-                ServerBild(blobId: g.id, fuellen: false)
-            }
-            .onTapGesture { gross = nil }
         }
         if let fehler { Text(fehler).foregroundStyle(.red) }
     }

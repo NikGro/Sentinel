@@ -66,10 +66,13 @@ fun Symbol.bild(): ImageVector = when (this) {
     Symbol.Kreuz -> Icons.Filled.Add
     Symbol.Stern -> Icons.Filled.Star
     Symbol.Verboten -> Icons.Filled.Cancel
-    Symbol.Text -> Icons.Filled.Title
+    Symbol.Text, Symbol.A -> Icons.Filled.Title
     Symbol.Fahndungsraum -> Icons.Filled.Radar
-    Symbol.Haltestelle -> Icons.Filled.DirectionsBus
-    Symbol.Geofence, Symbol.Schild -> Icons.Filled.Shield
+    Symbol.Haltestelle, Symbol.Bus, Symbol.Doppeldecker -> Icons.Filled.DirectionsBus
+    Symbol.Strecke, Symbol.Linie, Symbol.Flaeche, Symbol.Pfeil -> Icons.Filled.Timeline
+    Symbol.Kreis -> Icons.Filled.MyLocation
+    Symbol.Schild -> Icons.Filled.Shield
+    Symbol.Geofence -> Icons.Filled.Notifications
     Symbol.Verlauf -> Icons.Filled.Timeline
     Symbol.Ordner -> Icons.Filled.Folder
     Symbol.Aktenkoffer -> Icons.Filled.Work
@@ -104,6 +107,7 @@ object Kartenbilder {
                     org.maplibre.android.maps.ImageContent(rand, rand, b.width - rand, b.height - rand),
                 )
             }
+            name == "sym-a" -> style.addImage(name, grossesA())
             name.startsWith("sym-") -> Symbol.entries.firstOrNull { it.bildname == name }?.let { style.addImage(name, zeichen(it.bild(), 15f, Color.WHITE)) }
             name == "zeichen-a" -> style.addImage(name, buchstabeA())
             name == "ich-punkt" -> style.addImage(name, ichPunkt())
@@ -162,6 +166,15 @@ object Kartenbilder {
             }
         }
         zeichnen(bild.root)
+        return b
+    }
+
+    /** Großes „A“ auf dem roten Quadrat der A-Position. */
+    private fun grossesA(): Bitmap {
+        val g = px(22f).toInt()
+        val b = Bitmap.createBitmap(g, g, Bitmap.Config.ARGB_8888)
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = px(19f); typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER }
+        Canvas(b).drawText("A", g / 2f, g / 2f - (text.descent() + text.ascent()) / 2, text)
         return b
     }
 

@@ -578,7 +578,11 @@ struct Lagebildschirm: View {
                 .presentationBackgroundInteraction(.enabled)
             }
             .sheet(item: $auswahl) { a in
-                Kurzuebersicht(objekt: a.objekt, live: live, tipp: tippPunkt) { k, info in kurzaktion(k, info, a) }
+                Kurzuebersicht(objekt: a.objekt, live: live, tipp: tippPunkt, oepnvEinsteigen: { zielId in
+                    auswahl = nil
+                    let info = Kurzinfo.companion.fuer(stand: modell.stand, objekt: KartenObjekt(art: .ziel, id: zielId), jetztMs: jetztMs, ich: nil)
+                    oepnvKarteOeffnen(OepnvZweckZielperson(zielId: zielId), bei: info?.ort)
+                }) { k, info in kurzaktion(k, info, a) }
                 .presentationDetents([.fraction(0.3), .medium, .large])
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             }
@@ -721,21 +725,20 @@ struct KartenObjektAuswahl: Identifiable {
 
 /// Kurzübersicht eines angetippten Objekts: Inhalt aus dem Kern (gleich wie auf Android), Aktionen als Knöpfe.
 /// Kurzübersicht eines angetippten Objekts im Aufbau der bisherigen App: Kopfzeile mit Symbol, Titel und kleinen
-/// runden Knöpfen (Hinführen blau, Bearbeiten, Schließen), darunter eine gruppierte Liste.
+/// runden Knöpfen (Hinführen blau, Bearbeiten, Schließen), darunter der Inhalt wie bisher: bei Zielen die ganze
+/// Zielansicht, bei Fahndern, Fahrzeugen und Markierungen deren Abschnitte.
 struct Kurzuebersicht: View {
     @Environment(AppModell.self) private var modell
     @Environment(\.dismiss) private var schliessen
     let objekt: KartenObjekt
     var live: OepnvLive?
     var tipp: GeoPunkt? = nil
+    var oepnvEinsteigen: ((String) -> Void)? = nil
     var aktion: (Kurzaktion, Kurzinfo) -> Void = { _, _ in }
+    @State private var zielBearbeiten = 0
 
     /// Aktionen, die es in dieser Ausbaustufe schon gibt.
     private static let umgesetzt: Set<String> = ["Hinfuehren", "Bearbeiten", "Verschieben", "StandortSetzen", "Anrufen", "Details", "Verlauf"]
-    /// Diese stehen in der Kopfzeile bzw. als eigener Knopf oben, nicht in der Liste.
-    private static let oben: Set<String> = ["Hinfuehren", "Bearbeiten", "Anrufen"]
-    private static let symbole = ["Verschieben": "arrow.up.and.down.and.arrow.left.and.right", "StandortSetzen": "mappin.and.ellipse",
-                                  "Details": "info.circle", "Verlauf": "point.bottomleft.forward.to.point.topright.scurvepath"]
 
     var body: some View {
         let ich = modell.standort.aktuell.map { GeoPunkt(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude) }
@@ -744,52 +747,215 @@ struct Kurzuebersicht: View {
             .map({ Tippstelle.shared.ergaenzen(info: $0, stand: modell.stand, objekt: objekt, tipp: tipp, spuren: modell.spuren) }) {
             let knoepfe = Sonderbereich.shared.aktionen(stand: modell.stand, objekt: objekt, info: info, b: modell.bereich).filter { Self.umgesetzt.contains($0.name) }
             let k = { (name: String) in knoepfe.first { $0.name == name } }
-            List {
-                if let anrufen = k("Anrufen") {
-                    Section {
-                        Button { aktion(anrufen, info) } label: {
-                            Label("Anrufen", systemImage: "phone.fill").font(.headline).frame(maxWidth: .infinity).frame(height: 44)
-                        }
-                        .buttonStyle(.glass).tint(.green).controlSize(.large)
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+            let istZiel = objekt.art == .ziel
+            let kopf = Kurzkopf(symbol: info.symbol.sf, farbe: Color(hex: info.farbe), titel: info.titel, untertitel: info.untertitel,
+                                hinfuehren: k("Hinfuehren").map { h -> () -> Void in { aktion(h, info) } },
+                                bearbeiten: istZiel ? { zielBearbeiten += 1 } : k("Bearbeiten").map { b -> () -> Void in { aktion(b, info) } },
+                                schliessen: { schliessen() })
+            Group {
+                if istZiel {
+                    Zielansicht(id: objekt.id, aufKarte: { schliessen() },
+                                standortSetzen: k("StandortSetzen").map { s -> () -> Void in { aktion(s, info) } },
+                                oepnvEinsteigen: oepnvEinsteigen.map { f -> () -> Void in { f(objekt.id) } },
+                                kurz: true, bearbeitenAnfrage: zielBearbeiten)
+                } else {
+                    List {
+                        KurzInhalt(objekt: objekt, info: info, knoepfe: knoepfe, aktion: aktion)
                     }
-                }
-                if !info.zeilen.isEmpty {
-                    Section {
-                        ForEach(info.zeilen.indices, id: \.self) { i in
-                            LabeledContent(info.zeilen[i].titel, value: info.zeilen[i].wert)
-                        }
-                    }
-                }
-                let weitere = knoepfe.filter { !Self.oben.contains($0.name) }
-                if !weitere.isEmpty {
-                    Section {
-                        ForEach(weitere.indices, id: \.self) { i in
-                            Button(weitere[i].titel, systemImage: Self.symbole[weitere[i].name] ?? "circle") { aktion(weitere[i], info) }
-                        }
-                    }
-                }
-                // Straßenbild bei festen Orten (Ziele, Markierungen), nicht bei bewegten Kräften und Fahrzeugen
-                if ["ziel", "markierung"].contains(objekt.art.schluessel), let p = info.ort {
-                    Section { StrassenbildVorschau(ort: p) }
-                        .listRowInsets(EdgeInsets())
-                }
-                if objekt.art == .markierung, let m = modell.stand.markierungen[objekt.id]?.data, Sonderbereich.shared.gesperrt(stand: modell.stand, m: m, b: modell.bereich) {
-                    Section {
-                        Label(Sonderbereich.shared.GESPERRT_TEXT, systemImage: "lock.fill").font(.footnote).foregroundStyle(.secondary)
-                    }
+                    .listSectionSpacing(.compact)
                 }
             }
             .contentMargins(.top, 6, for: .scrollContent)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                Kurzkopf(symbol: info.symbol.sf, farbe: Color(hex: info.farbe), titel: info.titel, untertitel: info.untertitel,
-                         hinfuehren: k("Hinfuehren").map { h -> () -> Void in { aktion(h, info) } },
-                         bearbeiten: k("Bearbeiten").map { b -> () -> Void in { aktion(b, info) } },
-                         schliessen: { schliessen() })
-            }
+            .safeAreaInset(edge: .top, spacing: 0) { kopf }
         } else {
             ContentUnavailableView("Nicht mehr vorhanden", systemImage: "questionmark.circle")
+        }
+    }
+}
+
+/// Inhalt der Kurzübersicht (auch in der Kräfteliste) wie bisher: Anrufen, Profil bzw. Bild, die Abschnitte aus dem
+/// Kern, weitere Aktionen und „Zuletzt geändert“.
+struct KurzInhalt: View {
+    @Environment(AppModell.self) private var modell
+    let objekt: KartenObjekt
+    let info: Kurzinfo
+    let knoepfe: [Kurzaktion]
+    let aktion: (Kurzaktion, Kurzinfo) -> Void
+
+    /// Diese stehen in der Kopfzeile bzw. als eigener Knopf oben, nicht in der Liste.
+    private static let oben: Set<String> = ["Hinfuehren", "Bearbeiten", "Anrufen"]
+    private static let symbole = ["Verschieben": "arrow.up.and.down.and.arrow.left.and.right", "StandortSetzen": "mappin.and.ellipse",
+                                  "Details": "info.circle", "Verlauf": "point.bottomleft.forward.to.point.topright.scurvepath"]
+
+    var body: some View {
+        let stand = modell.stand
+        // Anrufen ganz oben, getrennt vom Rest (Hinführen über den blauen Knopf der Kopfzeile).
+        if let anrufen = knoepfe.first(where: { $0.name == "Anrufen" }) {
+            Section {
+                Button { aktion(anrufen, info) } label: {
+                    Label("Anrufen", systemImage: "phone.fill").font(.headline).frame(maxWidth: .infinity).frame(height: 44)
+                }
+                .buttonStyle(.glass).tint(.green).controlSize(.large)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+            }
+        }
+        kopfbereich(stand)
+        let abschnitte = Self.abschnitte(info.zeilen)
+        ForEach(abschnitte.indices, id: \.self) { i in
+            let a = abschnitte[i]
+            Section {
+                ForEach(a.zeilen.indices, id: \.self) { j in zeile(a.zeilen[j]) }
+                if a.titel.isEmpty, i == 0 { sichtungKnoepfe(stand) }
+            } header: {
+                if !a.titel.isEmpty { Text(a.titel) }
+            }
+        }
+        fahrzeugDerKraft(stand)
+        let weitere = knoepfe.filter { !Self.oben.contains($0.name) }
+        if !weitere.isEmpty {
+            Section {
+                ForEach(weitere.indices, id: \.self) { i in
+                    Button(weitere[i].titel, systemImage: Self.symbole[weitere[i].name] ?? "circle") { aktion(weitere[i], info) }
+                }
+            }
+        }
+        let gesperrt = objekt.art == .markierung && (stand.markierungen[objekt.id].map { Sonderbereich.shared.gesperrt(stand: stand, m: $0.data, b: modell.bereich) } ?? false)
+        if gesperrt || info.fusszeile != nil {
+            Section {
+                if gesperrt { Label(Sonderbereich.shared.GESPERRT_TEXT, systemImage: "lock.fill").font(.footnote).foregroundStyle(.secondary) }
+                if let f = info.fusszeile { Text(f).font(.caption).foregroundStyle(.secondary) }
+            }
+        }
+    }
+
+    private struct Abschnitt { let titel: String; var zeilen: [Kurzzeile] }
+
+    /// Zeilen nach Abschnitt, in der Reihenfolge ihres ersten Auftretens.
+    private static func abschnitte(_ zeilen: [Kurzzeile]) -> [Abschnitt] {
+        var liste: [Abschnitt] = []
+        for z in zeilen {
+            if let i = liste.firstIndex(where: { $0.titel == z.abschnitt }) { liste[i].zeilen.append(z) } else { liste.append(Abschnitt(titel: z.abschnitt, zeilen: [z])) }
+        }
+        return liste
+    }
+
+    @ViewBuilder private func zeile(_ z: Kurzzeile) -> some View {
+        if z.titel == Kurzinfo.companion.HAELT_A {
+            Label { Text(z.titel) } icon: {
+                Text("A").font(.system(size: 13, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                    .frame(width: 22, height: 22).background(Color.aPosition, in: .rect(cornerRadius: 6))
+            }
+            .foregroundStyle(Color.aPosition)
+        } else if z.titel.isEmpty {
+            Text(z.wert).textSelection(.enabled)
+        } else if z.wert.isEmpty {
+            Text(z.titel)
+        } else if z.titel == "Kennzeichen" {
+            LabeledContent(z.titel) { Text(z.wert).font(.body.monospaced().weight(.semibold)) }
+        } else {
+            LabeledContent(z.titel, value: z.wert)
+        }
+    }
+
+    /// Profil des Fahnders, Bild und Einsatzschalter des Fahrzeugs, Symbolzeile der Markierung (wie bisher).
+    @ViewBuilder private func kopfbereich(_ stand: LageStand) -> some View {
+        switch objekt.art.schluessel {
+        case "kraft":
+            if let f = stand.fahnder[objekt.id]?.data {
+                let aktiv = f.aktiv && stand.istOnline(fahnderId: objekt.id)
+                Section {
+                    HStack(spacing: 16) {
+                        Group {
+                            if let foto = f.fotoBlob { ServerBild(blobId: foto) } else {
+                                Text(String(f.spitzname.prefix(2)).uppercased())
+                                    .font(.title2.weight(.bold)).foregroundStyle(.white)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .background(aktiv ? Color.green : Color.gray)
+                            }
+                        }
+                        .frame(width: 72, height: 72)
+                        .clipShape(.circle)
+                        .overlay(Circle().stroke(aktiv ? Color.green : Color.gray, lineWidth: 3))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(f.spitzname).font(.title2.weight(.bold))
+                            if !f.name.isEmpty { Text(f.name) }
+                            if !f.dienststelle.isEmpty { Text(f.dienststelle).font(.subheadline).foregroundStyle(.secondary) }
+                        }
+                    }
+                    .listRowBackground(Color.clear)
+                }
+                if stand.einsatz.a?.memberId == objekt.id, objekt.id == stand.ichId {
+                    Section { Button("A abgeben", role: .destructive) { _ = modell.lage.aFreigeben() } }
+                }
+            }
+        case "fahrzeug":
+            if let v = stand.fahrzeuge[objekt.id] {
+                if let foto = v.data.fotoBlob {
+                    ServerBild(blobId: foto)
+                        .frame(maxWidth: .infinity).frame(height: 190)
+                        .clipShape(.rect(cornerRadius: 12))
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
+                }
+                Section {
+                    Toggle("Im heutigen Einsatz", isOn: Binding(get: { stand.imEinsatz(fahrzeug: v) }, set: { _ = modell.lage.fahrzeugImEinsatz(fahrzeugId: v.id, aktiv: $0) }))
+                }
+            }
+        case "markierung":
+            Section {
+                HStack(spacing: 14) {
+                    Image(systemName: info.symbol.sf)
+                        .font(.system(size: 20, weight: .semibold)).foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(Color(hex: info.farbe), in: .circle)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(info.titel).font(.title3.weight(.bold))
+                        if !info.untertitel.isEmpty { Text(info.untertitel).font(.subheadline).foregroundStyle(.secondary) }
+                    }
+                }
+                .listRowBackground(Color.clear)
+            }
+        default:
+            EmptyView()
+        }
+    }
+
+    /// Fahndungsraum: neue Sichtung direkt aus der Übersicht (wie bisher „Jetzt“ und „Hier und jetzt“).
+    @ViewBuilder private func sichtungKnoepfe(_ stand: LageStand) -> some View {
+        if objekt.art == .markierung, let v = stand.markierungen[objekt.id], Markierungseditor.shared.zeigtSichtung(m: v.data),
+           !Sonderbereich.shared.gesperrt(stand: stand, m: v.data, b: modell.bereich) {
+            HStack {
+                Button("Jetzt", systemImage: "clock.arrow.circlepath") { sichtung(v, hier: false) }
+                if modell.standort.aktuell != nil {
+                    Button("Hier und jetzt", systemImage: "location.fill") { sichtung(v, hier: true) }
+                }
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+        }
+    }
+
+    private func sichtung(_ v: Versioniert<Markierung>, hier: Bool) {
+        let jetzt = Int64(Date.now.timeIntervalSince1970 * 1000)
+        var m = Markierungseditor.shared.sichtungVor(m: v.data, minuten: 0, jetztMs: jetzt)
+        if hier, let p = modell.standort.aktuell {
+            m = Platzierung.companion.verschieben(m: m, neu: GeoPunkt(lat: p.coordinate.latitude, lon: p.coordinate.longitude))
+        }
+        _ = modell.lage.markierungSichern(m: m, id: v.id)
+    }
+
+    /// Fahrzeug, in dem der Fahnder sitzt (wie bisher eigener Abschnitt).
+    @ViewBuilder private func fahrzeugDerKraft(_ stand: LageStand) -> some View {
+        if objekt.art == .kraft, let f = stand.fahnder[objekt.id]?.data, let v = stand.fahrzeugVon(f: f) {
+            Section("Fahrzeug") {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(v.data.funkrufname).font(.headline)
+                        if !v.data.bezeichnung.isEmpty { Text(v.data.bezeichnung).font(.subheadline).foregroundStyle(.secondary) }
+                    }
+                } icon: { Image(systemName: "car.fill").foregroundStyle(Color(hex: Farben.shared.KRAEFTE)) }
+            }
         }
     }
 }
