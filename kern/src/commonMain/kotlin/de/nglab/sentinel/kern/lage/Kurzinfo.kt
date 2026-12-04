@@ -153,7 +153,7 @@ data class Kurzinfo(
                         aktionen = listOfNotNull(
                             Kurzaktion.Hinfuehren.takeIf { !(d.typ == Form.OepnvLinie && d.fahrt == null) },
                             Kurzaktion.Bearbeiten,
-                            Kurzaktion.Verschieben.takeIf { !d.typ.istOepnv && !d.istStandortspur },
+                            // Verschieben steht wie früher im Bearbeiten-Fenster, nicht in der Übersicht.
                             Kurzaktion.Verlauf.takeIf { d.trackerId != null },
                         ),
                         fusszeile = "Zuletzt geändert von ${stand.name(m.updatedBy)}, ${Format.vor(m.updatedAt, jetztMs)}",

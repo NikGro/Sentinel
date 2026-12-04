@@ -1,6 +1,7 @@
 package de.nglab.sentinel.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -827,7 +828,14 @@ private fun Kurzuebersicht(modell: AppModell, stand: LageStand, a: KartenObjekt,
     val infoMitStelle = de.nglab.sentinel.kern.lage.Tippstelle.ergaenzen(info, stand, a, tipp, modell.spuren)
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(44.dp).background(hexFarbe(info.farbe), CircleShape), contentAlignment = Alignment.Center) {
+            // Wie auf iOS: Flächen, Linien und Räume als umrandetes Feld in ihrer Farbe, sonst Symbol im Farbkreis.
+            val form = stand.markierungen[a.id]?.data?.typ?.takeIf { a.art == Objektart.Markierung }
+            val flaeche = form != null && !form.istOepnv && form !in setOf(de.nglab.sentinel.kern.modell.Form.Marker, de.nglab.sentinel.kern.modell.Form.Text, de.nglab.sentinel.kern.modell.Form.Haltestellen)
+            if (flaeche) Box(
+                Modifier.size(44.dp).background(hexFarbe(info.farbe).copy(alpha = 0.6f), RoundedCornerShape(6.dp))
+                    .border(2.dp, hexFarbe(info.farbe), RoundedCornerShape(6.dp)),
+            )
+            else Box(Modifier.size(44.dp).background(hexFarbe(info.farbe), CircleShape), contentAlignment = Alignment.Center) {
                 Icon(info.symbol.bild(), null, tint = Color.White)
             }
             Column(Modifier.weight(1f)) {

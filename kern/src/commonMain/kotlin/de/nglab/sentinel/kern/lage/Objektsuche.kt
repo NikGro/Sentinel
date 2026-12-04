@@ -33,8 +33,19 @@ object Objektsuche {
             }
         }
         if (t.isEmpty()) return ergebnis
-        for (f in stand.aktiveKraefte) if (f.id != stand.einsatz.a?.memberId && f.data.spitzname.lowercase().contains(t)) {
+        // Wie bisher: Wer in einem Fahrzeug sitzt, wird über das Fahrzeug gefunden (Besatzung im Untertitel).
+        for (f in stand.aktiveKraefte) if (f.id != stand.einsatz.a?.memberId && stand.fahrzeugVon(f.data) == null && f.data.spitzname.lowercase().contains(t)) {
             ergebnis += Objekttreffer(KartenObjekt(Objektart.Kraft, f.id), stand.positionen[f.id]?.punkt, f.data.spitzname, "Fahnder", kraftLive(f.id))
+        }
+        // Funkrufnamen auch ohne Leer- und Trennzeichen („p3524“ findet „P 35/24“).
+        fun kern(x: String) = x.lowercase().filter { it.isLetterOrDigit() }
+        val ohneLeer = kern(t)
+        for (v in stand.fahrzeugeSortiert) if (stand.imEinsatz(v)) {
+            val o = stand.ortung(v) ?: continue
+            val besatzung = stand.insassen(v.id).map { it.data.spitzname }
+            if ((ohneLeer.isEmpty() || !kern(v.data.funkrufname).contains(ohneLeer)) && besatzung.none { it.lowercase().contains(t) }) continue
+            ergebnis += Objekttreffer(KartenObjekt(Objektart.Fahrzeug, v.id), o.punkt, v.data.funkrufname,
+                besatzung.joinToString(", ").ifEmpty { "Fahrzeug" }, o.herkunft != Herkunft.Abgestellt && jetztMs - o.zeitMs <= LIVE_MS)
         }
         for (z in stand.zieleSortiert) if (z.data.anzeigename.lowercase().contains(t) || z.data.kennzeichen.lowercase().contains(t)) {
             val o = stand.ortung(z, jetztMs, 0)

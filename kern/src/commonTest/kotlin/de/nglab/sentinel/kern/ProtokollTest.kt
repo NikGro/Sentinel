@@ -92,6 +92,16 @@ class ObjektlisteTest {
         val gefiltert = de.nglab.sentinel.kern.lage.Objektliste.abschnitte(lage.stand.value, jetzt, ich, "muster")
         assertEquals(listOf("Ziele"), gefiltert.map { it.titel })
     }
+
+    @Test
+    fun sucheFindetFahrzeugUeberFunkrufname() {
+        val lage = de.nglab.sentinel.kern.lage.Lage()
+        val jetzt = 1_700_000_000_000
+        de.nglab.sentinel.kern.lage.Beispiellage.laden(lage, jetzt)
+        val t = de.nglab.sentinel.kern.lage.Objektsuche.treffer(lage.stand.value, "P 35/24", jetzt)
+        assertEquals(listOf("P 35/24"), t.map { it.titel })
+        assertEquals(listOf("P 35/24"), de.nglab.sentinel.kern.lage.Objektsuche.treffer(lage.stand.value, "p3524", jetzt).map { it.titel })
+    }
 }
 
 class ZiellisteNachArtTest {

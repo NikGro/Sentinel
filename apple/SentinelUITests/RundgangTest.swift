@@ -166,7 +166,8 @@ final class RundgangTest: XCTestCase {
                 for z in app.debugDescription.split(separator: "\n") where z.contains("Button") || z.contains("Cell") || z.contains("SearchField") { print("KNOPFBAUM \(z)") }
             }
             // Fenster schließen (Kurzübersicht bzw. Suche), bis die Suchleiste wieder da ist
-            for _ in 0..<3 where !knopf("Suchen oder navigieren").isHittable {
+            // Die Suchleiste bleibt neben der Kurzübersicht antippbar: daher schließen, solange ein „Schließen“ da ist.
+            for _ in 0..<3 where knopf("Schließen").exists || app.searchFields.firstMatch.exists || !knopf("Suchen oder navigieren").isHittable {
                 if knopf("Schließen").exists { knopf("Schließen").tap() } else { app.swipeDown(velocity: .fast) }
                 sleep(1)
             }

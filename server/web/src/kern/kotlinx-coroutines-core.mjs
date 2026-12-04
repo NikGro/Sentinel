@@ -16,43 +16,43 @@ class SynchronizedObject {}
 class AbstractSharedFlow extends SynchronizedObject {
   constructor() {
     super();
-    this.c1j_1 = null;
-    this.d1j_1 = 0;
-    this.e1j_1 = 0;
     this.f1j_1 = null;
+    this.g1j_1 = 0;
+    this.h1j_1 = 0;
+    this.i1j_1 = null;
   }
 }
 class StateFlowImpl extends AbstractSharedFlow {
   constructor(initialState) {
     super();
-    this.a1j_1 = atomic$ref$1(initialState);
-    this.b1j_1 = 0;
+    this.d1j_1 = atomic$ref$1(initialState);
+    this.e1j_1 = 0;
   }
-  i1j(value) {
+  l1j(value) {
     updateState(this, null, value == null ? get_NULL() : value);
   }
   m2() {
     var tmp0 = get_NULL();
     // Inline function 'kotlinx.coroutines.internal.Symbol.unbox' call
-    var value = this.a1j_1.kotlinx$atomicfu$value;
+    var value = this.d1j_1.kotlinx$atomicfu$value;
     return value === tmp0 ? null : value;
   }
 }
 class ReadonlyStateFlow {
   constructor(flow, job) {
-    this.j1j_1 = flow;
-    this.k1j_1 = job;
+    this.m1j_1 = flow;
+    this.n1j_1 = job;
   }
   m2() {
-    return this.j1j_1.m2();
+    return this.m1j_1.m2();
   }
 }
 class Symbol {
   constructor(symbol) {
-    this.n1j_1 = symbol;
+    this.q1j_1 = symbol;
   }
   toString() {
-    return '<' + this.n1j_1 + '>';
+    return '<' + this.q1j_1 + '>';
   }
 }
 //endregion
@@ -75,21 +75,21 @@ function updateState($this, expectedState, newState) {
   var curSlots;
   // Inline function 'kotlinx.coroutines.internal.synchronized' call
   // Inline function 'kotlinx.coroutines.internal.synchronizedImpl' call
-  var oldState = $this.a1j_1.kotlinx$atomicfu$value;
+  var oldState = $this.d1j_1.kotlinx$atomicfu$value;
   if (!(expectedState == null) && !equals(oldState, expectedState))
     return false;
   if (equals(oldState, newState))
     return true;
-  $this.a1j_1.kotlinx$atomicfu$value = newState;
-  curSequence = $this.b1j_1;
+  $this.d1j_1.kotlinx$atomicfu$value = newState;
+  curSequence = $this.e1j_1;
   if ((curSequence & 1) === 0) {
     curSequence = curSequence + 1 | 0;
-    $this.b1j_1 = curSequence;
+    $this.e1j_1 = curSequence;
   } else {
-    $this.b1j_1 = curSequence + 2 | 0;
+    $this.e1j_1 = curSequence + 2 | 0;
     return true;
   }
-  curSlots = $this.c1j_1;
+  curSlots = $this.f1j_1;
   while (true) {
     var tmp0_safe_receiver = curSlots;
     if (tmp0_safe_receiver == null)
@@ -104,18 +104,18 @@ function updateState($this, expectedState, newState) {
         if (element == null)
           null;
         else {
-          element.h1j();
+          element.k1j();
         }
       }
     }
     // Inline function 'kotlinx.coroutines.internal.synchronized' call
     // Inline function 'kotlinx.coroutines.internal.synchronizedImpl' call
-    if ($this.b1j_1 === curSequence) {
-      $this.b1j_1 = curSequence + 1 | 0;
+    if ($this.e1j_1 === curSequence) {
+      $this.e1j_1 = curSequence + 1 | 0;
       return true;
     }
-    curSequence = $this.b1j_1;
-    curSlots = $this.c1j_1;
+    curSequence = $this.e1j_1;
+    curSlots = $this.f1j_1;
   }
 }
 var properties_initialized_StateFlow_kt_nsqikx;
@@ -146,7 +146,7 @@ function asStateFlow(_this__u8e3s4) {
   return new ReadonlyStateFlow(_this__u8e3s4, null);
 }
 function get_value(_this__u8e3s4) {
-  return _this__u8e3s4.m1j();
+  return _this__u8e3s4.p1j();
 }
 //region block: post-declaration
 initMetadataForClass(SchedulerTask, 'SchedulerTask');

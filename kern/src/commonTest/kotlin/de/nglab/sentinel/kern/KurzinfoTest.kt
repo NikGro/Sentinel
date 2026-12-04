@@ -30,7 +30,7 @@ class KurzinfoTest {
         assertTrue(k.zeilen.any { it.titel == "Umkreis" && it.wert == "150 m" })
         assertEquals("Kreis", k.untertitel, "Art der Form, dahinter die Ebene, sofern bekannt")
         assertTrue(k.fusszeile!!.startsWith("Zuletzt geändert von"))
-        assertEquals(listOf(Kurzaktion.Hinfuehren, Kurzaktion.Bearbeiten, Kurzaktion.Verschieben), k.aktionen)
+        assertEquals(listOf(Kurzaktion.Hinfuehren, Kurzaktion.Bearbeiten), k.aktionen)
     }
 
     @Test

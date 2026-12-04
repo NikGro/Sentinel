@@ -932,10 +932,7 @@ struct KurzInhalt: View {
         case "markierung":
             Section {
                 HStack(spacing: 14) {
-                    Image(systemName: info.symbol.sf)
-                        .font(.system(size: 20, weight: .semibold)).foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
-                        .background(Color(hex: info.farbe), in: .circle)
+                    markierungSymbol(stand.markierungen[objekt.id]?.data)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(info.titel).font(.title3.weight(.bold))
                         if !info.untertitel.isEmpty { Text(info.untertitel).font(.subheadline).foregroundStyle(.secondary) }
@@ -945,6 +942,25 @@ struct KurzInhalt: View {
             }
         default:
             EmptyView()
+        }
+    }
+
+    /// Symbol wie bisher: Marker, Text und Haltestellen im Farbkreis, ÖPNV als Linienschild, Flächen und Räume als
+    /// umrandetes Feld in der Farbe der Form.
+    @ViewBuilder private func markierungSymbol(_ m: Markierung?) -> some View {
+        let farbe = Color(hex: info.farbe)
+        if let m, m.typ.istOepnv, let l = m.linie {
+            Linienschild(name: l.ref, mode: l.typ, eigene: l.farbe).scaleEffect(1.25).frame(minWidth: 44, minHeight: 44)
+        } else if m == nil || m?.typ == .marker || m?.typ == .text || m?.typ == .haltestellen {
+            Image(systemName: info.symbol.sf)
+                .font(.system(size: 20, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: 44, height: 44)
+                .background(farbe, in: .circle)
+        } else {
+            RoundedRectangle(cornerRadius: 6)
+                .fill(farbe.opacity(0.6))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(farbe, lineWidth: 2))
+                .frame(width: 44, height: 44)
         }
     }
 
