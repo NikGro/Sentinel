@@ -66,6 +66,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import androidx.compose.material3.CircularProgressIndicator
 import de.nglab.sentinel.AppModell
 import de.nglab.sentinel.kern.lage.LageStand
 import de.nglab.sentinel.kern.lage.AppSperre
@@ -158,7 +160,7 @@ private fun HauptmenueMehr(modell: AppModell, stand: LageStand) {
                         trailingContent = { Pfeil() },
                     )
                 }
-                item { Fusszeile("Profil bearbeiten: Spitzname, Name, Dienststelle und Telefon.") }
+                item { Fusszeile("Profil bearbeiten: Spitzname, Name, Dienststelle und Foto.") }
             }
             item { Abschnittstitel("Verwaltung") }
             item { Menuezeile("Geräte und Zugangscode", Icons.Filled.PhoneAndroid) { teil = ZentraleTeil.Geraete } }
@@ -206,12 +208,38 @@ private fun ProfilDialog(modell: AppModell, id: String, f: de.nglab.sentinel.ker
     var spitzname by remember { mutableStateOf(f.spitzname) }
     var dienststelle by remember { mutableStateOf(f.dienststelle) }
     var telefon by remember { mutableStateOf(f.telefon) }
+    var foto by remember { mutableStateOf(f.fotoBlob) }
+    var laedt by remember { mutableStateOf(false) }
+    val kontext = androidx.compose.ui.platform.LocalContext.current
+    val bereich = androidx.compose.runtime.rememberCoroutineScope()
+    val fotoWaehlen = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        val api = modell.api
+        if (uri == null || api == null) return@rememberLauncherForActivityResult
+        laedt = true
+        bereich.launch {
+            runCatching {
+                val daten = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Bildspeicher.verkleinern(kontext, uri) } ?: error("Foto")
+                api.hochladen(daten, "image/jpeg").id
+            }.onSuccess { foto = it }
+            laedt = false
+        }
+    }
     val fehlt = Verwaltung.profilFehlt(spitzname)
     AlertDialog(
         onDismissRequest = schliessen,
         title = { Text("Mein Profil") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Kraftbild(modell, spitzname.ifBlank { "?" }, foto, 88.dp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { fotoWaehlen.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !laedt) {
+                            Text(if (foto == null) "Foto hinzufügen" else "Foto ändern")
+                        }
+                        if (foto != null) TextButton(onClick = { foto = null }) { Text("Entfernen", color = MaterialTheme.colorScheme.error) }
+                        if (laedt) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    }
+                }
                 OutlinedTextField(spitzname, { spitzname = it }, label = { Text("Spitzname") }, singleLine = true, isError = fehlt != null)
                 OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
                 OutlinedTextField(dienststelle, { dienststelle = it }, label = { Text("Dienststelle") }, singleLine = true)
@@ -220,7 +248,7 @@ private fun ProfilDialog(modell: AppModell, id: String, f: de.nglab.sentinel.ker
             }
         },
         confirmButton = {
-            TextButton(onClick = { modell.lage.setzen(Art.Fahnder, id, Verwaltung.profil(f, name, spitzname, dienststelle, telefon)); schliessen() }, enabled = fehlt == null) { Text("Sichern") }
+            TextButton(onClick = { modell.lage.setzen(Art.Fahnder, id, Verwaltung.profilMitFoto(Verwaltung.profil(f, name, spitzname, dienststelle, telefon), foto)); schliessen() }, enabled = fehlt == null) { Text("Sichern") }
         },
         dismissButton = { TextButton(onClick = schliessen) { Text("Abbrechen") } },
     )
