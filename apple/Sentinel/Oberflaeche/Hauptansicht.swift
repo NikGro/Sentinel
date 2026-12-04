@@ -263,6 +263,99 @@ struct Lagebildschirm: View {
         }
     }
 
+    private var plusMenue: some View {
+        let orte: Bool = modell.bereich == .dauerhafteOrte
+        let lage: Bool = modell.bereich.name == "Lage"
+        let bearbeiten: (() -> Void)? = lage ? { plus = false; modell.dauerhaftOffen = true } : nil
+        return PlusMenue(paket: modell.stand.istPaketbereich, orte: orte, dauerhaftBearbeiten: bearbeiten) { anlegen($0) }
+    }
+
+    private func ortKarte(_ o: OrtAuswahl) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(o.treffer.titel).font(.title3.weight(.semibold))
+            if !o.treffer.untertitel.isEmpty { Text(o.treffer.untertitel).foregroundStyle(.secondary) }
+            StrassenbildVorschau(ort: o.treffer.punkt)
+            HStack(spacing: 12) {
+                Button {
+                    ortTreffer = nil
+                    hinfuehren(NavizielOrt(punkt: o.treffer.punkt, titel: o.treffer.titel))
+                } label: { Label("Hinführen", systemImage: "arrow.triangle.turn.up.right.diamond.fill").frame(maxWidth: .infinity) }
+                    .buttonStyle(.glassProminent)
+                Button {
+                    plusOrt = o.treffer.punkt
+                    ortTreffer = nil
+                    nachSchliessen { plus = true }
+                } label: { Label("Hier anlegen", systemImage: "plus").frame(maxWidth: .infinity) }
+                    .buttonStyle(.glass)
+            }
+            .controlSize(.large)
+            Spacer()
+        }
+        .padding(20)
+    }
+
+    @ViewBuilder private var untereLeiste: some View {
+        if let v = verlauf {
+            verlaufLeiste(v)
+        } else if let n = modell.navigator.stand {
+            naviLeiste(n)
+        } else {
+            VStack(spacing: Mass.abstand) {
+                if modell.einsatzbetrieb, platzierung == nil {
+                    HStack(spacing: Mass.abstand) {
+                        Fortbewegungswahl { fortbewegungWaehlen($0) }
+                        AKnopf()
+                        ZurAKnopf { hinfuehren(NavizielAPosition.shared) }
+                    }
+                }
+                if modell.einsatzbetrieb { Lageleiste { lageUebersicht = true } }
+            }
+        }
+    }
+
+    private func verlaufAnteilSetzen(_ v: Verlauf, _ a: Double) {
+        verlaufAnteil = a
+        verlaufStelle = nil
+        if let t = v.zeitBei(anteil: a) { steuerung.markieren(v.ort(zeitMs: t.int64Value)) }
+    }
+
+    private func verlaufBehalten(_ v: Verlauf) {
+        if let m = v.alsMarkierung() { _ = modell.lage.markierungSichern(m: m, id: Lage.companion.neueId()) }
+        verlauf = nil
+        steuerung.markieren(nil)
+    }
+
+    private func verlaufSchliessen() {
+        verlauf = nil
+        verlaufStand += 1
+        steuerung.markieren(nil)
+    }
+
+    private func verlaufLeiste(_ v: Verlauf) -> some View {
+        let anteil = Binding<Double>(get: { verlaufAnteil }, set: { verlaufAnteilSetzen(v, $0) })
+        return VerlaufLeiste(v: v, stand: verlaufStand, anteil: anteil,
+                             zeitraumWaehlen: { verlaufLaden(v, $0) },
+                             behalten: { verlaufBehalten(v) },
+                             schliessen: { verlaufSchliessen() },
+                             stelle: verlaufStelle)
+    }
+
+    private func naviLeiste(_ n: Navistand) -> some View {
+        let sonder = Binding<Bool>(get: { sonderrechte }, set: { neu in
+            sonderrechte = neu
+            hinfuehren(n.ziel)
+        })
+        let stand = modell.stand
+        let imOepnv: Bool = Navizielaufloesung.shared.oepnvFahrzeug(ziel: n.ziel, stand: stand) != nil
+        let art: Fortbewegung = stand.ich?.data.fortbewegung ?? .fahrzeug
+        let bus: (() -> Void)? = art == .fahrzeug ? nil : { verbindungenOffen = true }
+        let hinweis = Ueberschlag.shared.hinweis(stand: stand)
+        return NaviLeisteUnten(n: n, sonderrechte: sonder, modusWaehlen: { hinfuehren($0) }, zielImOepnv: imOepnv,
+                               busUndBahn: bus, mitVerbindung: modell.oepnvVerbindung != nil,
+                               ueberschlagHinweis: hinweis, fortbewegung: art,
+                               fortbewegungWaehlen: { naviFortbewegung($0, n) }, beenden: naviBeenden)
+    }
+
     /// Knöpfe am rechten Rand: SOS, Standort/Kompass, Kartenstil, Ebenen, A-Position zeigen, Hinzufügen.
     private var knopfspalte: some View {
         VStack(spacing: Mass.abstand) {
@@ -396,42 +489,7 @@ struct Lagebildschirm: View {
                 if modell.navigator.stand == nil { knopfspalte }
             }
             .safeAreaInset(edge: .bottom) {
-                Group {
-                    if let v = verlauf {
-                        VerlaufLeiste(v: v, stand: verlaufStand, anteil: Binding(get: { verlaufAnteil }, set: { a in
-                            verlaufAnteil = a
-                            verlaufStelle = nil
-                            if let t = v.zeitBei(anteil: a) { steuerung.markieren(v.ort(zeitMs: t.int64Value)) }
-                        }), zeitraumWaehlen: { verlaufLaden(v, $0) }, behalten: {
-                            if let m = v.alsMarkierung() { _ = modell.lage.markierungSichern(m: m, id: Lage.companion.neueId()) }
-                            verlauf = nil
-                            steuerung.markieren(nil)
-                        }, schliessen: {
-                            verlauf = nil
-                            verlaufStand += 1
-                            steuerung.markieren(nil)
-                        }, stelle: verlaufStelle)
-                    } else if let n = modell.navigator.stand {
-                        NaviLeisteUnten(n: n, sonderrechte: Binding(get: { sonderrechte }, set: { neu in
-                            sonderrechte = neu
-                            hinfuehren(n.ziel)
-                        }), modusWaehlen: { hinfuehren($0) }, zielImOepnv: Navizielaufloesung.shared.oepnvFahrzeug(ziel: n.ziel, stand: modell.stand) != nil,
-                           busUndBahn: modell.stand.ich?.data.fortbewegung == .fahrzeug ? nil : { verbindungenOffen = true },
-                           mitVerbindung: modell.oepnvVerbindung != nil,
-                           ueberschlagHinweis: Ueberschlag.shared.hinweis(stand: modell.stand),
-                           fortbewegung: modell.stand.ich?.data.fortbewegung ?? .fahrzeug,
-                           fortbewegungWaehlen: { naviFortbewegung($0, n) }, beenden: naviBeenden)
-                    } else {
-                        VStack(spacing: Mass.abstand) {
-                            if modell.einsatzbetrieb, platzierung == nil { HStack(spacing: Mass.abstand) {
-                                Fortbewegungswahl { fortbewegungWaehlen($0) }
-                                AKnopf()
-                                ZurAKnopf { hinfuehren(NavizielAPosition.shared) }
-                            } }
-                            if modell.einsatzbetrieb { Lageleiste { lageUebersicht = true } }
-                        }
-                    }
-                }
+                untereLeiste
                 .padding(.horizontal, Mass.rand)
                 .padding(.bottom, Mass.abstand)
             }
@@ -443,27 +501,7 @@ struct Lagebildschirm: View {
                 Suche(live: liveAn ? live : nil) { suchergebnis($0) }
             }
             .sheet(item: $ortTreffer, onDismiss: { if plusOrt == nil { steuerung.markieren(nil) } }) { o in
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(o.treffer.titel).font(.title3.weight(.semibold))
-                    if !o.treffer.untertitel.isEmpty { Text(o.treffer.untertitel).foregroundStyle(.secondary) }
-                    StrassenbildVorschau(ort: o.treffer.punkt)
-                    HStack(spacing: 12) {
-                        Button {
-                            ortTreffer = nil
-                            hinfuehren(NavizielOrt(punkt: o.treffer.punkt, titel: o.treffer.titel))
-                        } label: { Label("Hinführen", systemImage: "arrow.triangle.turn.up.right.diamond.fill").frame(maxWidth: .infinity) }
-                            .buttonStyle(.glassProminent)
-                        Button {
-                            plusOrt = o.treffer.punkt
-                            ortTreffer = nil
-                            nachSchliessen { plus = true }
-                        } label: { Label("Hier anlegen", systemImage: "plus").frame(maxWidth: .infinity) }
-                            .buttonStyle(.glass)
-                    }
-                    .controlSize(.large)
-                    Spacer()
-                }
-                .padding(20)
+                ortKarte(o)
                 .presentationDetents([.fraction(0.28), .medium])
                 .presentationBackgroundInteraction(.enabled)
             }
@@ -473,7 +511,7 @@ struct Lagebildschirm: View {
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             }
             .sheet(isPresented: $plus, onDismiss: { if platzierung == nil && editor == nil && neuesZiel == nil { plusOrt = nil; steuerung.markieren(nil) } }) {
-                PlusMenue(paket: modell.stand.istPaketbereich, orte: modell.bereich == .dauerhafteOrte, dauerhaftBearbeiten: modell.bereich.name == "Lage" ? { plus = false; modell.dauerhaftOffen = true } : nil) { anlegen($0) }
+                plusMenue
                     .presentationDetents([.medium, .large])
             }
             .sheet(item: $editor) { b in
