@@ -2,14 +2,14 @@ import SentinelKern
 import UIKit
 
 /// Erzeugt die Bilder, die der gemeinsame Kartenstil anfordert (`grund-#RRGGBB`, `schild-#RRGGBB`, `sym-<schlüssel>`,
-/// `zeichen-a`, `ich-*`), mit SF Symbols. Maße wie auf Android: Symbol 40 pt, Zeichen 22 pt.
+/// `zeichen-a`, `ich-*`), mit SF Symbols. Maße wie in der bisherigen App: Symbol 28 pt mit Hof, Zeichen 13 pt.
 enum Kartenbilder {
     static func bild(_ name: String) -> UIImage? {
         if name.hasPrefix("grund-") { return grund(farbe(String(name.dropFirst(6)))) }
         if name.hasPrefix("schild-") { return schild(farbe(String(name.dropFirst(7)))) }
         if name.hasPrefix("sym-") {
             guard let symbol = Symbol.entries.first(where: { $0.bildname == name }) else { return nil }
-            return zeichen(symbol.sf, groesse: 20)
+            return zeichen(symbol.sf, groesse: 13, gewicht: .bold)
         }
         switch name {
         case "zeichen-a": return buchstabeA()
@@ -27,16 +27,21 @@ enum Kartenbilder {
         return UIColor(red: CGFloat((wert >> 16) & 0xFF) / 255, green: CGFloat((wert >> 8) & 0xFF) / 255, blue: CGFloat(wert & 0xFF) / 255, alpha: 1)
     }
 
-    /// Abgerundetes Quadrat in der Gruppenfarbe mit weißem Rand und leichtem Schatten.
+    /// Wie in der bisherigen App: abgerundetes Quadrat (28 pt) in der Gruppenfarbe mit weißem Rand und Schatten,
+    /// dahinter ein heller Hof (40 pt) in derselben Farbe. Bildgröße bleibt 44 pt, damit Textversatz und Tippfläche passen.
     private static func grund(_ f: UIColor) -> UIImage {
         UIGraphicsImageRenderer(size: CGSize(width: 44, height: 44)).image { k in
-            let r = CGRect(x: 3, y: 2, width: 38, height: 38)
-            k.cgContext.setShadow(offset: CGSize(width: 0, height: 1), blur: 3, color: UIColor.black.withAlphaComponent(0.35).cgColor)
-            UIColor.white.setFill()
-            UIBezierPath(roundedRect: r, cornerRadius: 11).fill()
-            k.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
+            f.withAlphaComponent(0.18).setFill()
+            UIBezierPath(roundedRect: CGRect(x: 2, y: 2, width: 40, height: 40), cornerRadius: 9).fill()
+            let r = CGRect(x: 8, y: 8, width: 28, height: 28)
+            k.cgContext.setShadow(offset: CGSize(width: 0, height: 1), blur: 3, color: UIColor.black.withAlphaComponent(0.3).cgColor)
             f.setFill()
-            UIBezierPath(roundedRect: r.insetBy(dx: 2, dy: 2), cornerRadius: 9).fill()
+            UIBezierPath(roundedRect: r, cornerRadius: 7).fill()
+            k.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
+            UIColor.white.setStroke()
+            let rand = UIBezierPath(roundedRect: r, cornerRadius: 7)
+            rand.lineWidth = 2.5
+            rand.stroke()
         }
     }
 
@@ -52,8 +57,8 @@ enum Kartenbilder {
         return bild.resizableImage(withCapInsets: UIEdgeInsets(top: 6, left: 6, bottom: 6, right: 6), resizingMode: .stretch)
     }
 
-    static func zeichen(_ sf: String, groesse: CGFloat, farbe: UIColor = .white) -> UIImage? {
-        let konfig = UIImage.SymbolConfiguration(pointSize: groesse, weight: .semibold)
+    static func zeichen(_ sf: String, groesse: CGFloat, gewicht: UIImage.SymbolWeight = .semibold, farbe: UIColor = .white) -> UIImage? {
+        let konfig = UIImage.SymbolConfiguration(pointSize: groesse, weight: gewicht)
         return UIImage(systemName: sf, withConfiguration: konfig)?.withTintColor(farbe, renderingMode: .alwaysOriginal)
     }
 

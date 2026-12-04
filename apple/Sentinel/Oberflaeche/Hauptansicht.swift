@@ -720,77 +720,136 @@ struct KartenObjektAuswahl: Identifiable {
 }
 
 /// Kurzübersicht eines angetippten Objekts: Inhalt aus dem Kern (gleich wie auf Android), Aktionen als Knöpfe.
+/// Kurzübersicht eines angetippten Objekts im Aufbau der bisherigen App: Kopfzeile mit Symbol, Titel und kleinen
+/// runden Knöpfen (Hinführen blau, Bearbeiten, Schließen), darunter eine gruppierte Liste.
 struct Kurzuebersicht: View {
     @Environment(AppModell.self) private var modell
+    @Environment(\.dismiss) private var schliessen
     let objekt: KartenObjekt
     var live: OepnvLive?
     var tipp: GeoPunkt? = nil
     var aktion: (Kurzaktion, Kurzinfo) -> Void = { _, _ in }
 
-    /// Aktionen, die es in dieser Ausbaustufe schon gibt (Details folgen mit der Zielansicht).
+    /// Aktionen, die es in dieser Ausbaustufe schon gibt.
     private static let umgesetzt: Set<String> = ["Hinfuehren", "Bearbeiten", "Verschieben", "StandortSetzen", "Anrufen", "Details", "Verlauf"]
+    /// Diese stehen in der Kopfzeile bzw. als eigener Knopf oben, nicht in der Liste.
+    private static let oben: Set<String> = ["Hinfuehren", "Bearbeiten", "Anrufen"]
+    private static let symbole = ["Verschieben": "arrow.up.and.down.and.arrow.left.and.right", "StandortSetzen": "mappin.and.ellipse",
+                                  "Details": "info.circle", "Verlauf": "point.bottomleft.forward.to.point.topright.scurvepath"]
 
     var body: some View {
         let ich = modell.standort.aktuell.map { GeoPunkt(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude) }
         let jetzt = Int64(Date.now.timeIntervalSince1970 * 1000)
         if let info = (live?.kurzinfo(objekt: objekt, jetztMs: jetzt) ?? Kurzinfo.companion.fuer(stand: modell.stand, objekt: objekt, jetztMs: jetzt, ich: ich))
             .map({ Tippstelle.shared.ergaenzen(info: $0, stand: modell.stand, objekt: objekt, tipp: tipp, spuren: modell.spuren) }) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    HStack(spacing: 12) {
-                        Image(systemName: info.symbol.sf)
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 44, height: 44)
-                            .background(Color(hex: info.farbe).gradient, in: .circle)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(info.titel).font(.title3.weight(.semibold)).lineLimit(2)
-                            if !info.untertitel.isEmpty { Text(info.untertitel).font(.subheadline).foregroundStyle(.secondary) }
+            let knoepfe = Sonderbereich.shared.aktionen(stand: modell.stand, objekt: objekt, info: info, b: modell.bereich).filter { Self.umgesetzt.contains($0.name) }
+            let k = { (name: String) in knoepfe.first { $0.name == name } }
+            List {
+                if let anrufen = k("Anrufen") {
+                    Section {
+                        Button { aktion(anrufen, info) } label: {
+                            Label("Anrufen", systemImage: "phone.fill").font(.headline).frame(maxWidth: .infinity).frame(height: 44)
                         }
-                        Spacer()
-                    }
-                    let knoepfe = Sonderbereich.shared.aktionen(stand: modell.stand, objekt: objekt, info: info, b: modell.bereich).filter { Self.umgesetzt.contains($0.name) }
-                    if objekt.art == .markierung, let m = modell.stand.markierungen[objekt.id]?.data, Sonderbereich.shared.gesperrt(stand: modell.stand, m: m, b: modell.bereich) {
-                        Text(Sonderbereich.shared.GESPERRT_TEXT).font(.footnote).foregroundStyle(.secondary)
-                    }
-                    if !knoepfe.isEmpty {
-                        HStack(spacing: 10) {
-                            ForEach(knoepfe.indices, id: \.self) { i in
-                                let k = knoepfe[i]
-                                if i == 0 {
-                                    Button { aktion(k, info) } label: { Text(k.titel).font(.headline).lineLimit(1).frame(maxWidth: .infinity) }
-                                        .buttonStyle(.glassProminent)
-                                } else {
-                                    Button { aktion(k, info) } label: { Text(k.titel).font(.headline).lineLimit(1).frame(maxWidth: .infinity) }
-                                        .buttonStyle(.glass)
-                                }
-                            }
-                        }
-                        .controlSize(.large)
-                    }
-                    // Straßenbild bei festen Orten (Ziele, Markierungen), nicht bei bewegten Kräften und Fahrzeugen
-                    if ["ziel", "markierung"].contains(objekt.art.schluessel), let p = info.ort { StrassenbildVorschau(ort: p) }
-                    if !info.zeilen.isEmpty {
-                        VStack(spacing: 0) {
-                            ForEach(info.zeilen.indices, id: \.self) { i in
-                                let z = info.zeilen[i]
-                                if i > 0 { Divider() }
-                                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                    Text(z.titel).foregroundStyle(.secondary).frame(width: 110, alignment: .leading)
-                                    Text(z.wert).frame(maxWidth: .infinity, alignment: .leading)
-                                }
-                                .padding(.vertical, 10)
-                            }
-                        }
-                        .padding(.horizontal, 16)
-                        .background(.fill.tertiary, in: .rect(cornerRadius: 16))
+                        .buttonStyle(.glass).tint(.green).controlSize(.large)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                     }
                 }
-                .padding(20)
+                if !info.zeilen.isEmpty {
+                    Section {
+                        ForEach(info.zeilen.indices, id: \.self) { i in
+                            LabeledContent(info.zeilen[i].titel, value: info.zeilen[i].wert)
+                        }
+                    }
+                }
+                let weitere = knoepfe.filter { !Self.oben.contains($0.name) }
+                if !weitere.isEmpty {
+                    Section {
+                        ForEach(weitere.indices, id: \.self) { i in
+                            Button(weitere[i].titel, systemImage: Self.symbole[weitere[i].name] ?? "circle") { aktion(weitere[i], info) }
+                        }
+                    }
+                }
+                // Straßenbild bei festen Orten (Ziele, Markierungen), nicht bei bewegten Kräften und Fahrzeugen
+                if ["ziel", "markierung"].contains(objekt.art.schluessel), let p = info.ort {
+                    Section { StrassenbildVorschau(ort: p) }
+                        .listRowInsets(EdgeInsets())
+                }
+                if objekt.art == .markierung, let m = modell.stand.markierungen[objekt.id]?.data, Sonderbereich.shared.gesperrt(stand: modell.stand, m: m, b: modell.bereich) {
+                    Section {
+                        Label(Sonderbereich.shared.GESPERRT_TEXT, systemImage: "lock.fill").font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .contentMargins(.top, 6, for: .scrollContent)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Kurzkopf(symbol: info.symbol.sf, farbe: Color(hex: info.farbe), titel: info.titel, untertitel: info.untertitel,
+                         hinfuehren: k("Hinfuehren").map { h -> () -> Void in { aktion(h, info) } },
+                         bearbeiten: k("Bearbeiten").map { b -> () -> Void in { aktion(b, info) } },
+                         schliessen: { schliessen() })
             }
         } else {
-            Text("Nicht mehr in der Lage").foregroundStyle(.secondary).padding(20)
+            ContentUnavailableView("Nicht mehr vorhanden", systemImage: "questionmark.circle")
         }
+    }
+}
+
+/// Kopfzeile der Kurzübersicht: Symbol im Farbkreis, Titel und Untertitel, rechts kleine runde Glasknöpfe.
+private struct Kurzkopf: View {
+    let symbol: String
+    let farbe: Color
+    let titel: String
+    let untertitel: String
+    let hinfuehren: (() -> Void)?
+    let bearbeiten: (() -> Void)?
+    let schliessen: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.body.weight(.bold))
+                .foregroundStyle(.white)
+                .frame(width: 40, height: 40)
+                .background(farbe.gradient, in: .circle)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(titel).font(.headline).lineLimit(2).minimumScaleFactor(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                if !untertitel.isEmpty {
+                    Text(untertitel).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 4)
+            if let hinfuehren { RunderKnopf(symbol: "arrow.triangle.turn.up.right.diamond.fill", titel: "Hinführen", betont: true, aktion: hinfuehren) }
+            if let bearbeiten { RunderKnopf(symbol: "pencil", titel: "Bearbeiten", aktion: bearbeiten) }
+            RunderKnopf(symbol: "xmark", titel: "Schließen", aktion: schliessen)
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 16)
+        .padding(.bottom, 4)
+    }
+}
+
+/// Kleiner runder Glasknopf (44 Punkte Trefferfläche).
+private struct RunderKnopf: View {
+    let symbol: String
+    let titel: String
+    var betont = false
+    let aktion: () -> Void
+
+    var body: some View {
+        Button(action: aktion) {
+            Image(systemName: symbol)
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(betont ? .white : .primary)
+                .frame(width: 44, height: 44)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(betont ? .regular.tint(.blue).interactive() : .regular.interactive(), in: .circle)
+        .accessibilityLabel(titel)
     }
 }
 

@@ -84,7 +84,7 @@ fun Symbol.bild(): ImageVector = when (this) {
 
 /**
  * Erzeugt die Bilder, die der gemeinsame Kartenstil anfordert, erst wenn sie gebraucht werden (`grund-#RRGGBB`,
- * `schild-#RRGGBB`, `sym-<schlüssel>`, `zeichen-a`, `ich-*`). Maße wie auf iOS: Symbol 40 pt, Zeichen 22 pt.
+ * `schild-#RRGGBB`, `sym-<schlüssel>`, `zeichen-a`, `ich-*`). Maße wie auf iOS: Symbol 28 dp mit Hof, Zeichen 15 dp.
  */
 object Kartenbilder {
     private val dichte = Resources.getSystem().displayMetrics.density
@@ -104,7 +104,7 @@ object Kartenbilder {
                     org.maplibre.android.maps.ImageContent(rand, rand, b.width - rand, b.height - rand),
                 )
             }
-            name.startsWith("sym-") -> Symbol.entries.firstOrNull { it.bildname == name }?.let { style.addImage(name, zeichen(it.bild(), 22f, Color.WHITE)) }
+            name.startsWith("sym-") -> Symbol.entries.firstOrNull { it.bildname == name }?.let { style.addImage(name, zeichen(it.bild(), 15f, Color.WHITE)) }
             name == "zeichen-a" -> style.addImage(name, buchstabeA())
             name == "ich-punkt" -> style.addImage(name, ichPunkt())
             name == "ich-pfeil" -> style.addImage(name, ichPfeil())
@@ -119,12 +119,14 @@ object Kartenbilder {
         val groesse = px(44f).toInt()
         val b = Bitmap.createBitmap(groesse, groesse, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
-        val r = RectF(px(3f), px(2f), groesse - px(3f), groesse - px(4f))
-        val schatten = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.TRANSPARENT; setShadowLayer(px(2.5f), 0f, px(1f), Color.argb(90, 0, 0, 0)) }
-        c.drawRoundRect(r, px(11f), px(11f), schatten)
-        c.drawRoundRect(r, px(11f), px(11f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-        val innen = RectF(r.left + px(2f), r.top + px(2f), r.right - px(2f), r.bottom - px(2f))
-        c.drawRoundRect(innen, px(9f), px(9f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = f })
+        // Heller Hof (40 dp) und abgerundetes Quadrat (28 dp) mit weißem Rand, wie in der iOS-App.
+        val hof = RectF(px(2f), px(2f), px(42f), px(42f))
+        c.drawRoundRect(hof, px(9f), px(9f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(46, Color.red(f), Color.green(f), Color.blue(f)) })
+        val r = RectF(px(8f), px(8f), px(36f), px(36f))
+        val flaeche = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = f; setShadowLayer(px(2.5f), 0f, px(1f), Color.argb(80, 0, 0, 0)) }
+        c.drawRoundRect(r, px(7f), px(7f), flaeche)
+        val rand = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = px(2.5f) }
+        c.drawRoundRect(r, px(7f), px(7f), rand)
         return b
     }
 
