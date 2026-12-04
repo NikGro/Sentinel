@@ -1,5 +1,20 @@
 # Änderungen
 
+## 0.51.0
+
+Neubau (iOS, Android, Server) an die frühere App angeglichen: gleiche Optik, Menüführung und Funktionen.
+
+- ÖPNV-Karte wieder als eigene Ansicht über der Lagekarte: Plus-Menü „ÖPNV“, Fortbewegung ÖPNV und Zielansicht
+  („In Bus oder Bahn einsteigen lassen“). Fahrzeug antippen, Teile Fahrzeug, Strecke, Haltestellen wählen und
+  übernehmen bzw. einsteigen; Strecke nach Fahrplan über den Kalender-Knopf der gelben Leiste
+- Kartenstil wie früher: Karte, Hybrid, Satellit, 3D-Ansicht, Verkehrslage (Hybrid neu im Server-Stil)
+- Ziele nach Art (Zielpersonen, Zielfahrzeuge, Zielobjekte), Zielansicht mit „Hinführen“, Standortquelle und
+  Unterwegs, „Bearbeiten“ öffnet den Editor
+- Kräfte, Mehr, Hauptmenü (Instanzen, Mehr) und Plus-Menü im Aufbau der früheren App
+- Ort setzen mit Adresssuche und gelber Leiste, Navi-Leiste mit Fortbewegung, Sonderrechten und Bus und Bahn
+- Android als Abbild der iOS-Oberfläche mit Material-Bausteinen
+- Gelbe Hinweisleiste: Knöpfe mit 44-Punkt-Trefferfläche
+
 ## 0.42.1
 
 - ÖPNV hinzufügen: Die Karte lässt sich wieder verschieben und zoomen. Ihre Steuerung hatte sich an die Lagekarte
