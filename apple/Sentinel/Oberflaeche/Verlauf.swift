@@ -106,7 +106,7 @@ struct VerlaufWaehlen: View {
                             Button { waehlen(v) } label: {
                                 Label(v.titel, systemImage: symbol(v.objekt.art))
                             }
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(Color.primary)
                         }
                     }
                 }

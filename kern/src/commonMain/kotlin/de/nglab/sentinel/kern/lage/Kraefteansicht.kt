@@ -36,6 +36,11 @@ object Kraefteansicht {
             .thenBy { Sortierung.text(it.data.spitzname) },
     )
 
+    /** Kräfte-Tab wie bisher: aktive zuerst, dann nach Spitzname (der eigene Eintrag nicht vorgezogen). */
+    fun alphabetisch(stand: LageStand): List<Versioniert<Fahnder>> = stand.kraefte.sortedWith(
+        compareBy<Versioniert<Fahnder>> { !it.data.aktiv }.thenBy { Sortierung.text(it.data.spitzname) },
+    )
+
     /** Profile, die ein neues Gerät übernehmen kann: nicht das eigene, gerade nicht verbunden. */
     fun uebernehmbar(stand: LageStand): List<Versioniert<Fahnder>> =
         stand.kraefte.filter { it.id != stand.ichId && !stand.istOnline(it.id) }.sortedBy { Sortierung.text(it.data.spitzname) }

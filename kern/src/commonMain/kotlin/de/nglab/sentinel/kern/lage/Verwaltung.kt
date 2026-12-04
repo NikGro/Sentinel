@@ -30,5 +30,8 @@ object Verwaltung {
     fun profil(f: Fahnder, name: String, spitzname: String, dienststelle: String, telefon: String): Fahnder =
         f.copy(name = name.trim().take(80), spitzname = spitzname.trim().take(40), dienststelle = dienststelle.trim().take(80), telefon = telefon.trim().take(40))
 
+    /** Profilfoto setzen oder mit null entfernen. */
+    fun profilMitFoto(f: Fahnder, blobId: String?): Fahnder = f.copy(fotoBlob = blobId)
+
     fun profilFehlt(spitzname: String): String? = if (spitzname.isBlank()) "Spitznamen eingeben (so erscheinen Sie auf der Karte)" else null
 }

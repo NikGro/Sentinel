@@ -292,7 +292,7 @@ struct MarkierungsEditor: View {
                                 if ziele.contains(z.id) { ziele.remove(z.id) } else { ziele.insert(z.id) }
                             } label: {
                                 HStack {
-                                    Text(z.data.anzeigename).foregroundStyle(.primary)
+                                    Text(z.data.anzeigename).foregroundStyle(Color.primary)
                                     Spacer()
                                     if ziele.contains(z.id) { Image(systemName: "checkmark").foregroundStyle(.tint) }
                                 }

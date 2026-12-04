@@ -108,7 +108,7 @@ struct ProfilAnlegen: View {
                         ForEach(uebernehmbar, id: \.id) { f in
                             Button { uebernahme = f } label: {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(f.data.spitzname).foregroundStyle(.primary)
+                                    Text(f.data.spitzname).foregroundStyle(Color.primary)
                                     Text([f.data.name, f.data.dienststelle].filter { !$0.isEmpty }.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
                                 }
                             }

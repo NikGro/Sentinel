@@ -176,20 +176,23 @@ final class RundgangTest: XCTestCase {
         tippe(app.tabBars.buttons["Ziele"], "Tab „Ziele“")
         XCTAssertTrue(text("Max Mustermann").waitForExistence(timeout: 5), "Zielperson in der Liste")
         bild("05-ziele")
-        if tippe(text("Max Mustermann"), "Max Mustermann"), tippe(knopf("Bearbeiten"), "Bearbeiten in der Zielansicht") {
+        // Wie in der früheren App: erst die Zielansicht fotografieren, dann Bearbeiten öffnen.
+        if tippe(text("Max Mustermann"), "Max Mustermann"), knopf("Bearbeiten").waitForExistence(timeout: 5) {
+            sleep(1)
             bild("05a-ziel-ansicht")
+            tippe(knopf("Bearbeiten"), "Bearbeiten in der Zielansicht")
             sleep(1)
             bild("05b-ziel-bearbeiten")
             app.swipeUp()
             bild("05c-ziel-bearbeiten-standort")
             tippe(knopf("Abbrechen"), "Abbrechen im Ziel-Editor")
             sleep(1)
-            if app.navigationBars.buttons["Ziele"].exists { app.navigationBars.buttons["Ziele"].tap() }
+            if app.navigationBars.buttons.firstMatch.exists { app.navigationBars.buttons.firstMatch.tap() }
         }
 
         tippe(app.tabBars.buttons["Kräfte"], "Tab „Kräfte“")
-        XCTAssertTrue(text("P 35/24").waitForExistence(timeout: 5), "Fahrzeug mit Funkrufname")
-        XCTAssertTrue(text("Adler").exists, "Fahnder mit Spitzname")
+        XCTAssertTrue(text("P 35/24").waitForExistence(timeout: 5) || beginnt("P 35/24").exists, "Fahrzeug mit Funkrufname")
+        XCTAssertTrue(text("Adler").exists || beginnt("Adler").exists, "Fahnder mit Spitzname")
         bild("06-kraefte")
 
         tippe(app.tabBars.buttons["Mehr"], "Tab „Mehr“")

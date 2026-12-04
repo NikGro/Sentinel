@@ -7,13 +7,14 @@ struct Kraefteliste: View {
     @Environment(AppModell.self) private var modell
     let aufKarte: (KartenObjekt) -> Void
     @State private var suche = ""
+    @State private var pfad = NavigationPath()
 
     var body: some View {
         let stand = modell.stand
         let jetzt = Int64(Date.now.timeIntervalSince1970 * 1000)
         let kraefte = Kraeftesuche.shared.kraefte(stand: stand, suche: suche)
         let fahrzeuge = Kraeftesuche.shared.fahrzeuge(stand: stand, suche: suche)
-        NavigationStack {
+        NavigationStack(path: $pfad) {
             List {
                 if !kraefte.isEmpty {
                     Section {
@@ -46,8 +47,9 @@ struct Kraefteliste: View {
                 if !fahrzeuge.isEmpty {
                     Section {
                         ForEach(fahrzeuge, id: \.id) { v in
-                            HStack {
-                                NavigationLink(value: FahrzeugWahl(id: v.id)) {
+                            HStack(spacing: 12) {
+                                // Wie bisher: Zeile öffnet das Fahrzeug, rechts nur der Einsatzschalter (kein Pfeil).
+                                Button { pfad.append(FahrzeugWahl(id: v.id)) } label: {
                                     HStack(spacing: 12) {
                                         Group {
                                             if let foto = v.data.fotoBlob {
@@ -59,13 +61,18 @@ struct Kraefteliste: View {
                                         .frame(width: 40, height: 40)
                                         .clipShape(.rect(cornerRadius: 10))
                                         VStack(alignment: .leading, spacing: 2) {
-                                            Text(v.data.funkrufname).font(.headline).foregroundStyle(.primary)
+                                            Text(v.data.funkrufname).font(.headline).foregroundStyle(Color.primary)
                                             Text(Kraefteansicht.shared.fahrzeugStatus(stand: stand, v: v)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                                         }
+                                        Spacer(minLength: 0)
                                     }
+                                    .contentShape(.rect)
                                 }
+                                .buttonStyle(.borderless)
+                                .tint(.primary)
                                 Toggle("Im Einsatz", isOn: Binding(get: { stand.imEinsatz(fahrzeug: v) }, set: { _ = modell.lage.fahrzeugImEinsatz(fahrzeugId: v.id, aktiv: $0) }))
                                     .labelsHidden()
+                                    .accessibilityLabel("\(v.data.funkrufname) im Einsatz")
                             }
                             .accessibilityIdentifier("Fahrzeug \(v.data.funkrufname)")
                         }
@@ -76,15 +83,12 @@ struct Kraefteliste: View {
                     }
                 }
             }
-            .searchable(text: $suche, placement: .navigationBarDrawer(displayMode: .always), prompt: "Spitzname, Funkrufname, Kennzeichen")
             .overlay {
                 if !suche.isEmpty && kraefte.isEmpty && fahrzeuge.isEmpty { ContentUnavailableView.search(text: suche) }
             }
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    NavigationLink(value: FahrzeugWahl(id: nil)) { Label("Neues Fahrzeug", systemImage: "plus") }
-                }
-            }
+            .tabkopf(Tabkopf(titel: "Kräfte", suche: $suche, hinweis: "Spitzname, Funkrufname, Kennzeichen") {
+                Button("Fahrzeug anlegen", systemImage: "plus") { pfad.append(FahrzeugWahl(id: nil)) }
+            })
             .navigationDestination(for: FahrzeugWahl.self) { w in
                 Fahrzeugansicht(id: w.id) { if let id = w.id { aufKarte(KartenObjekt(art: .fahrzeug, id: id)) } }
             }

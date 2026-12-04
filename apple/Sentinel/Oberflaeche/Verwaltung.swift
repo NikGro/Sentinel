@@ -1,5 +1,6 @@
 import SentinelKern
 import SwiftUI
+import PhotosUI
 
 /// Mehr-Tab im Dienst wie in der früheren App: Weg ins Hauptmenü, Einsatz (Funkkanal, Ebenen und Pakete), Version.
 struct Mehr: View {
@@ -16,7 +17,7 @@ struct Mehr: View {
                         HStack {
                             Label {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("Hauptmenü").foregroundStyle(.primary)
+                                    Text("Hauptmenü").foregroundStyle(Color.primary)
                                     Text("Im Dienst · Geöffnet: \(stand.aktuelleInstanz?.data.name ?? "")").font(.caption).foregroundStyle(.secondary)
                                 }
                             } icon: { Image(systemName: "square.stack.3d.up.fill").foregroundStyle(Color.accentColor) }
@@ -43,6 +44,7 @@ struct Mehr: View {
                 }
             }
             .navigationTitle("Mehr")
+            .tabkopf(Tabkopf(titel: "Mehr"))
             .sheet(isPresented: $lage) { LageEditor() }
         }
     }
@@ -55,7 +57,7 @@ private struct Zeile: View {
 
     var body: some View {
         HStack {
-            Label { Text(titel).foregroundStyle(.primary) } icon: { Image(systemName: symbol).foregroundStyle(Color.accentColor) }
+            Label { Text(titel).foregroundStyle(Color.primary) } icon: { Image(systemName: symbol).foregroundStyle(Color.accentColor) }
             Spacer()
             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
         }
@@ -107,7 +109,7 @@ private struct HauptmenueMehr: View {
                             HStack(spacing: 12) {
                                 Kraftbild(spitzname: ich.data.spitzname, foto: ich.data.fotoBlob, groesse: 52)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(ich.data.spitzname).font(.title3.weight(.semibold)).foregroundStyle(.primary)
+                                    Text(ich.data.spitzname).font(.title3.weight(.semibold)).foregroundStyle(Color.primary)
                                     Text([ich.data.name, ich.data.dienststelle].filter { !$0.isEmpty }.joined(separator: ", ")).font(.subheadline).foregroundStyle(.secondary)
                                 }
                                 Spacer()
@@ -115,7 +117,7 @@ private struct HauptmenueMehr: View {
                             }
                         }
                     } footer: {
-                        Text("Profil bearbeiten: Spitzname, Name, Dienststelle und Telefon.")
+                        Text("Profil bearbeiten: Spitzname, Name, Dienststelle und Foto.")
                     }
                 }
                 Section("Verwaltung") {
@@ -142,6 +144,7 @@ private struct HauptmenueMehr: View {
                 }
             }
             .navigationTitle("Mehr")
+            .tabkopf(Tabkopf(titel: "Mehr"))
             .sheet(isPresented: $profil) { if let ich = stand.ich { ProfilEditor(id: ich.id, f: ich.data) } }
             .confirmationDialog("Abmelden?", isPresented: $abmelden, titleVisibility: .visible) {
                 Button("Abmelden", role: .destructive) { modell.abmelden() }
@@ -161,11 +164,33 @@ private struct ProfilEditor: View {
     @State private var spitzname = ""
     @State private var dienststelle = ""
     @State private var telefon = ""
+    @State private var foto: String?
+    @State private var fotoAuswahl: PhotosPickerItem?
+    @State private var laedt = false
 
     var body: some View {
         let fehlt = Verwaltung.shared.profilFehlt(spitzname: spitzname)
         NavigationStack {
             Form {
+                Section {
+                    VStack(spacing: 10) {
+                        Kraftbild(spitzname: spitzname.isEmpty ? "?" : spitzname, foto: foto, groesse: 96)
+                            .overlay { if laedt { ProgressView() } }
+                        HStack(spacing: 16) {
+                            PhotosPicker(selection: $fotoAuswahl, matching: .images) {
+                                Text(foto == nil ? "Foto hinzufügen" : "Foto ändern")
+                            }
+                            if foto != nil {
+                                Button("Entfernen", role: .destructive) { foto = nil }
+                            }
+                        }
+                        .buttonStyle(.borderless)
+                        .font(.subheadline.weight(.semibold))
+                        .disabled(laedt)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
+                }
                 Section {
                     TextField("Spitzname", text: $spitzname)
                     TextField("Name", text: $name)
@@ -181,14 +206,28 @@ private struct ProfilEditor: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { schliessen() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern") {
-                        _ = modell.lage.setzen(art: .fahnder, id: id, daten: Verwaltung.shared.profil(f: f, name: name, spitzname: spitzname, dienststelle: dienststelle, telefon: telefon))
+                        _ = modell.lage.setzen(art: .fahnder, id: id, daten: Verwaltung.shared.profilMitFoto(f: Verwaltung.shared.profil(f: f, name: name, spitzname: spitzname, dienststelle: dienststelle, telefon: telefon), blobId: foto))
                         schliessen()
                     }
                     .disabled(fehlt != nil)
                 }
             }
-            .onAppear { name = f.name; spitzname = f.spitzname; dienststelle = f.dienststelle; telefon = f.telefon }
+            .onAppear { name = f.name; spitzname = f.spitzname; dienststelle = f.dienststelle; telefon = f.telefon; foto = f.fotoBlob }
+            .onChange(of: fotoAuswahl) { _, neu in
+                guard let neu else { return }
+                Task { await hochladen(neu) }
+            }
         }
+    }
+
+    private func hochladen(_ item: PhotosPickerItem) async {
+        laedt = true
+        defer { laedt = false; fotoAuswahl = nil }
+        guard let api = modell.api,
+              let roh = try? await item.loadTransferable(type: Data.self),
+              let klein = Bildspeicher.verkleinern(roh),
+              let d = try? await api.hochladen(daten: Bruecke.shared.ausData(d: klein), mime: "image/jpeg") else { return }
+        foto = d.id
     }
 }
 
@@ -265,9 +304,9 @@ private struct Instanzen: View {
                             schliessen()
                         } label: {
                             HStack(spacing: 12) {
-                                Image(systemName: "map.fill").foregroundStyle(.primary).frame(width: 28)
+                                Image(systemName: "map.fill").foregroundStyle(Color.primary).frame(width: 28)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(i.data.name).font(.headline).foregroundStyle(.primary)
+                                    Text(i.data.name).font(.headline).foregroundStyle(Color.primary)
                                     let b = Verwaltung.shared.beschreibung(stand: stand, i: i)
                                     if offen { Text("Geöffnet").font(.caption.weight(.semibold)).foregroundStyle(.green) }
                                     else if !b.isEmpty { Text(b).font(.caption).foregroundStyle(.secondary) }
@@ -324,6 +363,7 @@ private struct Instanzen: View {
                 .listRowBackground(Color.purple.opacity(0.12))
             }
             .navigationTitle("Hauptmenü")
+            .tabkopf(Tabkopf(titel: "Hauptmenü"))
 
             .sheet(item: $neu) { a in
                 NamenEditor(titel: a.titel, name0: "", beschreibung0: "") { name, beschreibung in
@@ -370,7 +410,7 @@ private struct Sonderzeile: View {
         HStack(spacing: 12) {
             Image(systemName: symbol).foregroundStyle(.purple).frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
-                Text(titel).font(.headline).foregroundStyle(.primary)
+                Text(titel).font(.headline).foregroundStyle(Color.primary)
                 Text(text).font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -405,7 +445,7 @@ private struct PaketListe: View {
                             }
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(p.data.name).foregroundStyle(.primary)
+                                Text(p.data.name).foregroundStyle(Color.primary)
                                 if !p.data.beschreibung.isEmpty { Text(p.data.beschreibung).font(.caption).foregroundStyle(.secondary) }
                             }
                         }

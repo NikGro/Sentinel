@@ -89,7 +89,7 @@ struct KompassKnopf: View {
                 }
                 Image(systemName: angeheftet ? "location.north.fill" : "location.north")
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.primary)
             }
             .frame(width: Mass.knopf, height: Mass.knopf)
             .contentShape(.circle)
@@ -121,7 +121,7 @@ struct KartenstilKnopf: View {
         } label: {
             Image(systemName: symbol(ebenen.grundkarte))
                 .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color.primary)
                 .frame(width: Mass.knopf, height: Mass.knopf)
                 .contentShape(.circle)
         }

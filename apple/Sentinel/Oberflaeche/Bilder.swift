@@ -72,8 +72,9 @@ struct AnhaengeAbschnitt: View {
     var body: some View {
         let bilder = Anhaenge.shared.bilder(z: ziel)
         let titel = Anhaenge.shared.titelfoto(z: ziel)
-        if !bilder.isEmpty {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 8)], spacing: 8) {
+        // Wie bisher: Vorschaubilder und die gestrichelte Kachel „Hinzufügen“ im selben Raster.
+        if !bilder.isEmpty || !nurAnsehen {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 8)], spacing: 8) {
                 ForEach(bilder, id: \.blobId) { a in
                     ServerBild(blobId: a.blobId)
                         .frame(height: 88)
@@ -87,8 +88,23 @@ struct AnhaengeAbschnitt: View {
                             Button("Entfernen", systemImage: "trash", role: .destructive) { aendern { Anhaenge.shared.entfernen(z: $0, blobId: a.blobId) } }
                         } })
                 }
+                if !nurAnsehen {
+                    PhotosPicker(selection: $auswahl, matching: .images) {
+                        Fotoplatzhalter(text: laedt ? nil : "Hinzufügen")
+                            .overlay { if laedt { ProgressView() } }
+                            .frame(height: 84)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(laedt)
+                    .accessibilityLabel("Foto hinzufügen")
+                }
             }
             .padding(.vertical, 4)
+            .onChange(of: auswahl) { _, neu in
+                guard let neu else { return }
+                Task { await hochladen(neu) }
+            }
             .fullScreenCover(item: $gross) { g in
                 ZStack {
                     Color.black.ignoresSafeArea()
@@ -104,17 +120,6 @@ struct AnhaengeAbschnitt: View {
                 Text(Anhaenge.shared.groesseText(bytes: a.groesse)).foregroundStyle(.secondary)
             }
             .swipeActions { if !nurAnsehen { Button("Entfernen", role: .destructive) { aendern { Anhaenge.shared.entfernen(z: $0, blobId: a.blobId) } } } }
-        }
-        if !nurAnsehen {
-        HStack {
-            PhotosPicker(selection: $auswahl, matching: .images) { Label("Foto hinzufügen", systemImage: "photo.badge.plus") }
-                .disabled(laedt)
-            if laedt { Spacer(); ProgressView() }
-        }
-        .onChange(of: auswahl) { _, neu in
-            guard let neu else { return }
-            Task { await hochladen(neu) }
-        }
         }
         if let fehler { Text(fehler).foregroundStyle(.red) }
     }
@@ -184,6 +189,23 @@ struct StrassenbildVorschau: View {
         .task(id: schluessel) {
             guard let api = modell.api else { return }
             info = try? await api.strassenbild(p: ort)
+        }
+    }
+}
+
+/// Gestrichelte Kachel mit Kamera (wie bisher), z. B. „Hinzufügen“ bei Fotos.
+struct Fotoplatzhalter: View {
+    var text: String?
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 12).fill(Color.secondary.opacity(0.12))
+            RoundedRectangle(cornerRadius: 12).strokeBorder(Color.secondary.opacity(0.45), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+            VStack(spacing: 4) {
+                Image(systemName: "camera.fill").font(.title3)
+                if let text { Text(text).font(.caption2.weight(.semibold)) }
+            }
+            .foregroundStyle(.secondary)
         }
     }
 }

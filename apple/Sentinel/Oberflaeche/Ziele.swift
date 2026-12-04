@@ -1,3 +1,4 @@
+import MapKit
 import SentinelKern
 import SwiftUI
 
@@ -15,11 +16,12 @@ struct Zielliste: View {
     @State private var auswahl = Set<String>()
     @State private var bearbeitungsmodus: EditMode = .inactive
     @State private var gruppe: GruppenBearbeitung?
+    @State private var pfad = NavigationPath()
 
     var body: some View {
         let stand = modell.stand
         let abschnitte = Zielverzeichnis.shared.abschnitte(stand: stand, suche: suche)
-        NavigationStack {
+        NavigationStack(path: $pfad) {
             List(selection: bearbeitungsmodus.isEditing ? $auswahl : nil) {
                 ForEach(Array(abschnitte.enumerated()), id: \.offset) { _, a in
                     Section {
@@ -29,7 +31,6 @@ struct Zielliste: View {
                         HStack {
                             if let art = a.art {
                                 Label(a.titel, systemImage: art == .person ? "person.fill" : (art == .fahrzeug ? "car.fill" : "house.fill"))
-                                    .font(.title3.weight(.semibold)).foregroundStyle(.secondary).textCase(nil)
                             } else if let farbe = a.farbe {
                                 Label { Text(a.titel) } icon: { Circle().fill(Color(hex: farbe)).frame(width: 10, height: 10) }
                             } else {
@@ -44,8 +45,26 @@ struct Zielliste: View {
                     }
                 }
             }
-            .searchable(text: $suche, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, Kennzeichen, Anschrift")
             .environment(\.editMode, $bearbeitungsmodus)
+            // Wie bisher: Kopf mit Titel und Plus in einer Zeile, Suchfeld darunter; im Auswahlmodus die Navigationsleiste.
+            .contentMargins(.top, bearbeitungsmodus.isEditing ? 0 : 20, for: .scrollContent)
+            .toolbar(bearbeitungsmodus.isEditing ? .visible : .hidden, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if !bearbeitungsmodus.isEditing {
+                    Tabkopf(titel: "Ziele", suche: $suche, hinweis: "Name, Kennzeichen, Anschrift") {
+                        Menu {
+                            ForEach(AnlegbarCompanion.shared.ziele.indices, id: \.self) { i in
+                                let z = AnlegbarCompanion.shared.ziele[i]
+                                Button(z.titel, systemImage: z.symbol.sf) { anlegen(z) }
+                            }
+                            Divider()
+                            Button("Gruppe", systemImage: "folder.badge.plus") { neueGruppe() }
+                        } label: {
+                            Label("Ziel anlegen", systemImage: "plus")
+                        }
+                    }
+                }
+            }
             .overlay {
                 if stand.ziele.isEmpty {
                     ContentUnavailableView("Noch keine Ziele", systemImage: "person.crop.rectangle.stack", description: Text("Über „+“ auf der Karte anlegen."))
@@ -68,21 +87,6 @@ struct Zielliste: View {
                             Button("Aus der Gruppe nehmen", systemImage: "minus.circle") { zuordnen(nil) }
                         }
                         .disabled(auswahl.isEmpty)
-                    }
-                } else {
-                    ToolbarItem(placement: .primaryAction) {
-                        Menu("Mehr", systemImage: "ellipsis") {
-                            Button("Auswählen", systemImage: "checkmark.circle") { bearbeitungsmodus = .active }
-                            Button("Neue Gruppe", systemImage: "folder.badge.plus") { neueGruppe() }
-                        }
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Menu("Neues Ziel", systemImage: "plus") {
-                            ForEach(AnlegbarCompanion.shared.ziele.indices, id: \.self) { i in
-                                let z = AnlegbarCompanion.shared.ziele[i]
-                                Button(z.titel, systemImage: z.symbol.sf) { anlegen(z) }
-                            }
-                        }
                     }
                 }
             }
@@ -116,32 +120,42 @@ struct Zielliste: View {
             let heute = Calendar.current.dateComponents([.year, .month, .day], from: .now)
             let unter = Zielverzeichnis.shared.unterzeile(z: z.data, jahr: Int32(heute.year ?? 2026), monat: Int32(heute.month ?? 1), tag: Int32(heute.day ?? 1))
             HStack(spacing: 12) {
-                NavigationLink(value: id) {
-                    HStack(spacing: 12) {
-                        Group {
-                            if let foto = Anhaenge.shared.titelfoto(z: z.data) {
-                                ServerBild(blobId: foto)
-                            } else {
-                                Image(systemName: info.symbol.sf)
-                                    .font(.system(size: 17, weight: .semibold))
-                                    .foregroundStyle(Color(hex: info.farbe))
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .background(Color(hex: info.farbe).opacity(0.18))
-                            }
-                        }
-                        .frame(width: 40, height: 40)
-                        .clipShape(.rect(cornerRadius: 10))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(info.titel).font(.headline)
-                            if !unter.isEmpty { Text(unter).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
-                        }
+                Group {
+                    if let foto = Anhaenge.shared.titelfoto(z: z.data) {
+                        ServerBild(blobId: foto)
+                    } else {
+                        Image(systemName: info.symbol.sf)
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Color(hex: info.farbe))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(Color(hex: info.farbe).opacity(0.18))
                     }
                 }
+                .frame(width: 40, height: 40)
+                .clipShape(.rect(cornerRadius: 10))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(info.titel).font(.headline)
+                    if !unter.isEmpty { Text(unter).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+                }
+                Spacer(minLength: 0)
+                // Wie bisher: Kartenschalter direkt in der Zeile, dahinter der Pfeil.
                 if !bearbeitungsmodus.isEditing {
                     Toggle("Auf der Karte", isOn: Binding(get: { stand.zielEingeblendet(id: id) }, set: { _ = modell.lage.zielEinblenden(zielId: id, sichtbar: $0) }))
                         .labelsHidden()
+                        .accessibilityLabel("\(info.titel) auf der Karte")
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
                 }
             }
+            .contentShape(.rect)
+            .onTapGesture { if !bearbeitungsmodus.isEditing { pfad.append(id) } }
+            // Langer Druck startet wie bisher die Auswahl (Gruppe zuordnen).
+            .onLongPressGesture(minimumDuration: 0.3) {
+                if !bearbeitungsmodus.isEditing { auswahl = [id]; bearbeitungsmodus = .active }
+            }
+            .sensoryFeedback(.impact(weight: .medium), trigger: bearbeitungsmodus.isEditing) { _, an in an }
+            .accessibilityAction(named: "Auswählen") { auswahl = [id]; bearbeitungsmodus = .active }
             .tag(id)
             .accessibilityIdentifier("Ziel \(info.titel)")
         }
@@ -525,89 +539,31 @@ private struct ZielEditor: View {
         let stand = modell.stand
         if let v = stand.ziele[id] {
             let aktuell = z ?? v.data
-            let geaendert = z.map { !$0.isEqual(v.data) } ?? false
             let fehlt = Zieleditor.shared.fehlt(z: aktuell)
             let jetzt = Int64(Date.now.timeIntervalSince1970 * 1000)
+            // Aufbau wie in der bisherigen App: Angaben nach Art, frühere Angaben, Gruppe, Beziehungen, Fotos, Notizen,
+            // Standort. „Unterwegs“ steht in der Zielansicht, der Kartenschalter in der Liste.
             Form {
-                if let foto = Anhaenge.shared.titelfoto(z: aktuell) {
-                    Section { ServerBild(blobId: foto).frame(height: 220).listRowInsets(EdgeInsets()) }
-                }
                 if let fehlt { Section { Text(fehlt).foregroundStyle(.red) } }
 
-                Section("Standort") {
-                    let o = stand.ortung(ziel: v, jetztMs: jetzt, tiefe: 0)
-                    Text(o.map { "Stand \(Format.shared.vor(ms: $0.zeitMs, jetztMs: jetzt))" } ?? "Keine Position").foregroundStyle(.secondary)
-                    if o != nil { Button("Auf der Karte", systemImage: "map", action: aufKarte) }
-                    if let standortSetzen { Button("Standort setzen", systemImage: "mappin.and.ellipse", action: standortSetzen) }
-                    let quellen = Zieleditor.shared.quellen(z: aktuell)
-                    if quellen.count > 1 {
-                        Picker("Standortquelle", selection: Binding(get: { aktuell.gewaehlteQuelle.name }, set: { name in
-                            guard let q = quellen.first(where: { $0.name == name }) else { return }
-                            z = Zieleditor.shared.mitQuelle(z: aktuell, quelle: q, trackerId: aktuell.trackerId ?? stand.tracker.keys.first)
-                        })) {
-                            ForEach(quellen, id: \.name) { q in Text(Zieleditor.shared.quelleTitel(q: q)).tag(q.name) }
-                        }
-                        if aktuell.gewaehlteQuelle == .tracker {
-                            let tracker = stand.tracker.values.sorted { $0.data.name < $1.data.name }
-                            if tracker.isEmpty {
-                                Text("Kein Tracker angelegt.").foregroundStyle(.secondary)
-                            } else {
-                                Picker("Tracker", selection: Binding(get: { aktuell.trackerId ?? "" }, set: { t in
-                                    z = Zieleditor.shared.mitQuelle(z: aktuell, quelle: .tracker, trackerId: t)
-                                })) {
-                                    ForEach(tracker, id: \.id) { t in Text(t.data.name).tag(t.id) }
-                                }
-                            }
-                        }
+                let felder = Zieleditor.shared.felder(art: aktuell.art)
+                let frueher = aktuell.art == .person && !aktuell.anschrift.isEmpty
+                Section(Zieleditor.shared.artTitel(art: aktuell.art).replacingOccurrences(of: "Ziel", with: "").capitalized) {
+                    ForEach(felder.filter { $0.schluessel != "hinweise" && !(aktuell.art == .person && $0.schluessel == "anschrift") }, id: \.schluessel) { f in
+                        feld(f, v: v, aktuell: aktuell)
                     }
                 }
 
-                let bindungen = Zieleditor.shared.bindungsziele(stand: stand, zielId: id)
-                if bindungen.count > 1 {
-                    Section("Unterwegs") {
-                        Picker("Wo ist die Person?", selection: Binding(
-                            get: { Zieleditor.shared.aktuelleBindung(stand: stand, zielId: id)?.schluessel ?? "" },
-                            set: { s in
-                                guard let b = bindungen.first(where: { $0.schluessel == s }),
-                                      let neu = Zieleditor.shared.binden(stand: stand, zielId: id, b: b, jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000)) else { return }
-                                _ = modell.lage.setzen(art: .ziel, id: id, daten: neu)
-                                if let z0 = z { z = Zieleditor.shared.ortUebernehmen(z: z0, von: neu) }
-                            }
-                        )) {
-                            ForEach(bindungen, id: \.schluessel) { b in Text(b.titel).tag(b.schluessel) }
+                if frueher {
+                    Section {
+                        LabeledContent("Anschrift", value: aktuell.anschrift)
+                        Button("Frühere Angaben entfernen", systemImage: "eraser", role: .destructive) {
+                            z = Zieleditor.shared.setzen(z: aktuell, schluessel: "anschrift", wert: "")
                         }
-                    }
-                }
-
-                Section("Angaben") {
-                    ForEach(Zieleditor.shared.felder(art: aktuell.art), id: \.schluessel) { f in
-                        let bindung = Binding(
-                            get: { Zieleditor.shared.wert(z: z ?? v.data, schluessel: f.schluessel) },
-                            set: { z = Zieleditor.shared.setzen(z: z ?? v.data, schluessel: f.schluessel, wert: $0) }
-                        )
-                        if Zieleditor.shared.mitVorschlaegen(schluessel: f.schluessel) {
-                            AnschriftFeld(titel: f.titel, text: bindung) { t in
-                                z = Zieleditor.shared.anschriftUebernehmen(z: z ?? v.data, t: t, jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000))
-                            }
-                        } else if f.mehrzeilig {
-                            TextField(f.titel, text: bindung, axis: .vertical).lineLimit(4...20)
-                        } else {
-                            TextField(f.titel, text: bindung, prompt: Text(f.hinweis.isEmpty ? f.titel : "\(f.titel) (\(f.hinweis))"))
-                                .textInputAutocapitalization(f.grossbuchstaben ? .characters : .sentences)
-                        }
-                    }
-                    if aktuell.art == .person {
-                        let k = Calendar.current.dateComponents([.year, .month, .day], from: .now)
-                        if let a = Zieleditor.shared.alter(geburtsdatum: aktuell.geburtsdatum, jahr: Int32(k.year!), monat: Int32(k.month!), tag: Int32(k.day!)) {
-                            Text("\(a.intValue) Jahre").foregroundStyle(.secondary)
-                        }
-                    }
-                }
-
-                Section("Fotos und Dateien") {
-                    AnhaengeAbschnitt(ziel: aktuell) { aenderung in
-                        if let jetzt = modell.stand.ziele[id]?.data { _ = modell.lage.setzen(art: .ziel, id: id, daten: aenderung(jetzt)) }
-                        if let z0 = z { z = aenderung(z0) }
+                    } header: {
+                        Text("Frühere Angaben")
+                    } footer: {
+                        Text("Bitte als eigenes Ziel anlegen und unter „Beziehungen“ verbinden, danach hier entfernen.")
                     }
                 }
 
@@ -623,34 +579,8 @@ private struct ZielEditor: View {
                 }
 
                 Section {
-                    Toggle("Auf der Karte zeigen", isOn: Binding(get: { stand.zielEingeblendet(id: id) }, set: { _ = modell.lage.zielEinblenden(zielId: id, sichtbar: $0) }))
-                }
-
-                Section {
-                    Toggle(isOn: Binding(get: { v.data.aufzeichnung }, set: { an in
-                        _ = modell.lage.setzen(art: .ziel, id: id, daten: Zieleditor.shared.mitAufzeichnung(z: v.data, an: an))
-                        if let z0 = z { z = Zieleditor.shared.mitAufzeichnung(z: z0, an: an) }
-                    })) {
-                        Text("Standort aufzeichnen")
-                        Text("Für den Verlauf")
-                    }
-                }
-
-                if aktuell.art != .person {
-                    Section(aktuell.art == .fahrzeug ? "Insassen" : "Im Gebäude") {
-                        let insassen = Zielverzeichnis.shared.insassen(stand: stand, zielId: id)
-                        if insassen.isEmpty { Text("Niemand bekannt.").foregroundStyle(.secondary) }
-                        ForEach(insassen, id: \.id) { p in
-                            NavigationLink(value: p.id) { Text(p.data.anzeigename) }
-                        }
-                    }
-                }
-
-                Section("Beziehungen") {
                     let verbunden = stand.verbundeneZiele(zielId: id)
-                    if verbunden.isEmpty {
-                        Text("Keine. Halter, Fahrer, Bewohner usw. als eigene Ziele anlegen und hier verbinden.").foregroundStyle(.secondary)
-                    }
+                    if verbunden.isEmpty { Text("Nicht zugeordnet").foregroundStyle(.secondary) }
                     ForEach(verbunden, id: \.beziehung.id) { b in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
@@ -664,14 +594,55 @@ private struct ZielEditor: View {
                         }
                     }
                     if !Beziehungen.shared.kandidaten(stand: stand, zielId: id).isEmpty {
-                        Button("Verbinden", systemImage: "link") { beziehungNeu = true }
+                        Button("Beziehung hinzufügen", systemImage: "person.line.dotted.person") { beziehungNeu = true }
+                    }
+                } header: {
+                    Text("Beziehungen")
+                } footer: {
+                    Text("Personen, Fahrzeuge und Objekte werden als eigene Ziele angelegt und hier verbunden.")
+                }
+
+                Section("Fotos und Dateien") {
+                    AnhaengeAbschnitt(ziel: aktuell) { aenderung in
+                        if let jetzt = modell.stand.ziele[id]?.data { _ = modell.lage.setzen(art: .ziel, id: id, daten: aenderung(jetzt)) }
+                        if let z0 = z { z = aenderung(z0) }
+                    }
+                }
+
+                if let notiz = felder.first(where: { $0.schluessel == "hinweise" }) {
+                    Section("Notizen") {
+                        TextField(notizHinweis(aktuell.art), text: Binding(
+                            get: { Zieleditor.shared.wert(z: z ?? v.data, schluessel: notiz.schluessel) },
+                            set: { z = Zieleditor.shared.setzen(z: z ?? v.data, schluessel: notiz.schluessel, wert: $0) }
+                        ), axis: .vertical)
+                        .lineLimit(4...20)
+                    }
+                }
+
+                standortAbschnitt(stand: stand, v: v, aktuell: aktuell, jetzt: jetzt)
+
+                if aktuell.art != .person {
+                    Section(aktuell.art == .fahrzeug ? "Insassen" : "Im Gebäude") {
+                        let insassen = Zielverzeichnis.shared.insassen(stand: stand, zielId: id)
+                        if insassen.isEmpty { Text("Niemand bekannt.").foregroundStyle(.secondary) }
+                        ForEach(insassen, id: \.id) { p in
+                            NavigationLink(value: p.id) { Text(p.data.anzeigename) }
+                        }
+                    }
+                }
+
+                Section {
+                    Toggle(isOn: Binding(get: { v.data.aufzeichnung }, set: { an in
+                        _ = modell.lage.setzen(art: .ziel, id: id, daten: Zieleditor.shared.mitAufzeichnung(z: v.data, an: an))
+                        if let z0 = z { z = Zieleditor.shared.mitAufzeichnung(z: z0, an: an) }
+                    })) {
+                        Text("Standort aufzeichnen")
+                        Text("Für den Verlauf")
                     }
                 }
 
                 Section {
                     Button("Ziel löschen", systemImage: "trash", role: .destructive) { loeschen = true }
-                } footer: {
-                    Text("Zuletzt geändert von \(stand.name(akteurId: v.updatedBy)), \(Format.shared.vor(ms: v.updatedAt, jetztMs: jetzt))")
                 }
             }
             .navigationTitle("\(Zieleditor.shared.artTitel(art: v.data.art)) bearbeiten")
@@ -683,7 +654,7 @@ private struct ZielEditor: View {
                         if let z { _ = modell.lage.setzen(art: .ziel, id: id, daten: Zieleditor.shared.fertig(z: z)) }
                         schliessen()
                     }
-                    .disabled(!geaendert || fehlt != nil)
+                    .disabled(fehlt != nil)
                     .accessibilityIdentifier("Sichern")
                 }
             }
@@ -702,6 +673,99 @@ private struct ZielEditor: View {
             ContentUnavailableView("Ziel nicht mehr vorhanden", systemImage: "questionmark.circle")
         }
     }
+
+    private func notizHinweis(_ art: Zielart) -> String {
+        switch art {
+        case .person: "Merkmale, Kleidung, Sachverhalt, Hinweise, Eigensicherung, Maßnahmen …"
+        case .fahrzeug: "Besonderheiten, Sachverhalt, Hinweise, Maßnahmen …"
+        default: "Zugänge, Etage, Klingelschild, Sachverhalt, Hinweise, Maßnahmen …"
+        }
+    }
+
+    /// Eingabefeld einer Angabe; beim Geburtsdatum steht das Alter rechts daneben (wie bisher).
+    @ViewBuilder private func feld(_ f: Zielfeld, v: Versioniert<Ziel>, aktuell: Ziel) -> some View {
+        let bindung = Binding(
+            get: { Zieleditor.shared.wert(z: z ?? v.data, schluessel: f.schluessel) },
+            set: { z = Zieleditor.shared.setzen(z: z ?? v.data, schluessel: f.schluessel, wert: $0) }
+        )
+        if Zieleditor.shared.mitVorschlaegen(schluessel: f.schluessel) {
+            AnschriftFeld(titel: f.titel, text: bindung) { t in
+                z = Zieleditor.shared.anschriftUebernehmen(z: z ?? v.data, t: t, jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000))
+            }
+        } else if f.schluessel == "geburtsdatum" {
+            HStack {
+                TextField(f.titel, text: bindung, prompt: Text("\(f.titel) (\(f.hinweis))")).keyboardType(.numbersAndPunctuation)
+                let k = Calendar.current.dateComponents([.year, .month, .day], from: .now)
+                if let a = Zieleditor.shared.alter(geburtsdatum: aktuell.geburtsdatum, jahr: Int32(k.year!), monat: Int32(k.month!), tag: Int32(k.day!)) {
+                    Text("\(a.intValue) Jahre").foregroundStyle(.secondary)
+                }
+            }
+        } else {
+            TextField(f.titel, text: bindung, prompt: Text(f.hinweis.isEmpty ? f.titel : "\(f.titel), \(f.hinweis)"))
+                .textInputAutocapitalization(f.grossbuchstaben ? .characters : .sentences)
+        }
+    }
+
+    /// Standort wie bisher: was gilt (Tracker, von Hand gesetzt) mit kleiner Karte, darunter „Standort ändern“.
+    @ViewBuilder private func standortAbschnitt(stand: LageStand, v: Versioniert<Ziel>, aktuell: Ziel, jetzt: Int64) -> some View {
+        Section {
+            let trackerName = aktuell.trackerId.flatMap { stand.tracker[$0]?.data.name }
+            if aktuell.gewaehlteQuelle == .tracker, let trackerName {
+                LabeledContent { Text("live") } label: { Label("Tracker \(trackerName)", systemImage: "antenna.radiowaves.left.and.right") }
+            }
+            let o = stand.ortung(ziel: v, jetztMs: jetzt, tiefe: 0)
+            if let s = aktuell.standort {
+                LabeledContent { Text(Format.shared.vor(ms: s.ts, jetztMs: jetzt)) } label: { Label("Von Hand gesetzt", systemImage: "mappin") }
+            }
+            if let p = o?.punkt {
+                let c = CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon)
+                Map(initialPosition: .camera(MapCamera(centerCoordinate: c, distance: 700)), interactionModes: []) {
+                    Marker("", systemImage: aktuell.art == .person ? "person.fill" : (aktuell.art == .fahrzeug ? "car.fill" : "house.fill"), coordinate: c)
+                        .tint(Color(hex: Farben.shared.ZIELE))
+                }
+                .id("\(p.lat),\(p.lon)")
+                .frame(height: 130)
+                .clipShape(.rect(cornerRadius: 12))
+                .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                .onTapGesture(perform: aufKarte)
+            } else {
+                Label("Kein Standort, das Ziel erscheint noch nicht auf der Karte.", systemImage: "mappin.slash").foregroundStyle(.secondary)
+            }
+            Menu {
+                if let standortSetzen { Button("Auf der Karte wählen …", systemImage: "map", action: standortSetzen) }
+                if let mein = modell.standort.aktuell {
+                    Button("Mein Standort", systemImage: "location.fill") {
+                        z = Zieleditor.shared.standortSetzen(z: aktuell, p: GeoPunkt(lat: mein.coordinate.latitude, lon: mein.coordinate.longitude), jetztMs: jetzt)
+                    }
+                }
+                let quellen = Zieleditor.shared.quellen(z: aktuell)
+                if quellen.count > 1 {
+                    Picker(selection: Binding(get: { aktuell.gewaehlteQuelle.name }, set: { name in
+                        guard let q = quellen.first(where: { $0.name == name }) else { return }
+                        z = Zieleditor.shared.mitQuelle(z: aktuell, quelle: q, trackerId: aktuell.trackerId ?? stand.tracker.keys.first)
+                    })) {
+                        ForEach(quellen, id: \.name) { q in Text(Zieleditor.shared.quelleTitel(q: q)).tag(q.name) }
+                    } label: { Label("Standortquelle", systemImage: "dot.radiowaves.left.and.right") }
+                    .pickerStyle(.menu)
+                }
+                if aktuell.gewaehlteQuelle == .tracker, !stand.tracker.isEmpty {
+                    Picker(selection: Binding(get: { aktuell.trackerId ?? "" }, set: { t in
+                        z = Zieleditor.shared.mitQuelle(z: aktuell, quelle: .tracker, trackerId: t)
+                    })) {
+                        ForEach(stand.tracker.values.sorted { $0.data.name < $1.data.name }, id: \.id) { t in Text(t.data.name).tag(t.id) }
+                    } label: { Label("GPS-Tracker", systemImage: "antenna.radiowaves.left.and.right") }
+                    .pickerStyle(.menu)
+                }
+            } label: {
+                Label(o == nil ? "Standort festlegen" : "Standort ändern", systemImage: "mappin.and.ellipse")
+            }
+        } header: {
+            Text("Standort")
+        } footer: {
+            Text("Mit Tracker erscheint das Ziel live auf der Karte; der von Hand gesetzte Standort tritt dann zurück. Tracker werden unter Mehr, Tracker verwaltet.")
+        }
+    }
+
 }
 
 private struct BeziehungAnlegen: View {
@@ -767,7 +831,7 @@ private struct AnschriftFeld: View {
             } label: {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(t.titel).foregroundStyle(.primary)
+                        Text(t.titel).foregroundStyle(Color.primary)
                         if !t.untertitel.isEmpty { Text(t.untertitel).font(.caption).foregroundStyle(.secondary) }
                     }
                 } icon: { Image(systemName: "mappin.and.ellipse") }

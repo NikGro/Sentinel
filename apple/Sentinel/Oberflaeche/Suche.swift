@@ -40,7 +40,7 @@ struct Suche: View {
                             } label: {
                                 HStack(spacing: 10) {
                                     Linienschild(name: l.name, mode: l.typ, eigene: l.farbe)
-                                    Text("Alle Fahrzeuge der Linie \(l.name)").foregroundStyle(.primary)
+                                    Text("Alle Fahrzeuge der Linie \(l.name)").foregroundStyle(Color.primary)
                                 }
                             }
                         }
@@ -51,7 +51,7 @@ struct Suche: View {
                             } label: {
                                 Label {
                                     VStack(alignment: .leading) {
-                                        Text(h.name).foregroundStyle(.primary)
+                                        Text(h.name).foregroundStyle(Color.primary)
                                         if h.meter > 0 { Text(Format.shared.entfernung(meter: h.meter)).font(.caption).foregroundStyle(.secondary) }
                                     }
                                 } icon: { Image(systemName: "tram.fill") }
@@ -69,7 +69,7 @@ struct Suche: View {
                             } label: {
                                 Label {
                                     HStack {
-                                        VStack(alignment: .leading) { Text(t.titel).foregroundStyle(.primary); Text(t.art).font(.caption).foregroundStyle(.secondary) }
+                                        VStack(alignment: .leading) { Text(t.titel).foregroundStyle(Color.primary); Text(t.art).font(.caption).foregroundStyle(.secondary) }
                                         Spacer()
                                         if t.live { LiveKennzeichen() }
                                     }
@@ -86,7 +86,7 @@ struct Suche: View {
                         } label: {
                             Label {
                                 VStack(alignment: .leading) {
-                                    Text(t.titel).foregroundStyle(.primary)
+                                    Text(t.titel).foregroundStyle(Color.primary)
                                     if !t.untertitel.isEmpty { Text(t.untertitel).font(.caption).foregroundStyle(.secondary) }
                                 }
                             } icon: { Image(systemName: symbol(t.art)) }

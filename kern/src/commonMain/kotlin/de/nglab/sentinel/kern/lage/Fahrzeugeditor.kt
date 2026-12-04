@@ -57,6 +57,6 @@ object Kraeftesuche {
         return w.all { it in text }
     }
 
-    fun kraefte(stand: LageStand, suche: String): List<Versioniert<Fahnder>> = Kraefteansicht.sortiert(stand).filter { kraft(it.data, suche) }
+    fun kraefte(stand: LageStand, suche: String): List<Versioniert<Fahnder>> = Kraefteansicht.alphabetisch(stand).filter { kraft(it.data, suche) }
     fun fahrzeuge(stand: LageStand, suche: String): List<Versioniert<Fahrzeug>> = stand.fahrzeugeSortiert.filter { fahrzeug(it.data, suche) }
 }

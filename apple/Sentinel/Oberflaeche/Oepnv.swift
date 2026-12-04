@@ -193,12 +193,12 @@ struct AbfahrtenAnsicht: View {
                                 HStack(spacing: 10) {
                                     Linienschild(name: a.name, mode: a.mode, eigene: a.color)
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(a.headsign).foregroundStyle(.primary)
+                                        Text(a.headsign).foregroundStyle(Color.primary)
                                         Text("\(uhrzeit(a.time)) · \(Linienart.shared.verspaetung(delaySekunden: KotlinInt(int: Int32((a.time - a.scheduled) / 1000)), echtzeit: a.realTime))")
                                             .font(.caption).foregroundStyle(.secondary)
                                     }
                                     Spacer()
-                                    Text(minuten == 0 ? "jetzt" : "\(minuten) Min.").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                                    Text(minuten == 0 ? "jetzt" : "\(minuten) Min.").font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
                                 }
                             }
                         }
