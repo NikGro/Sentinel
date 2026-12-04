@@ -385,9 +385,9 @@ struct ObjektlisteAnsicht: View {
                 }
                 if !e.untertitel.isEmpty { Text(e.untertitel).font(.caption).foregroundStyle(.secondary) }
             }
-            Spacer()
-            // Wie bisher: „live“ rechts vor der Entfernung (bei der A direkt am Titel).
+            // Wie bisher: „live“ direkt hinter Titel und Untertitel (bei der A am Titel).
             if e.live, !a { LiveKennzeichen() }
+            Spacer()
             if let m = e.meter { Text(Format.shared.entfernung(meter: m.doubleValue)).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
         }
     }

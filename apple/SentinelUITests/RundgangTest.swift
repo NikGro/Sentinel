@@ -49,6 +49,10 @@ final class RundgangTest: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Lage"].waitForExistence(timeout: 30), "Hauptansicht erscheint")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.01)).tap()
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 53.5503, longitude: 9.9930))
+        // Wie im Rundgang der früheren App: Karte an den eigenen Standort heften, dann Standort bewegen.
+        if knopf("Auf eigenen Standort anheften").waitForExistence(timeout: 3) { knopf("Auf eigenen Standort anheften").tap() }
+        sleep(2)
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 53.5512, longitude: 9.9951))
         sleep(3)
         XCTAssertTrue(knopf("A übernehmen").exists, "A-Position lässt sich übernehmen")
         XCTAssertTrue(knopf("Hinzufügen").exists, "Plus-Knopf ist da")
@@ -140,8 +144,13 @@ final class RundgangTest: XCTestCase {
             let feld = app.searchFields.firstMatch
             guard feld.waitForExistence(timeout: 3) else { XCTFail("Fehlt: Suchfeld"); break }
             feld.tap()
-            sleep(1)
-            feld.typeText(suche)
+            // Ohne Bildschirmtastatur schlägt Tippen hart fehl und beendet den Rundgang: dann nur vermerken.
+            guard app.keyboards.firstMatch.waitForExistence(timeout: 3) else {
+                XCTFail("Fehlt: Tastatur im Suchfeld")
+                if knopf("Schließen").exists { knopf("Schließen").tap() }
+                break
+            }
+            app.typeText(suche)
             sleep(1)
             // Treffer als Knopf oder Zelle (Label enthält den Suchtext)
             let p = NSPredicate(format: "label CONTAINS[c] %@", suche)

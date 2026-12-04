@@ -173,7 +173,8 @@ data class Platzierung(val zweck: Zweck, val punkte: List<GeoPunkt> = emptyList(
 
     val hinweis: String get() = when (val z = zweck) {
         is Zweck.Anlegen -> if (mehrpunkt) "${z.was.titel}: Punkte antippen (${punkte.size} gesetzt)"
-        else if (punkte.isEmpty()) "${z.was.titel}: Ort antippen" else "${z.was.titel}: Ort prüfen und bestätigen"
+        // Wie bisher bleibt der Hinweis gleich; nach dem Tippen kommt nur „Übernehmen“ dazu (anderer Ort: neu tippen).
+        else "${z.was.titel}: Ort antippen"
         is Zweck.Verschieben -> if (punkte.isEmpty()) "Neuen Ort antippen" else "Neuen Ort bestätigen"
         is Zweck.ZielOrt -> if (punkte.isEmpty()) "Standort des Ziels antippen" else "Standort bestätigen"
     }

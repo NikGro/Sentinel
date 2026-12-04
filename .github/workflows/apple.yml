@@ -40,6 +40,8 @@ jobs:
           GERAET=$(xcrun simctl list devices available | grep -m1 -o "iPhone 1[0-9][^(]*" | sed 's/ *$//')
           echo "GERAET=$GERAET" >> "$GITHUB_ENV"
           echo "Simulator: $GERAET"
+          # Bildschirmtastatur statt Hardware-Tastatur, sonst scheitert Tippen in Suchfelder im Rundgang.
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false || true
           set -o pipefail
           xcodebuild test -project Sentinel.xcodeproj -scheme Sentinel -destination "platform=iOS Simulator,name=$GERAET" \
             -only-testing:SentinelUITests/StartTest \
@@ -57,6 +59,7 @@ jobs:
             -resultBundlePath build/rundgang.xcresult CODE_SIGNING_ALLOWED=NO > rundgang.log 2>&1 || true
           grep -oE "(Fehlt: [^\"]*|XCTAssert[^:]*: [^\"]*failed[^\"]*- [^\"]*)" rundgang.log | sort -u | sed 's/^/PARITAET /' || true
           grep "KNOPFBAUM" rundgang.log | head -60 || true
+          grep -E "error: -\[|Test Case .*(failed|passed)" rundgang.log | cut -c1-400 | head -20 || true
           grep -q "\*\* TEST SUCCEEDED \*\*" rundgang.log
 
       - name: Bildschirmfotos
