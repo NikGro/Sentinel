@@ -108,3 +108,13 @@ class ZiellisteNachArtTest {
         assertEquals(listOf("Zielpersonen", "Zielobjekte"), de.nglab.sentinel.kern.lage.Zielverzeichnis.abschnitte(s, "muster").filter { it.ziele.isNotEmpty() }.map { it.titel })
     }
 }
+
+class ZielKurzangabenTest {
+    @Test
+    fun personWieFrueher() {
+        val lage = de.nglab.sentinel.kern.lage.Lage()
+        de.nglab.sentinel.kern.lage.Beispiellage.laden(lage, 1_700_000_000_000)
+        val z = lage.stand.value.ziele.getValue("t1").data
+        assertEquals(listOf("04.05.1990, 36 Jahre", "geb. in Hamburg", "deutsch"), de.nglab.sentinel.kern.lage.Zieleditor.kurzangaben(z, 2026, 12, 4))
+    }
+}

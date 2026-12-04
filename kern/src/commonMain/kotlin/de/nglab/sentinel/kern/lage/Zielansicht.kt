@@ -25,6 +25,26 @@ data class Zielfeld(
  * dieser Reihenfolge und liest bzw. schreibt über `wert` und `setzen`; so sind Felder und Begriffe überall gleich.
  */
 object Zieleditor {
+    fun artTitel(art: Zielart): String = when (art) {
+        Zielart.Person -> "Zielperson"
+        Zielart.Fahrzeug -> "Zielfahrzeug"
+        Zielart.Objekt -> "Zielobjekt"
+    }
+
+    /** Felder, die die Karte oben in der Zielansicht schon zeigt (dort nicht noch einmal). */
+    fun inKurzangaben(schluessel: String): Boolean = schluessel in setOf("vorname", "nachname", "geburtsdatum", "geburtsort", "staatsangehoerigkeit")
+
+    /** Kurzangaben neben dem Bild wie in der früheren App: „4.5.1990, 36 Jahre“, „geb. in Hamburg“, „deutsch“. */
+    fun kurzangaben(z: Ziel, jahr: Int, monat: Int, tag: Int): List<String> = when (z.art) {
+        Zielart.Person -> listOfNotNull(
+            z.geburtsdatum?.let { g -> wert(z, "geburtsdatum") + (alter(g, jahr, monat, tag)?.let { ", $it Jahre" } ?: "") },
+            z.geburtsort.takeIf { it.isNotBlank() }?.let { "geb. in $it" },
+            z.staatsangehoerigkeit.takeIf { it.isNotBlank() },
+        )
+        Zielart.Fahrzeug -> listOfNotNull(z.kennzeichen.takeIf { it.isNotBlank() })
+        Zielart.Objekt -> listOfNotNull(z.anschrift.takeIf { it.isNotBlank() })
+    }
+
     fun felder(art: Zielart): List<Zielfeld> = when (art) {
         Zielart.Person -> listOf(
             Zielfeld("vorname", "Vorname"),

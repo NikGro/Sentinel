@@ -24,6 +24,9 @@ struct Hauptansicht: View {
                     }, anlegen: { was in
                         auftrag = Anlegeauftrag(was: was)
                         tab = "lage"
+                    }, hinfuehren: { id in
+                        auftrag = Anlegeauftrag(ziel: NavizielObjekt(objekt: KartenObjekt(art: .ziel, id: id)))
+                        tab = "lage"
                     })
                 }
                 Tab("Kräfte", systemImage: "person.3", value: "kraefte") {
@@ -528,13 +531,18 @@ struct Lagebildschirm: View {
                     }, standortSetzen: {
                         zielansicht = nil
                         platzierung = Platzierung(zweck: PlatzierungZweckZielOrt(zielId: auswahl.id), punkte: [])
+                    }, hinfuehren: {
+                        zielansicht = nil
+                        hinfuehren(NavizielObjekt(objekt: KartenObjekt(art: .ziel, id: auswahl.id)))
                     })
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { zielansicht = nil } } }
                 }
             }
             .onChange(of: auftrag?.id, initial: true) {
                 guard let a = auftrag else { return }
                 auftrag = nil
-                anlegen(a.was)
+                if let was = a.was { anlegen(was) }
+                if let ziel = a.ziel { hinfuehren(ziel) }
             }
             .onChange(of: fokus?.id, initial: true) {
                 guard let f = fokus else { return }
@@ -549,7 +557,8 @@ struct Lagebildschirm: View {
 /// Anlegen, das ein anderer Tab anstößt (z. B. „+“ in den Zielen).
 struct Anlegeauftrag: Identifiable {
     let id = UUID()
-    let was: any Anlegbar
+    var was: (any Anlegbar)? = nil
+    var ziel: (any Naviziel)? = nil
 }
 
 struct ZielansichtAuswahl: Identifiable {
