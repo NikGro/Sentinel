@@ -106,14 +106,17 @@ enum Kartenbilder {
     }
 
     /// Eigener Standort wie bisher: blauer Kreis (32 pt) mit weißem Rand und Schatten, darin das Symbol der
-    /// Fortbewegung, darunter der eigene Name in einer kleinen Kapsel. Die Kreismitte liegt in der Bildmitte.
-    static func ichPunkt(symbol: String = "figure.walk", name: String = "") -> UIImage {
+    /// Fortbewegung, darunter Name und Straße in einer kleinen Kapsel. Die Kreismitte liegt in der Bildmitte.
+    static func ichPunkt(symbol: String = "figure.walk", name: String = "", strasse: String = "") -> UIImage {
         let kreis: CGFloat = 32
-        let schrift = UIFont.systemFont(ofSize: 11, weight: .bold)
-        let text = NSAttributedString(string: name, attributes: [.font: schrift, .foregroundColor: UIColor.label])
-        let g = name.isEmpty ? .zero : text.size()
-        let kapsel = CGSize(width: g.width + 10, height: g.height + 2)
-        let unten = name.isEmpty ? 3 : kapsel.height + 2
+        let stil = NSMutableParagraphStyle()
+        stil.alignment = .center
+        let zeilen = [name, strasse].filter { !$0.isEmpty }.joined(separator: "\n")
+        let text = NSAttributedString(string: zeilen, attributes: [.font: UIFont.systemFont(ofSize: 11, weight: .bold),
+                                                                  .foregroundColor: UIColor.label, .paragraphStyle: stil])
+        let g = zeilen.isEmpty ? .zero : text.boundingRect(with: CGSize(width: 200, height: 100), options: .usesLineFragmentOrigin, context: nil).size
+        let kapsel = CGSize(width: ceil(g.width) + 12, height: ceil(g.height) + 4)
+        let unten = zeilen.isEmpty ? 3 : kapsel.height + 2
         let breite = max(kreis + 6, kapsel.width + 2)
         let hoehe = (kreis / 2 + unten) * 2
         return UIGraphicsImageRenderer(size: CGSize(width: breite, height: hoehe)).image { k in
@@ -130,11 +133,11 @@ enum Kartenbilder {
             if let z = zeichen(symbol, groesse: 14, gewicht: .bold) {
                 z.draw(at: CGPoint(x: mitte.x - z.size.width / 2, y: mitte.y - z.size.height / 2))
             }
-            if !name.isEmpty {
+            if !zeilen.isEmpty {
                 let kr = CGRect(x: mitte.x - kapsel.width / 2, y: r.maxY + 2, width: kapsel.width, height: kapsel.height)
                 UIColor.systemBackground.withAlphaComponent(0.85).setFill()
-                UIBezierPath(roundedRect: kr, cornerRadius: kapsel.height / 2).fill()
-                text.draw(at: CGPoint(x: kr.minX + 5, y: kr.minY + 1))
+                UIBezierPath(roundedRect: kr, cornerRadius: min(9, kapsel.height / 2)).fill()
+                text.draw(with: kr.insetBy(dx: 6, dy: 2), options: .usesLineFragmentOrigin, context: nil)
             }
         }
     }

@@ -114,3 +114,25 @@ class Tempolimitabfrage {
         zuletztBei = null; zuletztMs = 0; kmh = null
     }
 }
+
+/**
+ * Straße am eigenen Standort für die Beschriftung unter dem eigenen Punkt (wie bisher „Name / Straße“). Fragt nach
+ * 40 m Bewegung neu, sonst höchstens jede Minute. `aktualisieren` meldet `true`, wenn sich der Name geändert hat.
+ */
+class Strassenabfrage {
+    private var zuletztBei: GeoPunkt? = null
+    private var zuletztMs = 0L
+    var strasse: String? = null
+        private set
+
+    suspend fun aktualisieren(api: Api, ort: GeoPunkt, jetztMs: Long): Boolean {
+        val weit = zuletztBei?.let { it.distanz(ort) > 40 } ?: true
+        if (!weit && jetztMs - zuletztMs < 60_000) return false
+        zuletztBei = ort
+        zuletztMs = jetztMs
+        val neu = runCatching { api.strasse(ort, null) }.getOrNull() ?: return false
+        val anders = neu != strasse
+        strasse = neu
+        return anders
+    }
+}

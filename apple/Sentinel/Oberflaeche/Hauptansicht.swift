@@ -108,6 +108,8 @@ struct Lagebildschirm: View {
     @State private var fahrzeugWahl = false
     @State private var tempolimitAbfrage = Tempolimitabfrage()
     @State private var tempolimitJetzt: Int?
+    @State private var strassenAbfrage = Strassenabfrage()
+    @State private var ichStrasse: String?
 
     private func hinfuehren(_ ziel: Naviziel) {
         let m = modell
@@ -484,7 +486,7 @@ struct Lagebildschirm: View {
                   spurenJson: { let _ = (spurenStand, verlaufStand); return modell.spuren.geoJson(stand: modell.stand, verlauf: verlauf) }(),
                   wegZeitJson: { let _ = flaechenStand; return flaechen.wegZeitGeoJson() }(),
                   bestreifungJson: { let _ = flaechenStand; return flaechen.bestreifungGeoJson(jetztMs: jetztMs) }(),
-                  ebenen: ebenen) {
+                  ebenen: ebenen, ichStrasse: ichStrasse) {
             if oepnvZweck != nil { oepnvAntippen($0) } else { auswahl = KartenObjektAuswahl(objekt: $0) }
         }
             .ignoresSafeArea()
@@ -565,6 +567,13 @@ struct Lagebildschirm: View {
                     }
                     .padding(.leading, 22)
                     .padding(.bottom, 8)
+                }
+            }
+            .task(id: modell.standort.aktuell?.timestamp) {
+                // Straße unter dem eigenen Punkt (wie bisher)
+                guard let o = modell.standort.aktuell, let api = modell.api else { return }
+                if (try? await strassenAbfrage.aktualisieren(api: api, ort: GeoPunkt(lat: o.coordinate.latitude, lon: o.coordinate.longitude), jetztMs: jetztMs))?.boolValue == true {
+                    ichStrasse = strassenAbfrage.strasse
                 }
             }
             .task(id: modell.standort.aktuell?.timestamp) {

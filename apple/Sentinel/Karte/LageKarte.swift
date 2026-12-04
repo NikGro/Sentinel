@@ -122,6 +122,8 @@ struct LageKarte: UIViewRepresentable {
     var wegZeitJson: String? = nil
     var bestreifungJson: String? = nil
     var ebenen: Kartenebenen = Kartenebenen.companion.standard
+    /// Straße am eigenen Standort (zweite Zeile unter dem eigenen Punkt).
+    var ichStrasse: String? = nil
     let beiAuswahl: (KartenObjekt) -> Void
     @Environment(\.colorScheme) private var farbschema
 
@@ -169,6 +171,7 @@ struct LageKarte: UIViewRepresentable {
         context.coordinator.spurenSetzen(spurenJson)
         context.coordinator.flaechenSetzen(wegZeit: wegZeitJson, bestreifung: bestreifungJson)
         context.coordinator.entwurf(platzierung)
+        context.coordinator.ichStrasse = ichStrasse
         _ = modell.oepnvVerbindung // neu zeichnen, wenn eine Verbindung gewählt wird
         context.coordinator.aktualisieren(stand: modell.stand, ort: modell.standort.aktuell)
     }
@@ -193,6 +196,7 @@ struct LageKarte: UIViewRepresentable {
         private var letzterStand: LageStand?
         /// Symbol und Name im Bild des eigenen Standorts (wie bisher: Fortbewegung und Beschriftung).
         private var ichBild = ""
+        var ichStrasse: String?
         private var letzterOrt: Date?
         private let rest = Routenrest()
         /// Querstraßen voraus als Sprechblasen an der Route (einmal je Strecke vom Server geladen).
@@ -296,9 +300,10 @@ struct LageKarte: UIViewRepresentable {
             if let ich = stand.ich?.data {
                 let symbol = ich.fortbewegung == .fahrzeug ? "car.fill" : (ich.fortbewegung == .oepnv ? "tram.fill" : "figure.walk")
                 let name = stand.beschriftung(f: ich)
-                if symbol + name != ichBild {
-                    ichBild = symbol + name
-                    stil.setImage(Kartenbilder.ichPunkt(symbol: symbol, name: name), forName: "ich-punkt")
+                let strasse = ichStrasse ?? ""
+                if symbol + name + strasse != ichBild {
+                    ichBild = symbol + name + strasse
+                    stil.setImage(Kartenbilder.ichPunkt(symbol: symbol, name: name, strasse: strasse), forName: "ich-punkt")
                 }
             }
             setzen(stil, Quellen.shared.ICH, szene.ich(p: punkt, richtung: richtung, darstellung: navi != nil ? "pfeil" : "punkt", mitA: stand.haeltA))
