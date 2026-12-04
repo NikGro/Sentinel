@@ -40,7 +40,7 @@ private const val LEER = """{"type":"FeatureCollection","features":[]}"""
 
 /** Antippbare Ebenen des gemeinsamen Stils, die oberste zuerst. */
 private val ANTIPPBAR = arrayOf(
-    "lage-cluster", "lage-symbole", "lage-symbole-zeichen", "lage-oepnv-fahrzeuge", "lage-halte",
+    "lage-cluster", "lage-symbole", "lage-symbole-zeichen", "lage-symbole-name", "lage-oepnv-fahrzeuge", "lage-halte",
     "lage-linien", "lage-oepnv-kante", "lage-spuren", "lage-standortspur", "lage-flaechen", "lage-oepnv-live-halte", "lage-standortspur-haeufigkeit", "lage-spuren-luecke",
 )
 

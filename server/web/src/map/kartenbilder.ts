@@ -67,6 +67,22 @@ function schild(farbe: string): Kartenbild {
   return bild(ctx, { stretchX: [[rand, w - rand]], stretchY: [[rand, h - rand]], content: [rand, rand, w - rand, h - rand] });
 }
 
+/** Kapsel hinter Namen auf der Karte (wie in den Apps): leicht durchscheinend, feiner Rand, in der Mitte dehnbar. */
+function etikett(farbe: string): Kartenbild {
+  const w = px(24);
+  const h = px(18);
+  const ctx = leinwand(w, h);
+  rundRechteck(ctx, px(0.5), px(0.5), w - px(1), h - px(1), px(8.5));
+  ctx.globalAlpha = 0.88;
+  ctx.fillStyle = farbe;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = px(0.5);
+  ctx.strokeStyle = 'rgba(0,0,0,0.12)';
+  ctx.stroke();
+  return bild(ctx, { stretchX: [[px(9), w - px(9)]], stretchY: [[px(8), h - px(8)]], content: [px(6), px(1), w - px(6), h - px(1)] });
+}
+
 /** Material-Symbol in Weiß (24er-Raster skaliert). */
 function zeichen(material: string, dp = 22, farbe = '#FFFFFF'): Kartenbild | null {
   const pfad = SYMBOLPFADE[material];
@@ -147,6 +163,7 @@ function ichPfeil(): Kartenbild {
 export function kartenbild(name: string): Kartenbild | null {
   if (name.startsWith('grund-')) return grund(name.slice(6));
   if (name.startsWith('schild-')) return schild(name.slice(7));
+  if (name.startsWith('etikett-')) return etikett(name.slice(8));
   if (name === 'sym-a') return grossesA();
   if (name.startsWith('sym-')) {
     const material = lagekern.symbolFuerBild(name);

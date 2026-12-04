@@ -49,6 +49,8 @@ export function lageEbenen(variante: Variante): Ebene[] {
   const dunkel = variante === 'dunkel';
   const halo = dunkel ? 'rgba(20,21,24,0.92)' : 'rgba(255,255,255,0.95)';
   const text = dunkel ? '#E6E6EB' : '#1C1C1E';
+  // Kapsel hinter Namen (Bild der Plattform, dehnbar): `etikett-#RRGGBB` in der Grundfarbe, leicht durchscheinend.
+  const etikett = dunkel ? 'etikett-#1C1C1E' : 'etikett-#FFFFFF';
   const weiss = '#FFFFFF';
   return [
     // Weg-Zeit-Flächen (zu Fuß grün, Kfz rot, ÖPNV blau)
@@ -278,20 +280,32 @@ export function lageEbenen(variante: Variante): Ebene[] {
         'icon-ignore-placement': true,
         'icon-offset': ['get', 'versatz'],
         'symbol-sort-key': ['get', 'rang'],
+      },
+      paint: { 'icon-opacity': ['case', ['get', 'veraltet'], 0.55, 1] },
+    },
+    // Name unter dem Symbol in einer hellen (bzw. dunklen) Kapsel wie in der bisherigen App; bei Platzmangel entfällt
+    // nur der Name, nie das Symbol.
+    {
+      id: 'lage-symbole-name',
+      type: 'symbol',
+      source: 's-symbole',
+      filter: ['all', ['!', ['has', 'point_count']], ['!=', ['get', 'titel'], '']],
+      layout: {
+        'icon-image': etikett,
+        'icon-text-fit': 'both',
+        'icon-text-fit-padding': [1, 6, 1, 6],
+        'symbol-sort-key': ['get', 'rang'],
         'text-field': ['get', 'titel'],
         'text-font': SCHRIFT_FETT,
-        'text-size': 12,
+        'text-size': 11,
         'text-anchor': 'top',
         // Versatz in Schrifthöhen (aufgefächerte Symbole: Name wandert mit dem Symbol).
         'text-offset': ['get', 'textversatz'],
-        'text-optional': true,
         'text-max-width': 9,
       },
       paint: {
         'icon-opacity': ['case', ['get', 'veraltet'], 0.55, 1],
         'text-color': text,
-        'text-halo-color': halo,
-        'text-halo-width': 1.6,
         'text-opacity': ['case', ['get', 'veraltet'], 0.6, 1],
       },
     },

@@ -7,6 +7,7 @@ enum Kartenbilder {
     static func bild(_ name: String) -> UIImage? {
         if name.hasPrefix("grund-") { return grund(farbe(String(name.dropFirst(6)))) }
         if name.hasPrefix("schild-") { return schild(farbe(String(name.dropFirst(7)))) }
+        if name.hasPrefix("etikett-") { return etikett(farbe(String(name.dropFirst(8)))) }
         if name == "sym-a" { return grossesA() }
         if name.hasPrefix("sym-") {
             guard let symbol = Symbol.entries.first(where: { $0.bildname == name }) else { return nil }
@@ -56,6 +57,21 @@ enum Kartenbilder {
             UIBezierPath(roundedRect: r.insetBy(dx: 1.5, dy: 1.5), cornerRadius: 4).fill()
         }
         return bild.resizableImage(withCapInsets: UIEdgeInsets(top: 6, left: 6, bottom: 6, right: 6), resizingMode: .stretch)
+    }
+
+    /// Kapsel hinter Namen auf der Karte (wie `.thinMaterial` der bisherigen App): leicht durchscheinend, feiner Rand,
+    /// in der Mitte dehnbar.
+    private static func etikett(_ f: UIColor) -> UIImage {
+        let bild = UIGraphicsImageRenderer(size: CGSize(width: 24, height: 18)).image { _ in
+            let r = CGRect(x: 0.5, y: 0.5, width: 23, height: 17)
+            f.withAlphaComponent(0.88).setFill()
+            UIBezierPath(roundedRect: r, cornerRadius: 8.5).fill()
+            UIColor.black.withAlphaComponent(0.12).setStroke()
+            let rand = UIBezierPath(roundedRect: r, cornerRadius: 8.5)
+            rand.lineWidth = 0.5
+            rand.stroke()
+        }
+        return bild.resizableImage(withCapInsets: UIEdgeInsets(top: 8, left: 9, bottom: 8, right: 9), resizingMode: .stretch)
     }
 
     static func zeichen(_ sf: String, groesse: CGFloat, gewicht: UIImage.SymbolWeight = .semibold, farbe: UIColor = .white) -> UIImage? {

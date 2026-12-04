@@ -174,7 +174,7 @@ export function createMapLibreBackend(container: HTMLElement, scheme: ColorSchem
   });
 
   // Antippen von Lage-Objekten (gleiche Ebenen wie in den Apps): Schlüssel „art:kennung“ an die Kommandozentrale.
-  const ANTIPPBAR = ['lage-cluster', 'lage-symbole', 'lage-symbole-zeichen', 'lage-oepnv-fahrzeuge', 'lage-oepnv-live-halte', 'lage-halte', 'lage-linien', 'lage-oepnv-kante', 'lage-flaechen'];
+  const ANTIPPBAR = ['lage-cluster', 'lage-symbole', 'lage-symbole-zeichen', 'lage-symbole-name', 'lage-oepnv-fahrzeuge', 'lage-oepnv-live-halte', 'lage-halte', 'lage-linien', 'lage-oepnv-kante', 'lage-flaechen'];
   let objektKlick: ((treffer: string[], point: GeoPoint) => void) | null = null;
   map.on('click', (event) => {
     const vorhanden = ANTIPPBAR.filter((id) => map.getLayer(id));

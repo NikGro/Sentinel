@@ -107,6 +107,16 @@ object Kartenbilder {
                     org.maplibre.android.maps.ImageContent(rand, rand, b.width - rand, b.height - rand),
                 )
             }
+            name.startsWith("etikett-") -> {
+                val b = etikett(farbe(name.removePrefix("etikett-")))
+                val rand = px(9f)
+                style.addImage(
+                    name, b,
+                    listOf(org.maplibre.android.maps.ImageStretches(rand, b.width - rand)),
+                    listOf(org.maplibre.android.maps.ImageStretches(px(8f), b.height - px(8f))),
+                    org.maplibre.android.maps.ImageContent(px(6f), px(1f), b.width - px(6f), b.height - px(1f)),
+                )
+            }
             name == "sym-a" -> style.addImage(name, grossesA())
             name.startsWith("sym-") -> Symbol.entries.firstOrNull { it.bildname == name }?.let { style.addImage(name, zeichen(it.bild(), 15f, Color.WHITE)) }
             name == "zeichen-a" -> style.addImage(name, buchstabeA())
@@ -131,6 +141,18 @@ object Kartenbilder {
         c.drawRoundRect(r, px(7f), px(7f), flaeche)
         val rand = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = px(2.5f) }
         c.drawRoundRect(r, px(7f), px(7f), rand)
+        return b
+    }
+
+    /** Kapsel hinter Namen auf der Karte (wie auf iOS): leicht durchscheinend, feiner Rand, in der Mitte dehnbar. */
+    private fun etikett(f: Int): Bitmap {
+        val w = px(24f).toInt()
+        val h = px(18f).toInt()
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        val r = RectF(px(0.5f), px(0.5f), w - px(0.5f), h - px(0.5f))
+        c.drawRoundRect(r, px(8.5f), px(8.5f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(224, Color.red(f), Color.green(f), Color.blue(f)) })
+        c.drawRoundRect(r, px(8.5f), px(8.5f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(31, 0, 0, 0); style = Paint.Style.STROKE; strokeWidth = px(0.5f) })
         return b
     }
 
