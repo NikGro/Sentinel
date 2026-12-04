@@ -18,7 +18,7 @@ struct Zielliste: View {
         let stand = modell.stand
         let abschnitte = Zielverzeichnis.shared.abschnitte(stand: stand, suche: suche)
         NavigationStack {
-            List(selection: $auswahl) {
+            List(selection: bearbeitungsmodus.isEditing ? $auswahl : nil) {
                 ForEach(Array(abschnitte.enumerated()), id: \.offset) { _, a in
                     Section {
                         if a.ziele.isEmpty { Text(a.leer).foregroundStyle(.secondary) }
