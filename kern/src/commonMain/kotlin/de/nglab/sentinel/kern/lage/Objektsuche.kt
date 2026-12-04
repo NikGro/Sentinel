@@ -1,7 +1,13 @@
 package de.nglab.sentinel.kern.lage
 
+import de.nglab.sentinel.kern.karte.Formen
 import de.nglab.sentinel.kern.karte.KartenObjekt
 import de.nglab.sentinel.kern.karte.Objektart
+import de.nglab.sentinel.kern.karte.Symbol
+import de.nglab.sentinel.kern.modell.Form
+import de.nglab.sentinel.kern.modell.Fortbewegung
+import de.nglab.sentinel.kern.modell.Zielart
+import de.nglab.sentinel.kern.navi.Naviziel
 import de.nglab.sentinel.kern.modell.GeoPunkt
 import de.nglab.sentinel.kern.oepnv.OepnvSimulation
 
@@ -45,5 +51,91 @@ object Objektsuche {
             ergebnis += Objekttreffer(KartenObjekt(Objektart.Markierung, m.id), stand.ortung(d, jetztMs), d.titel, "Markierung", live)
         }
         return ergebnis.take(hoechstens)
+    }
+}
+
+/** Eintrag der Liste „Zu Objekten navigieren“. */
+data class Objekteintrag(
+    val ziel: Naviziel,
+    val titel: String,
+    val untertitel: String,
+    val symbol: Symbol,
+    val live: Boolean,
+    /** Entfernung vom eigenen Standort in Metern, wenn bekannt. */
+    val meter: Double?,
+)
+
+data class Objektabschnitt(val titel: String, val eintraege: List<Objekteintrag>, val fusszeile: String? = null)
+
+/**
+ * Liste „Zu Objekten navigieren“ (iOS, Android gleich): oben die A-Position und, wenn die A Bus oder Bahn fährt,
+ * „Zur Linie der A“; darunter Kräfte, Ziele, Fahndungsräume und Marker, jeweils nach Entfernung.
+ */
+object Objektliste {
+    const val TITEL = "Zu Objekten navigieren"
+    const val ZUR_A = "Zur A-Position"
+    const val ZUR_LINIE_DER_A = "Zur Linie der A: nächste Haltestelle"
+    const val A_FUSSZEILE = "Wechselt die A, führt die Route automatisch zur neuen A."
+
+    fun abschnitte(stand: LageStand, jetztMs: Long, ich: GeoPunkt?, filter: String = ""): List<Objektabschnitt> {
+        val f = filter.trim().lowercase()
+        fun passt(vararg t: String) = f.isEmpty() || t.any { it.lowercase().contains(f) }
+        fun meter(p: GeoPunkt?) = if (p != null && ich != null) ich.distanz(p) else null
+        fun frisch(ts: Long?) = ts != null && jetztMs - ts <= Objektsuche.LIVE_MS
+        val ergebnis = ArrayList<Objektabschnitt>()
+        val a = stand.aHalter
+        if (a != null && !stand.haeltA && passt(ZUR_A, a.data.spitzname)) {
+            val eintraege = arrayListOf(Objekteintrag(Naviziel.APosition, ZUR_A, "${a.data.spitzname}, ${stand.fortbewegungText(a.data)}",
+                Symbol.Mensch, true, meter(stand.aPosition?.punkt)))
+            if (stand.aImOepnv) {
+                val linie = a.data.oepnv
+                val naechster = stand.einsatz.ueberschlagen.naechste.firstOrNull()?.name
+                val hinweis = listOfNotNull(linie?.let { "${it.linie} Richtung ${it.richtung}" }, naechster?.let { "nächster Halt $it" }).joinToString(", ")
+                eintraege += Objekteintrag(Naviziel.Ueberschlagend(Naviziel.APosition), ZUR_LINIE_DER_A, hinweis,
+                    Symbol.Bahn, true, null)
+            }
+            ergebnis += Objektabschnitt("", eintraege, A_FUSSZEILE)
+        }
+        fun ziel(art: Objektart, id: String) = Naviziel.Objekt(KartenObjekt(art, id))
+        val kraefte = ArrayList<Objekteintrag>()
+        for (k in stand.aktiveKraefte) if (k.id != stand.ichId && stand.fahrzeugVon(k.data) == null && passt(k.data.spitzname)) {
+            val pos = stand.positionen[k.id]
+            kraefte += Objekteintrag(ziel(Objektart.Kraft, k.id), k.data.spitzname, stand.fortbewegungText(k.data),
+                when (k.data.fortbewegung) { Fortbewegung.Fahrzeug -> Symbol.Fahrzeug; Fortbewegung.Oepnv -> Symbol.Oepnv; else -> Symbol.Fuss },
+                stand.istOnline(k.id) && frisch(pos?.ts), meter(pos?.punkt))
+        }
+        for (v in stand.fahrzeugeSortiert) if (stand.imEinsatz(v)) {
+            val o = stand.ortung(v) ?: continue
+            val besatzung = stand.insassen(v.id).joinToString(", ") { it.data.spitzname }
+            if (!passt(v.data.funkrufname, besatzung)) continue
+            kraefte += Objekteintrag(ziel(Objektart.Fahrzeug, v.id), v.data.funkrufname, besatzung.ifEmpty { v.data.bezeichnung },
+                Symbol.Fahrzeug, o.herkunft != Herkunft.Abgestellt && frisch(o.zeitMs), meter(o.punkt))
+        }
+        val ziele = ArrayList<Objekteintrag>()
+        for (z in stand.zieleSortiert) if (stand.zielSichtbar(z.id) && passt(z.data.anzeigename, z.data.kennzeichen)) {
+            val o = stand.ortung(z, jetztMs, 0) ?: continue
+            val (art, sym) = when (z.data.art) {
+                Zielart.Person -> "Zielperson" to Symbol.Person
+                Zielart.Fahrzeug -> "Zielfahrzeug" to Symbol.Zielfahrzeug
+                Zielart.Objekt -> "Zielobjekt" to Symbol.Objekt
+            }
+            ziele += Objekteintrag(ziel(Objektart.Ziel, z.id), z.data.anzeigename, art, sym,
+                o.herkunft !in setOf(Herkunft.Hand, Herkunft.Abgestellt) && frisch(o.zeitMs), meter(o.punkt))
+        }
+        val marker = ArrayList<Objekteintrag>()
+        for (m in stand.sichtbareMarkierungen(jetztMs)) {
+            val d = m.data
+            if (d.typ != Form.Fahndungsraum && d.typ != Form.Marker || d.abgelaufen(jetztMs)) continue
+            val art = Formen.titel(d.typ)
+            val titel = d.titel.ifBlank { art }
+            if (!passt(titel)) continue
+            marker += Objekteintrag(ziel(Objektart.Markierung, m.id), titel, art, Formen.symbol(d.typ),
+                d.trackerId != null && frisch(stand.trackerPositionen[d.trackerId]?.ts), meter(stand.ortung(d, jetztMs)))
+        }
+        val reihenfolge = compareBy<Objekteintrag> { it.meter ?: Double.MAX_VALUE }
+        if (kraefte.isNotEmpty()) ergebnis += Objektabschnitt("Kräfte", kraefte.sortedWith(reihenfolge))
+        if (ziele.isNotEmpty()) ergebnis += Objektabschnitt("Ziele", ziele.sortedWith(reihenfolge))
+        if (marker.isNotEmpty()) ergebnis += Objektabschnitt("Fahndungsräume und Marker", marker.sortedWith(reihenfolge))
+        return ergebnis
     }
 }

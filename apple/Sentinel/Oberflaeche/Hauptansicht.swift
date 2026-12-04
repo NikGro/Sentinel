@@ -86,6 +86,10 @@ struct Lagebildschirm: View {
     @State private var neuesZiel: NeuesZielAuswahl?
     @State private var sonderrechte = false
     @State private var lageUebersicht = false
+    @State private var objekteOffen = false
+    /// Höhe der oberen Leisten; die Knopfspalte beginnt darunter.
+    @State private var obenHoehe: CGFloat = Mass.knopf
+    @State private var fahrzeugWahl = false
     @State private var tempolimitAbfrage = Tempolimitabfrage()
     @State private var tempolimitJetzt: Int?
 
@@ -167,6 +171,36 @@ struct Lagebildschirm: View {
         ergebnis(p.bestaetigen(jetztMs: jetztMs, ebene: Sonderbereich.shared.zielEbene(stand: stand, b: modell.bereich), markierung: m, ziel: z))
     }
 
+    /// Knöpfe am rechten Rand: SOS, Standort/Kompass, Kartenstil, Ebenen, A-Position zeigen, Hinzufügen.
+    private var knopfspalte: some View {
+        VStack(spacing: Mass.abstand) {
+            if modell.einsatzbetrieb { SosKnopf() }
+            GlassEffectContainer(spacing: Mass.abstand) {
+                VStack(spacing: Mass.abstand) {
+                    KompassKnopf(angeheftet: steuerung.anheftung != .frei, richtung: steuerung.richtung) {
+                        steuerung.anheftenUmschalten(ort: modell.standort.aktuell)
+                    }
+                    KartenstilKnopf(ebenen: $ebenen)
+                    Rundknopf(titel: "Ebenen", symbol: "square.3.layers.3d") { ebenenWahl = true }
+                    if modell.einsatzbetrieb, let a = modell.stand.aPosition, !modell.stand.haeltA {
+                        Button { steuerung.zeigen(a.punkt, zoom: 17) } label: {
+                            ASymbol(groesse: 26).frame(width: Mass.knopf, height: Mass.knopf).contentShape(.circle)
+                        }
+                        .buttonStyle(.plain)
+                        .glassEffect(.regular.interactive(), in: .circle)
+                        .accessibilityLabel("A-Position zeigen")
+                    }
+                    Rundknopf(titel: "Hinzufügen", symbol: "plus", hervorgehoben: true) {
+                        plusOrt = nil
+                        plus = true
+                    }
+                }
+            }
+        }
+        .padding(.trailing, Mass.rand)
+        .padding(.top, obenHoehe + Mass.abstand)
+    }
+
     var body: some View {
         LageKarte(modell: modell, steuerung: steuerung, platzierung: platzierung, beiTipp: { punkt in
                 if platzierung != nil { platzierung = platzierung?.tippen(p: punkt); return }
@@ -202,16 +236,8 @@ struct Lagebildschirm: View {
                         modell.dauerhaftOffen = false
                     }
                 }
-                HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass")
-                    Text("Suchen oder navigieren").foregroundStyle(.secondary)
-                    Spacer()
-                }
-                .padding(.horizontal, 18)
-                .frame(height: 44)
-                .glassEffect(.regular.interactive(), in: .capsule)
-                .padding(.horizontal, 22)
-                .onTapGesture { sucht = true }
+                Suchleiste(suchen: { sucht = true }, objekte: modell.einsatzbetrieb ? { objekteOffen = true } : nil)
+                    .padding(.horizontal, Mass.rand)
                 if let l = linienFilter {
                     Button {
                         live.linienFilter = nil
@@ -245,6 +271,7 @@ struct Lagebildschirm: View {
                     .accessibilityIdentifier("Notrufleiste")
                 }
               }
+              .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { obenHoehe = $0 }
             }
             .overlay(alignment: .bottomLeading) {
                 // Tempo und Tempolimit (in Bewegung, auch ohne Navigation)
@@ -274,25 +301,7 @@ struct Lagebildschirm: View {
             }
             .sheet(isPresented: $lageUebersicht) { LageUebersicht().presentationDetents([.medium, .large]) }
             .overlay(alignment: .topTrailing) {
-                VStack(spacing: 8) {
-                    if modell.einsatzbetrieb { SosKnopf() }
-                    GlassEffectContainer(spacing: 8) {
-                        VStack(spacing: 8) {
-                            // Standort und Kompass in einem Knopf: heftet an (Fahrtrichtung), erneut Norden oben.
-                            Kartenknopf(symbol: steuerung.anheftung == .frei ? "location" : (steuerung.anheftung == .norden ? "location.north.fill" : "location.fill"),
-                                        titel: "Standort und Kompass", aktiv: steuerung.anheftung != .frei) {
-                                steuerung.anheftenUmschalten(ort: modell.standort.aktuell)
-                            }
-                            Kartenknopf(symbol: "square.3.layers.3d", titel: "Ebenen", aktiv: ebenen.veraendert) { ebenenWahl = true }
-                            Kartenknopf(symbol: "plus", titel: "Hinzufügen", hervorgehoben: true) {
-                                plusOrt = nil
-                                plus = true
-                            }
-                        }
-                    }
-                }
-                .padding(.trailing, 22)
-                .padding(.top, 60)
+                if modell.navigator.stand == nil { knopfspalte }
             }
             .safeAreaInset(edge: .bottom) {
                 Group {
@@ -319,22 +328,32 @@ struct Lagebildschirm: View {
                            mitVerbindung: modell.oepnvVerbindung != nil,
                            ueberschlagHinweis: Ueberschlag.shared.hinweis(stand: modell.stand), beenden: naviBeenden)
                     } else {
-                        VStack(spacing: 8) {
-                            if modell.einsatzbetrieb { HStack(spacing: 8) {
-                                AKnopf()
-                                Fortbewegungswahl {
+                        VStack(spacing: Mass.abstand) {
+                            if modell.einsatzbetrieb, platzierung == nil { HStack(spacing: Mass.abstand) {
+                                Fortbewegungswahl { art in
+                                    if art == .fahrzeug { fahrzeugWahl = true; return }
                                     // ÖPNV braucht eine Fahrt: Live-Ansicht einschalten, Fahrzeug antippen, „Selbst einsteigen“
-                                    ebenen = ebenen.mit(schluessel: "oepnvLive", an: true)
-                                    modell.zeigeHinweis("ÖPNV-Fahrzeug antippen, dann „Details“ und „Selbst einsteigen“.")
+                                    if let fahrt = modell.stand.ich?.data.oepnv {
+                                        _ = modell.lage.fortbewegungSetzen(art: .oepnv, fahrzeugId: nil, oepnv: fahrt)
+                                    } else {
+                                        ebenen = ebenen.mit(schluessel: "oepnvLive", an: true)
+                                        modell.zeigeHinweis("ÖPNV-Fahrzeug antippen, dann „Details“ und „Selbst einsteigen“.")
+                                    }
                                 }
+                                AKnopf()
+                                ZurAKnopf { hinfuehren(NavizielAPosition.shared) }
                             } }
-                            Lageleiste().onTapGesture { lageUebersicht = true }
+                            if modell.einsatzbetrieb { Lageleiste { lageUebersicht = true } }
                         }
                     }
                 }
-                .padding(.horizontal, 22)
-                .padding(.bottom, 4)
+                .padding(.horizontal, Mass.rand)
+                .padding(.bottom, Mass.abstand)
             }
+            .sheet(isPresented: $objekteOffen) {
+                ObjektlisteAnsicht { hinfuehren($0) }.presentationDetents([.fraction(0.94)])
+            }
+            .sheet(isPresented: $fahrzeugWahl) { FahrzeugWaehlen().presentationDetents([.medium, .large]) }
             .sheet(isPresented: $sucht) {
                 Suche(live: liveAn ? live : nil) { ergebnis in
                     switch ergebnis {
@@ -425,7 +444,7 @@ struct Lagebildschirm: View {
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             }
             .sheet(isPresented: $plus, onDismiss: { if platzierung == nil && editor == nil && neuesZiel == nil { plusOrt = nil; steuerung.markieren(nil) } }) {
-                PlusMenue(dauerhaftBearbeiten: modell.bereich.name == "Lage" ? { plus = false; modell.dauerhaftOffen = true } : nil) { anlegen($0) }
+                PlusMenue(paket: modell.stand.istPaketbereich, orte: modell.bereich == .dauerhafteOrte, dauerhaftBearbeiten: modell.bereich.name == "Lage" ? { plus = false; modell.dauerhaftOffen = true } : nil) { anlegen($0) }
                     .presentationDetents([.medium, .large])
             }
             .sheet(item: $editor) { b in
@@ -515,8 +534,9 @@ struct Lagebildschirm: View {
                             }
                         }
                     }
-                    .navigationTitle("Ebenen")
+                    .navigationTitle("Kartenebenen")
                     .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { ebenenWahl = false } } }
                 }
                 .presentationDetents([.medium, .large])
             }
@@ -575,92 +595,6 @@ struct OrtAuswahl: Identifiable {
 struct KartenObjektAuswahl: Identifiable {
     let objekt: KartenObjekt
     var id: String { objekt.schluessel }
-}
-
-private struct Kartenknopf: View {
-    let symbol: String
-    let titel: String
-    var aktiv = false
-    var hervorgehoben = false
-    let aktion: () -> Void
-
-    var body: some View {
-        Button(action: aktion) {
-            Image(systemName: symbol)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(hervorgehoben || aktiv ? .white : .primary)
-                .frame(width: 44, height: 44)
-                .contentShape(.circle)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(hervorgehoben || aktiv ? .regular.tint(.accentColor).interactive() : .regular.interactive(), in: .circle)
-        .accessibilityLabel(titel)
-    }
-}
-
-private struct AKnopf: View {
-    @Environment(AppModell.self) private var modell
-
-    var body: some View {
-        let stand = modell.stand
-        Button {
-            if stand.haeltA { _ = modell.lage.aFreigeben() } else { _ = modell.lage.aUebernehmen() }
-        } label: {
-            Text(stand.haeltA ? "A abgeben" : (stand.aHalter.map { "A: \($0.data.spitzname)" } ?? "A übernehmen"))
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
-                .frame(maxWidth: .infinity)
-                .frame(height: 44)
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(stand.haeltA ? .white : .primary)
-        .glassEffect(stand.haeltA ? .regular.tint(.red).interactive() : .regular.interactive(), in: .capsule)
-    }
-}
-
-private struct Fortbewegungswahl: View {
-    @Environment(AppModell.self) private var modell
-    var oepnvOhneFahrt: () -> Void = {}
-
-    var body: some View {
-        let aktuell = modell.stand.ich?.data.fortbewegung ?? .fuss
-        let ich = modell.stand.ich?.data
-        Picker("Fortbewegung", selection: Binding(get: { aktuell }, set: { art in
-            switch art {
-            case .oepnv:
-                if let fahrt = ich?.oepnv { _ = modell.lage.fortbewegungSetzen(art: art, fahrzeugId: nil, oepnv: fahrt) } else { oepnvOhneFahrt() }
-            case .fahrzeug:
-                // Im Kräfte-Tab unter „Mein Fahrzeug“ gewählt; ohne Wahl das erste im Einsatz
-                let id = ich?.fahrzeugId ?? Kraefteansicht.shared.waehlbareFahrzeuge(stand: modell.stand).first?.id
-                _ = modell.lage.fortbewegungSetzen(art: art, fahrzeugId: id, oepnv: nil)
-            default:
-                _ = modell.lage.fortbewegungSetzen(art: art, fahrzeugId: nil, oepnv: nil)
-            }
-        })) {
-            Image(systemName: "figure.walk").tag(Fortbewegung.fuss)
-            Image(systemName: "car.fill").tag(Fortbewegung.fahrzeug)
-            Image(systemName: "tram.fill").tag(Fortbewegung.oepnv)
-        }
-        .pickerStyle(.segmented)
-        .frame(height: 44)
-    }
-}
-
-private struct Lageleiste: View {
-    @Environment(AppModell.self) private var modell
-
-    var body: some View {
-        let stand = modell.stand
-        HStack(spacing: 12) {
-            Text(stand.einsatz.funkkanal.map { "Kanal \($0)" } ?? "Kein Kanal").font(.subheadline.weight(.semibold))
-            Text(stand.aktuelleInstanz?.data.name ?? "").foregroundStyle(.secondary).lineLimit(1)
-            Spacer()
-            if let a = stand.aHalter { Text("A: \(a.data.spitzname)").foregroundStyle(.red).font(.subheadline.weight(.semibold)) }
-        }
-        .padding(.horizontal, 16)
-        .frame(height: 44)
-        .glassEffect(.regular, in: .capsule)
-    }
 }
 
 /// Kurzübersicht eines angetippten Objekts: Inhalt aus dem Kern (gleich wie auf Android), Aktionen als Knöpfe.

@@ -75,3 +75,21 @@ class BeispiellageTest {
         assertEquals("Adler", s.aHalter?.data?.spitzname)
     }
 }
+
+class ObjektlisteTest {
+    @Test
+    fun aZuerstMitLinieDerADannKraefteZieleMarker() {
+        val lage = de.nglab.sentinel.kern.lage.Lage()
+        val jetzt = 1_700_000_000_000
+        de.nglab.sentinel.kern.lage.Beispiellage.laden(lage, jetzt)
+        val ich = de.nglab.sentinel.kern.modell.GeoPunkt(53.5499, 9.9951)
+        val l = de.nglab.sentinel.kern.lage.Objektliste.abschnitte(lage.stand.value, jetzt, ich)
+        assertEquals(listOf("", "Kräfte", "Ziele", "Fahndungsräume und Marker"), l.map { it.titel })
+        assertEquals(listOf("Zur A-Position", "Zur Linie der A: nächste Haltestelle"), l[0].eintraege.map { it.titel })
+        assertTrue(l[1].eintraege.any { it.titel == "P 35/24" })
+        assertTrue(l[2].eintraege.any { it.titel == "Max Mustermann" })
+        assertEquals(listOf("Letzte Sichtung", "Treffpunkt").sorted(), l[3].eintraege.map { it.titel }.sorted())
+        val gefiltert = de.nglab.sentinel.kern.lage.Objektliste.abschnitte(lage.stand.value, jetzt, ich, "muster")
+        assertEquals(listOf("Ziele"), gefiltert.map { it.titel })
+    }
+}

@@ -18,6 +18,8 @@ final class KartenSteuerung {
     @ObservationIgnored fileprivate var gesteAktiv = false
     /// Angeheftet (für den Standort-/Kompassknopf).
     private(set) var anheftung: Anheftung = .frei
+    /// Ausrichtung der Karte in ganzen Grad (für die Kompassrose).
+    fileprivate(set) var richtung: Double = 0
 
     /// Standort-/Kompassknopf: heftet an (Fahrtrichtung), erneut getippt Norden oben, dann wieder Fahrtrichtung.
     func anheftenUmschalten(ort: CLLocation?) {
@@ -242,6 +244,7 @@ struct LageKarte: UIViewRepresentable {
         }
 
         func mapView(_ mapView: MLNMapView, regionIsChangingWith reason: MLNCameraChangeReason) {
+            if let steuerung, steuerung.richtung != mapView.direction.rounded() { steuerung.richtung = mapView.direction.rounded() }
             guard let steuerung, steuerung.gesteAktiv, let start = startMitte else { return }
             let p = mapView.convert(start, toPointTo: mapView)
             let mitte = CGPoint(x: mapView.bounds.midX, y: mapView.bounds.midY)
@@ -258,6 +261,7 @@ struct LageKarte: UIViewRepresentable {
         }
 
         func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
+            if let steuerung, steuerung.richtung != mapView.direction.rounded() { steuerung.richtung = mapView.direction.rounded() }
             beiKameraRuhe()
             let neu = mapView.zoomLevel
             // Auffächern nur bei merklicher Änderung neu berechnen.

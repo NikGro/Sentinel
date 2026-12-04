@@ -55,6 +55,18 @@ sealed interface Anlegbar {
             Form.Marker, Form.Text, Form.Fahndungsraum, Form.Kreis, Form.Linie, Form.Pfeil, Form.Flaeche, Form.Haltestellen, Form.Geofence,
         ).map { NeueForm(it) } + OepnvStrecke + Standortspur
         val alle: List<Anlegbar> = ziele + markierungen
+
+        /**
+         * Gruppen im Plus-Menü wie in der früheren iOS-App (gleich auf allen Plattformen). `paket`: ohne
+         * Fahndungswerkzeuge; `orte` (dauerhafte Orte): nur Markierungen.
+         */
+        fun gruppen(paket: Boolean = false, orte: Boolean = false): List<Pair<String, List<Anlegbar>>> = listOfNotNull(
+            ("Fahndung" to listOf(Form.Fahndungsraum, Form.Haltestellen, Form.Geofence).map { NeueForm(it) }).takeIf { !paket && !orte },
+            ("ÖPNV" to listOf<Anlegbar>(OepnvStrecke)).takeIf { !orte },
+            ("Ziele" to ziele).takeIf { !orte },
+            "Markierung" to listOf(Form.Marker, Form.Text, Form.Linie, Form.Pfeil, Form.Flaeche, Form.Kreis).map { NeueForm(it) },
+            ("Auswertung" to listOf<Anlegbar>(Standortspur)).takeIf { !paket && !orte },
+        )
     }
 }
 
@@ -66,7 +78,7 @@ object Formen {
         Form.Linie -> "Linie"
         Form.Flaeche -> "Fläche"
         Form.Kreis -> "Kreis"
-        Form.Fahndungsraum -> "Sichtung"
+        Form.Fahndungsraum -> "Fahndungsraum"
         Form.Haltestellen -> "Haltestellen im Umkreis"
         Form.OepnvLinie -> "ÖPNV-Strecke"
         Form.OepnvFahrzeug -> "ÖPNV-Fahrzeug"

@@ -85,7 +85,7 @@ fun hexFarbe(hex: String): Color = runCatching { Color(android.graphics.Color.pa
 fun PlusMenue(dauerhaftBearbeiten: (() -> Unit)? = null, waehlen: (Anlegbar) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Hinzufügen", style = MaterialTheme.typography.titleLarge)
-        for ((titel, eintraege) in listOf("Ziel" to Anlegbar.ziele, "Markierung" to Anlegbar.markierungen)) {
+        for ((titel, eintraege) in Anlegbar.gruppen()) {
             Text(titel, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), maxItemsInEachRow = 4) {
                 for (e in eintraege) Anlegekachel(e, Modifier.weight(1f)) { waehlen(e) }

@@ -14,56 +14,60 @@ extension Color {
 
 /// Plus-Menü: Ziele und Markierungen anlegen, gleiche Reihenfolge und Begriffe wie auf Android (aus dem Kern).
 struct PlusMenue: View {
+    var paket = false
+    var orte = false
     var dauerhaftBearbeiten: (() -> Void)? = nil
     let waehlen: (Anlegbar) -> Void
+    @Environment(\.dismiss) private var schliessen
 
     var body: some View {
+        // Kacheln nach Gruppen wie in der früheren App (Fahndung, ÖPNV, Ziele, Markierung, Auswertung).
+        let gruppen = AnlegbarCompanion.shared.gruppen(paket: paket, orte: orte)
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    abschnitt("Ziel", AnlegbarCompanion.shared.ziele)
-                    abschnitt("Markierung", AnlegbarCompanion.shared.markierungen)
+                VStack(alignment: .leading, spacing: 18) {
+                    ForEach(gruppen.indices, id: \.self) { i in
+                        abschnitt((gruppen[i].first as String?) ?? "", (gruppen[i].second as? [Anlegbar]) ?? [])
+                    }
                     if let dauerhaftBearbeiten {
                         Button("Dauerhafte Orte bearbeiten", systemImage: "mappin.and.ellipse", action: dauerhaftBearbeiten)
                             .buttonStyle(.glass)
                             .frame(maxWidth: .infinity)
                     }
                 }
-                .padding(20)
+                .padding(16)
             }
             .navigationTitle("Hinzufügen")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { schliessen() } } }
         }
     }
 
     private func abschnitt(_ titel: String, _ eintraege: [Anlegbar]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
             Text(titel).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 16) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 10)], spacing: 10) {
                 ForEach(eintraege.indices, id: \.self) { i in
                     let e = eintraege[i]
                     Button { waehlen(e) } label: {
-                        VStack(spacing: 6) {
-                            Image(systemName: e.symbol.sf)
-                                .font(.system(size: 20, weight: .semibold))
-                                .foregroundStyle(farbe(e))
-                                .frame(width: 52, height: 52)
-                                .background(farbe(e).opacity(0.18), in: .circle)
-                            Text(e.titel).font(.caption).multilineTextAlignment(.center).lineLimit(2).foregroundStyle(.primary)
+                        VStack(spacing: 8) {
+                            Image(systemName: e.symbol.sf).font(.system(size: 24, weight: .semibold)).frame(height: 30)
+                            Text(e.titel)
+                                .font(.caption.weight(.semibold))
+                                .multilineTextAlignment(.center)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.85)
                         }
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, minHeight: 86)
+                        .contentShape(.rect(cornerRadius: 18))
                     }
                     .buttonStyle(.plain)
+                    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 18))
+                    .accessibilityLabel(e.titel)
                     .accessibilityIdentifier("Anlegen \(e.titel)")
                 }
             }
         }
-    }
-
-    private func farbe(_ e: Anlegbar) -> Color {
-        if let f = e as? AnlegbarNeueForm { return Color(hex: Formen.shared.farbe(f: f.form)) }
-        if e is AnlegbarOepnvStrecke, let hex = Formen.shared.farbe(a: e) { return Color(hex: hex) }
-        return .ziele
     }
 }
 
@@ -75,33 +79,18 @@ struct Platzierungsleiste: View {
     let fertig: () -> Void
 
     var body: some View {
-        HStack(spacing: 6) {
-            Button(action: abbrechen) {
-                Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 40, height: 40)
-            }
-            .accessibilityLabel("Abbrechen")
-            Text(p.hinweis).font(.subheadline.weight(.semibold)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+        // Wie die frühere App: Hinweis, „Übernehmen“ sobald ein Ort gesetzt ist, bei Linien und Flächen „Fertig“.
+        Hinweisleiste(hinweis: p.hinweis, uebernehmen: !p.mehrpunkt && p.kannBestaetigen ? fertig : nil, abbrechen: abbrechen) {
             if p.mehrpunkt {
-                Button(action: zuruecknehmen) {
-                    Image(systemName: "arrow.uturn.backward").font(.body.weight(.semibold)).frame(width: 40, height: 40)
-                }
-                .disabled(!p.kannZuruecknehmen)
-                .accessibilityLabel("Letzten Punkt entfernen")
+                Button("Letzten Punkt entfernen", systemImage: "arrow.uturn.backward", action: zuruecknehmen)
+                    .labelStyle(.iconOnly)
+                    .disabled(!p.kannZuruecknehmen)
+                Button("Fertig", action: fertig)
+                    .fontWeight(.semibold)
+                    .disabled(!p.kannBestaetigen)
             }
-            Button(p.mehrpunkt ? "Fertig" : "Bestätigen", action: fertig)
-                .font(.subheadline.weight(.bold))
-                .padding(.horizontal, 14)
-                .frame(height: 36)
-                .foregroundStyle(Color.setzen)
-                .background(.black, in: .capsule)
-                .disabled(!p.kannBestaetigen)
-                .opacity(p.kannBestaetigen ? 1 : 0.4)
         }
-        .foregroundStyle(.black)
-        .padding(.horizontal, 8)
-        .frame(minHeight: 52)
-        .glassEffect(.regular.tint(.setzen), in: .capsule)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Mass.rand)
         .accessibilityIdentifier("Platzierungsleiste")
     }
 }

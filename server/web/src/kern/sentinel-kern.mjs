@@ -364,7 +364,7 @@ class Formen {
         tmp = 'Kreis';
         break;
       case 5:
-        tmp = 'Sichtung';
+        tmp = 'Fahndungsraum';
         break;
       case 6:
         tmp = 'Haltestellen im Umkreis';
