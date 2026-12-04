@@ -1,5 +1,9 @@
 package de.nglab.sentinel.ui
 
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+
 import de.nglab.sentinel.kern.karte.Anlegbar
 import de.nglab.sentinel.kern.modell.Zielart
 import androidx.compose.material3.Surface
@@ -297,12 +301,12 @@ fun Zielansicht(modell: AppModell, stand: LageStand, id: String, zurueck: () -> 
             // Standort mit Quelle
             Feldtitel("Standort")
             val quellen = Zieleditor.quellen(z)
-            if (quellen.size > 1) androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            if (quellen.size > 1) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 quellen.forEachIndexed { i, q ->
-                    androidx.compose.material3.SegmentedButton(
+                    SegmentedButton(
                         selected = z.gewaehlteQuelle == q,
                         onClick = { modell.lage.setzen(Art.Ziel, id, Zieleditor.mitQuelle(z, q, z.trackerId ?: stand.tracker.keys.firstOrNull())) },
-                        shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, quellen.size),
+                        shape = SegmentedButtonDefaults.itemShape(i, quellen.size),
                     ) { Text(Zieleditor.quelleTitel(q), maxLines = 1) }
                 }
             }
