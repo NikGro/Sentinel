@@ -333,4 +333,35 @@ object Einsteigen {
     /** Zielperson an das Fahrzeug binden (rückt mit, Symbol am Fahrzeug). */
     fun zielBinden(z: de.nglab.sentinel.kern.modell.Ziel, markierungId: String): de.nglab.sentinel.kern.modell.Ziel =
         z.copy(bindung = de.nglab.sentinel.kern.modell.Bindung(de.nglab.sentinel.kern.modell.BindungsArt.Oepnv, markierungId))
+
+    /**
+     * Zielperson in diese Fahrt einsteigen lassen: an das schon übernommene Fahrzeug der Fahrt binden, sonst das
+     * Fahrzeug (mit den gewählten Teilen) anlegen. `false`, wenn die Person oder die Fahrt nicht passt.
+     */
+    fun zielEinsteigen(lage: de.nglab.sentinel.kern.lage.Lage, stand: de.nglab.sentinel.kern.lage.LageStand, f: Fahrt, zielId: String,
+                       strecke: Boolean = false, halte: Boolean = false, jetztMs: Long): Boolean {
+        val z = stand.ziele[zielId]?.data ?: return false
+        val fahrzeugId = vorhandenesFahrzeug(stand, f.tripId) ?: run {
+            val m = OepnvLive.alsStrecke(f, fahrzeug = true, strecke = strecke, halte = halte, jetztMs = jetztMs) ?: return false
+            de.nglab.sentinel.kern.lage.Lage.neueId().also { lage.markierungSichern(m, it) }
+        }
+        return lage.setzen(de.nglab.sentinel.kern.modell.Art.Ziel, zielId, zielBinden(z, fahrzeugId))
+    }
+}
+
+/**
+ * Wozu die ÖPNV-Karte geöffnet ist (wie in der früheren App): Fahrzeug, Strecke oder Haltestellen übernehmen
+ * (Plus-Menü), selbst einsteigen (Fortbewegung ÖPNV) oder eine Zielperson einsteigen lassen (Zielansicht, Unterwegs).
+ */
+sealed interface OepnvZweck {
+    val hinweis: String
+    data object Uebernehmen : OepnvZweck { override val hinweis get() = "Fahrzeug oder Haltestelle antippen" }
+    data object Einsteigen : OepnvZweck { override val hinweis get() = "Fahrzeug antippen, in das Sie einsteigen" }
+    data class Zielperson(val zielId: String) : OepnvZweck { override val hinweis get() = "Fahrzeug antippen, in das die Person einsteigt" }
+
+    companion object {
+        /** Teile, die beim Übernehmen bzw. Einsteigen zusätzlich auf die Lagekarte kommen (früher Pillen). */
+        val teile = listOf("fahrzeug" to "Fahrzeug", "strecke" to "Strecke", "halte" to "Haltestellen")
+        const val QUELLE = "Daten: Transitous · DELFI u. a. · Echtzeit, wo verfügbar"
+    }
 }

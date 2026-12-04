@@ -93,6 +93,18 @@ final class RundgangTest: XCTestCase {
             sleep(1)
         }
 
+        // ÖPNV-Karte wie früher: Plus-Menü „ÖPNV“, gelbe Leiste mit X, Suche nach Linie oder Haltestelle
+        if tippe(knopf("Hinzufügen"), "Hinzufügen"), tippe(knopf("ÖPNV"), "ÖPNV im Plus-Menü") {
+            if app.otherElements["OepnvLeiste"].waitForExistence(timeout: 3) || text("Fahrzeug oder Haltestelle antippen").exists {
+                sleep(2)
+                bild("02a-oepnv-karte")
+                knopf("Abbrechen").tap()
+            } else {
+                XCTFail("Fehlt: ÖPNV-Karte (Hinweisleiste)")
+            }
+            sleep(1)
+        }
+
         if tippe(knopf("Zu Objekten navigieren"), "Zu Objekten navigieren") {
             XCTAssertTrue(text("Zur A-Position").waitForExistence(timeout: 5), "A-Position steht oben in der Objektliste")
             XCTAssertTrue(text("Zur Linie der A: nächste Haltestelle").exists, "Überschlagen wird angeboten, wenn die A im ÖPNV fährt")

@@ -9,6 +9,8 @@ struct Zielliste: View {
     /// Neues Ziel: weiter auf der Karte (Ort antippen).
     var anlegen: (Anlegbar) -> Void = { _ in }
     var hinfuehren: (String) -> Void = { _ in }
+    /// Zielperson auf der ÖPNV-Karte in ein Fahrzeug einsteigen lassen.
+    var oepnvEinsteigen: (String) -> Void = { _ in }
     @State private var suche = ""
     @State private var auswahl = Set<String>()
     @State private var bearbeitungsmodus: EditMode = .inactive
@@ -85,7 +87,7 @@ struct Zielliste: View {
                 }
             }
             .navigationDestination(for: String.self) { id in
-                Zielansicht(id: id, aufKarte: { aufKarte(KartenObjekt(art: .ziel, id: id)) }, hinfuehren: { hinfuehren(id) })
+                Zielansicht(id: id, aufKarte: { aufKarte(KartenObjekt(art: .ziel, id: id)) }, hinfuehren: { hinfuehren(id) }, oepnvEinsteigen: { oepnvEinsteigen(id) })
             }
             .sheet(item: $gruppe) { b in
                 GruppeBearbeiten(bearbeitung: b) { neueId in
@@ -216,6 +218,7 @@ struct Zielansicht: View {
     let aufKarte: () -> Void
     var standortSetzen: (() -> Void)?
     var hinfuehren: (() -> Void)?
+    var oepnvEinsteigen: (() -> Void)?
     @State private var bearbeiten = false
 
     private var jetzt: Int64 { Int64(Date.now.timeIntervalSince1970 * 1000) }
@@ -225,7 +228,7 @@ struct Zielansicht: View {
         if let v = modell.stand.ziele[id] {
             List {
                 kopf(v)
-                unterwegs()
+                unterwegs(v.data)
                 karte(v.data)
                 angaben(v.data)
                 beziehungen()
@@ -293,21 +296,24 @@ struct Zielansicht: View {
         _ = modell.lage.setzen(art: .ziel, id: id, daten: neu)
     }
 
-    @ViewBuilder private func unterwegs() -> some View {
+    @ViewBuilder private func unterwegs(_ z: Ziel) -> some View {
         let bindungen = Zieleditor.shared.bindungsziele(stand: modell.stand, zielId: id)
-        if bindungen.count > 1 {
+        let oepnv: (() -> Void)? = z.art == .person ? oepnvEinsteigen : nil
+        if bindungen.count > 1 || oepnv != nil {
             let auswahl = Binding<String>(get: { Zieleditor.shared.aktuelleBindung(stand: modell.stand, zielId: id)?.schluessel ?? "" }, set: { binden($0) })
             Section("Unterwegs") {
-                if bindungen.count <= 4 {
+                if bindungen.count > 4 {
+                    Picker("Unterwegs", selection: auswahl) {
+                        ForEach(bindungen, id: \.schluessel) { b in Text(b.titel).tag(b.schluessel) }
+                    }
+                } else if bindungen.count > 1 {
                     Picker("Unterwegs", selection: auswahl) {
                         ForEach(bindungen, id: \.schluessel) { b in Text(b.titel).tag(b.schluessel) }
                     }
                     .pickerStyle(.segmented)
-                } else {
-                    Picker("Unterwegs", selection: auswahl) {
-                        ForEach(bindungen, id: \.schluessel) { b in Text(b.titel).tag(b.schluessel) }
-                    }
                 }
+                // Wie früher: Fahrt auf der ÖPNV-Karte wählen, das Fahrzeug kommt in die Lage.
+                if let oepnv { Button("In Bus oder Bahn einsteigen lassen", systemImage: "tram.fill", action: oepnv) }
             }
         }
     }

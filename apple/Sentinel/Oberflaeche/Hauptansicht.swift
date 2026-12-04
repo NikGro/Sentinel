@@ -27,6 +27,9 @@ struct Hauptansicht: View {
                     }, hinfuehren: { id in
                         auftrag = Anlegeauftrag(ziel: NavizielObjekt(objekt: KartenObjekt(art: .ziel, id: id)))
                         tab = "lage"
+                    }, oepnvEinsteigen: { id in
+                        auftrag = Anlegeauftrag(oepnv: OepnvZweckZielperson(zielId: id))
+                        tab = "lage"
                     })
                 }
                 Tab("Kräfte", systemImage: "person.3", value: "kraefte") {
@@ -62,6 +65,9 @@ struct Lagebildschirm: View {
     @State private var linienFilter: String?
     @State private var liveAnstoss = 0
     @State private var fahrtAnsicht: ZielansichtAuswahl?
+    /// ÖPNV-Karte (wie früher eine Ansicht über der Lagekarte): Zweck, solange offen; Live-Ebene davor.
+    @State private var oepnvZweck: (any OepnvZweck)?
+    @State private var liveVorher = false
     @State private var abfahrtenHalt: LiveHaltAuswahl?
     // Verlauf und Spur-Markierungen
     @State private var verlauf: Verlauf?
@@ -152,11 +158,9 @@ struct Lagebildschirm: View {
             return
         }
         if was is AnlegbarOepnvStrecke {
-            let nahe = plusOrt ?? modell.standort.aktuell.map { GeoPunkt(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude) }
+            oepnvKarteOeffnen(OepnvZweckUebernehmen.shared, bei: plusOrt)
             plusOrt = nil
             steuerung.markieren(nil)
-            let ebene = Sonderbereich.shared.zielEbene(stand: modell.stand, b: modell.bereich)
-            nachSchliessen { strecke = StreckenAuswahl(nahe: nahe, ebene: ebene) }
             return
         }
         let ort = plusOrt
@@ -180,6 +184,46 @@ struct Lagebildschirm: View {
         ergebnis(p.bestaetigen(jetztMs: jetztMs, ebene: Sonderbereich.shared.zielEbene(stand: stand, b: modell.bereich), markierung: m, ziel: z))
     }
 
+    private func oepnvKarteOeffnen(_ zweck: any OepnvZweck, bei ort: GeoPunkt? = nil) {
+        if oepnvZweck == nil { liveVorher = ebenen.oepnvLive }
+        ebenen = ebenen.mit(schluessel: "oepnvLive", an: true)
+        oepnvZweck = zweck
+        if let ort { steuerung.zeigen(ort, zoom: 15) }
+    }
+
+    private func oepnvKarteSchliessen() {
+        guard oepnvZweck != nil else { return }
+        oepnvZweck = nil
+        if !liveVorher { ebenen = ebenen.mit(schluessel: "oepnvLive", an: false) }
+    }
+
+    /// Auf der ÖPNV-Karte öffnet ein Fahrzeug die Fahrt, eine Haltestelle die Abfahrten (nur beim Übernehmen).
+    private func oepnvAntippen(_ o: KartenObjekt) {
+        switch o.art.schluessel {
+        case "live": fahrtAnsicht = ZielansichtAuswahl(id: o.id)
+        case "livehalt": if oepnvZweck is OepnvZweckUebernehmen, let h = live.halt(stopId: o.id) { abfahrtenHalt = LiveHaltAuswahl(halt: h) }
+        default: break
+        }
+    }
+
+    private var oepnvLeiste: some View {
+        let zweck = oepnvZweck
+        return Hinweisleiste(hinweis: zweck?.hinweis ?? "", uebernehmen: nil, abbrechen: { oepnvKarteSchliessen() }) {
+            if zweck is OepnvZweckUebernehmen {
+                // Strecke nach Fahrplan (Linie, Abschnitt, Takt) statt eines fahrenden Fahrzeugs.
+                Button("Strecke nach Fahrplan", systemImage: "calendar.badge.clock") {
+                    let mitte = steuerung.ausschnitt().map { GeoPunkt(lat: ($0.sued + $0.nord) / 2, lon: ($0.west + $0.ost) / 2) }
+                    let ebene = Sonderbereich.shared.zielEbene(stand: modell.stand, b: modell.bereich)
+                    oepnvKarteSchliessen()
+                    strecke = StreckenAuswahl(nahe: mitte, ebene: ebene)
+                }
+                .labelStyle(.iconOnly)
+            }
+        }
+        .padding(.horizontal, Mass.rand)
+        .accessibilityIdentifier("OepnvLeiste")
+    }
+
     private func linieZeigen(_ name: String) {
         live.linienFilter = name
         linienFilter = name
@@ -198,8 +242,7 @@ struct Lagebildschirm: View {
         if let fahrt = modell.stand.ich?.data.oepnv {
             _ = modell.lage.fortbewegungSetzen(art: .oepnv, fahrzeugId: nil, oepnv: fahrt)
         } else {
-            ebenen = ebenen.mit(schluessel: "oepnvLive", an: true)
-            modell.zeigeHinweis("ÖPNV-Fahrzeug antippen, dann „Details“ und „Selbst einsteigen“.")
+            oepnvKarteOeffnen(OepnvZweckEinsteigen.shared)
         }
     }
 
@@ -248,13 +291,13 @@ struct Lagebildschirm: View {
     }
 
     private func suchergebnis(_ ergebnis: Suchergebnis) {
-        // Beim Setzen eines Orts führt die Suche nur die Karte dorthin; gesetzt wird per Antippen.
-        if platzierung != nil {
+        // Beim Setzen eines Orts und auf der ÖPNV-Karte führt die Suche nur die Karte dorthin (Linien filtern).
+        if platzierung != nil || oepnvZweck != nil {
             switch ergebnis {
             case .ort(let treffer): steuerung.zeigen(treffer.punkt, zoom: 17)
             case .halt(let h): steuerung.zeigen(h.punkt, zoom: 17)
             case .objekt(_, let punkt): if let punkt { steuerung.zeigen(punkt, zoom: 17) }
-            case .linie: break
+            case .linie(let name): linieZeigen(name)
             }
             return
         }
@@ -305,7 +348,15 @@ struct Lagebildschirm: View {
     }
 
     @ViewBuilder private var untereLeiste: some View {
-        if let v = verlauf {
+        if oepnvZweck != nil {
+            Text(OepnvZweckCompanion.shared.QUELLE)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .glassEffect(.regular, in: .capsule)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else if let v = verlauf {
             verlaufLeiste(v)
         } else if let n = modell.navigator.stand {
             naviLeiste(n)
@@ -375,9 +426,11 @@ struct Lagebildschirm: View {
                     KompassKnopf(angeheftet: steuerung.anheftung != .frei, richtung: steuerung.richtung) {
                         steuerung.anheftenUmschalten(ort: modell.standort.aktuell)
                     }
+                    if oepnvZweck == nil {
                     KartenstilKnopf(ebenen: $ebenen)
                     Rundknopf(titel: "Ebenen", symbol: "square.3.layers.3d") { ebenenWahl = true }
-                    if modell.einsatzbetrieb, let a = modell.stand.aPosition, !modell.stand.haeltA {
+                    }
+                    if oepnvZweck == nil, modell.einsatzbetrieb, let a = modell.stand.aPosition, !modell.stand.haeltA {
                         Button { steuerung.zeigen(a.punkt, zoom: 17) } label: {
                             ASymbol(groesse: 26).frame(width: Mass.knopf, height: Mass.knopf).contentShape(.circle)
                         }
@@ -385,9 +438,11 @@ struct Lagebildschirm: View {
                         .glassEffect(.regular.interactive(), in: .circle)
                         .accessibilityLabel("A-Position zeigen")
                     }
-                    Rundknopf(titel: "Hinzufügen", symbol: "plus", hervorgehoben: true) {
-                        plusOrt = nil
-                        plus = true
+                    if oepnvZweck == nil {
+                        Rundknopf(titel: "Hinzufügen", symbol: "plus", hervorgehoben: true) {
+                            plusOrt = nil
+                            plus = true
+                        }
                     }
                 }
             }
@@ -415,13 +470,17 @@ struct Lagebildschirm: View {
                   wegZeitJson: { let _ = flaechenStand; return flaechen.wegZeitGeoJson() }(),
                   bestreifungJson: { let _ = flaechenStand; return flaechen.bestreifungGeoJson(jetztMs: jetztMs) }(),
                   ebenen: ebenen) {
-            auswahl = KartenObjektAuswahl(objekt: $0)
+            if oepnvZweck != nil { oepnvAntippen($0) } else { auswahl = KartenObjektAuswahl(objekt: $0) }
         }
             .ignoresSafeArea()
             .safeAreaInset(edge: .top) {
               VStack(spacing: 8) {
                 if let n = modell.navigator.stand, platzierung == nil {
                     NaviLeisteOben(n: n)
+                } else if oepnvZweck != nil {
+                    Suchleiste(titel: "Linie oder Haltestelle suchen", suchen: { sucht = true }, objekte: nil)
+                        .padding(.horizontal, Mass.rand)
+                    oepnvLeiste
                 } else if let p = platzierung {
                     Suchleiste(titel: "Ort oder Adresse suchen", suchen: { sucht = true }, objekte: nil)
                         .padding(.horizontal, Mass.rand)
@@ -435,7 +494,8 @@ struct Lagebildschirm: View {
                 }
                 Suchleiste(suchen: { sucht = true }, objekte: modell.einsatzbetrieb ? { objekteOffen = true } : nil)
                     .padding(.horizontal, Mass.rand)
-                if let l = linienFilter {
+                }
+                if let l = linienFilter, platzierung == nil {
                     Button {
                         live.linienFilter = nil
                         linienFilter = nil
@@ -449,7 +509,6 @@ struct Lagebildschirm: View {
                     .buttonStyle(.plain)
                     .glassEffect(.regular.interactive(), in: .capsule)
                     .accessibilityHint("Filter aufheben")
-                }
                 }
                 // Notruf-Leiste (rot), solange ein Notruf läuft: wer, und direkt hinführen
                 if let notruf = modell.stand.fremderNotruf, platzierung == nil {
@@ -542,9 +601,9 @@ struct Lagebildschirm: View {
             .sheet(item: $neuesZiel) { n in
                 ZielAnlegen(ziel: n.ziel)
             }
-            .sheet(item: $fahrtAnsicht) { f in FahrtAnsicht(tripId: f.id) }
+            .sheet(item: $fahrtAnsicht) { f in FahrtAnsicht(tripId: f.id, zweck: oepnvZweck) { oepnvKarteSchliessen() } }
             .sheet(item: $abfahrtenHalt) { h in
-                AbfahrtenAnsicht(halt: h.halt) { trip in
+                AbfahrtenAnsicht(halt: h.halt, fertig: { oepnvKarteSchliessen() }) { trip in
                     abfahrtenHalt = nil
                     nachSchliessen { fahrtAnsicht = ZielansichtAuswahl(id: trip) }
                 }
@@ -604,6 +663,10 @@ struct Lagebildschirm: View {
                     }, hinfuehren: {
                         zielansicht = nil
                         hinfuehren(NavizielObjekt(objekt: KartenObjekt(art: .ziel, id: auswahl.id)))
+                    }, oepnvEinsteigen: {
+                        zielansicht = nil
+                        let info = Kurzinfo.companion.fuer(stand: modell.stand, objekt: KartenObjekt(art: .ziel, id: auswahl.id), jetztMs: jetztMs, ich: nil)
+                        oepnvKarteOeffnen(OepnvZweckZielperson(zielId: auswahl.id), bei: info?.ort)
                     })
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { zielansicht = nil } } }
                 }
@@ -613,6 +676,10 @@ struct Lagebildschirm: View {
                 auftrag = nil
                 if let was = a.was { anlegen(was) }
                 if let ziel = a.ziel { hinfuehren(ziel) }
+                if let z = a.oepnv {
+                    let info = (z as? OepnvZweckZielperson).flatMap { Kurzinfo.companion.fuer(stand: modell.stand, objekt: KartenObjekt(art: .ziel, id: $0.zielId), jetztMs: jetztMs, ich: nil) }
+                    oepnvKarteOeffnen(z, bei: info?.ort)
+                }
             }
             .onChange(of: fokus?.id, initial: true) {
                 guard let f = fokus else { return }
@@ -629,6 +696,7 @@ struct Anlegeauftrag: Identifiable {
     let id = UUID()
     var was: (any Anlegbar)? = nil
     var ziel: (any Naviziel)? = nil
+    var oepnv: (any OepnvZweck)? = nil
 }
 
 struct ZielansichtAuswahl: Identifiable {

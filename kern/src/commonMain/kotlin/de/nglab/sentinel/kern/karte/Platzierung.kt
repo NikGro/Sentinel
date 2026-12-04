@@ -42,9 +42,12 @@ sealed interface Anlegbar {
         override val symbol: Symbol get() = Symbol.Verlauf
     }
 
-    /** Linie aus dem eigenen Bereich als Strecke mit Fahrzeug(en) anlegen (Editor statt Platzieren; `Streckeneditor`). */
+    /**
+     * ÖPNV-Karte (wie in der früheren App): Fahrzeug, Strecke oder Haltestellen live wählen und übernehmen; von dort
+     * auch eine Strecke nach Fahrplan (`Streckeneditor`).
+     */
     data object OepnvStrecke : Anlegbar {
-        override val titel: String get() = "ÖPNV-Strecke"
+        override val titel: String get() = "ÖPNV"
         override val symbol: Symbol get() = Symbol.Bahn
     }
 
