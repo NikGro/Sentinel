@@ -1,5 +1,7 @@
 package de.nglab.sentinel.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -177,7 +179,14 @@ fun Suche(modell: AppModell, stand: LageStand, live: de.nglab.sentinel.kern.oepn
 /** Kennzeichen „live“ für bewegte Treffer (Position wird laufend nachgeführt). */
 @Composable
 fun LiveKennzeichen() {
-    androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0xFF34C759), contentColor = androidx.compose.ui.graphics.Color.White, shape = androidx.compose.foundation.shape.RoundedCornerShape(6.dp)) {
-        Text(Objektsuche.LIVE_TEXT, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+    // Wie auf iOS: grüner Punkt und „live“ in grüner Schrift auf zart grüner Kapsel.
+    val gruen = androidx.compose.ui.graphics.Color(0xFF34C759)
+    androidx.compose.foundation.layout.Row(
+        Modifier.background(gruen.copy(alpha = 0.12f), androidx.compose.foundation.shape.CircleShape).padding(horizontal = 6.dp, vertical = 2.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+    ) {
+        androidx.compose.foundation.layout.Box(Modifier.size(6.dp).background(gruen, androidx.compose.foundation.shape.CircleShape))
+        Text(Objektsuche.LIVE_TEXT, style = MaterialTheme.typography.labelSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = gruen)
     }
 }

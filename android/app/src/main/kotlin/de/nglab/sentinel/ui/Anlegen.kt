@@ -119,13 +119,23 @@ private fun Anlegekachel(e: Anlegbar, modifier: Modifier, aktion: () -> Unit) {
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier.heightIn(min = 86.dp).testTag(e.titel),
     ) {
-        Column(
-            Modifier.padding(vertical = 12.dp, horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(e.symbol.bild(), null, tint = farbe, modifier = Modifier.size(28.dp))
-            Text(e.titel, style = MaterialTheme.typography.labelMedium, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        androidx.compose.foundation.layout.Box {
+            Column(
+                Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(e.symbol.bild(), null, tint = farbe, modifier = Modifier.size(28.dp))
+                Text(e.titel, style = MaterialTheme.typography.labelMedium, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+            // Wie auf iOS: Ziele mit dynamischer Standortquelle (Person, Fahrzeug) tragen das Funksymbol.
+            if (e is Anlegbar.NeuesZiel && e.art != de.nglab.sentinel.kern.modell.Zielart.Objekt) {
+                Icon(
+                    androidx.compose.material.icons.Icons.Filled.SettingsInputAntenna, null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(14.dp),
+                )
+            }
         }
     }
 }

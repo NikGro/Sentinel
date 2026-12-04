@@ -339,6 +339,30 @@ fun LageKarte(
     var querStand by remember { mutableStateOf(0) }
     LaunchedEffect(navi?.route) { val api = modell.api ?: return@LaunchedEffect; if (querstrassen.aktualisieren(api, navi?.route ?: emptyList())) querStand++ }
     val verbindung by modell.oepnvVerbindung.collectAsStateWithLifecycle()
+    // Straße unter dem eigenen Standort (wie auf iOS): nach 40 m oder 60 s neu abfragen.
+    val strassenAbfrage = remember { de.nglab.sentinel.kern.navi.Strassenabfrage() }
+    var ichStrasse by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(ort) {
+        val api = modell.api ?: return@LaunchedEffect
+        val o = ort ?: return@LaunchedEffect
+        if (runCatching { strassenAbfrage.aktualisieren(api, GeoPunkt(o.lat, o.lon), System.currentTimeMillis()) }.getOrDefault(false)) ichStrasse = strassenAbfrage.strasse
+    }
+    var ichBild by remember { mutableStateOf("") }
+    LaunchedEffect(style, stand.ich, ichStrasse, dunkel) {
+        val s = style ?: return@LaunchedEffect
+        val ich = stand.ich?.data ?: return@LaunchedEffect
+        val symbol = when (ich.fortbewegung) {
+            de.nglab.sentinel.kern.modell.Fortbewegung.Fahrzeug -> androidx.compose.material.icons.Icons.Filled.DirectionsCar
+            de.nglab.sentinel.kern.modell.Fortbewegung.Oepnv -> androidx.compose.material.icons.Icons.Filled.Tram
+            else -> androidx.compose.material.icons.Icons.Filled.DirectionsWalk
+        }
+        val name = stand.beschriftung(ich)
+        val schluessel = "${ich.fortbewegung}|$name|${ichStrasse.orEmpty()}|$dunkel|${s.hashCode()}"
+        if (schluessel != ichBild) {
+            ichBild = schluessel
+            s.addImage("ich-punkt", Kartenbilder.ichPunkt(symbol, name, ichStrasse.orEmpty(), dunkel))
+        }
+    }
     LaunchedEffect(style, ort, stand.haeltA, navi, querStand, verbindung) {
         val s = style ?: return@LaunchedEffect
         val o = ort

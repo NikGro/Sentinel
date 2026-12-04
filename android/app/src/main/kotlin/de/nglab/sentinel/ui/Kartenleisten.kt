@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.LastPage
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DirectionsCar
@@ -337,15 +338,29 @@ fun ObjektlisteAnsicht(modell: AppModell, stand: LageStand, schliessen: () -> Un
 private fun Objektzeile(e: Objekteintrag, a: Boolean, aktion: () -> Unit) {
     ListItem(
         modifier = Modifier.clickable(onClick = aktion).testTag(e.titel),
-        leadingContent = { if (a) ASymbol(40) else Icon(e.symbol.bild(), null, tint = MaterialTheme.colorScheme.primary) },
+        leadingContent = {
+            when {
+                a -> ASymbol(40)
+                // Wie auf iOS: Überschlagen als blauer Kreis mit Pfeil zur Linie.
+                e.ziel is Naviziel.Ueberschlagend -> Box(
+                    Modifier.size(30.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center,
+                ) { Icon(Icons.AutoMirrored.Filled.LastPage, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp)) }
+                else -> Icon(e.symbol.bild(), null, tint = MaterialTheme.colorScheme.primary)
+            }
+        },
         headlineContent = {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(e.titel, fontWeight = if (a || e.ziel is Naviziel.Ueberschlagend) FontWeight.SemiBold else FontWeight.Normal)
-                if (e.live) LiveKennzeichen()
+                if (e.live && a) LiveKennzeichen()
             }
         },
         supportingContent = textZeile(e.untertitel),
-        trailingContent = textZeile(e.meter?.let { Format.entfernung(it) }),
+        trailingContent = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (e.live && !a) LiveKennzeichen()
+                e.meter?.let { Text(Format.entfernung(it), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        },
     )
 }
 

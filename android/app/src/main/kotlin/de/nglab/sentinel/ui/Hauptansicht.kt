@@ -391,7 +391,15 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
             )
         }
 
-        navi?.let { n -> if (platzierung == null) NaviLeisteOben(n) }
+        navi?.let { n ->
+            if (platzierung == null) {
+                val hier by modell.ort.collectAsStateWithLifecycle()
+                val luftlinie = hier?.let { o ->
+                    de.nglab.sentinel.kern.navi.Navizielaufloesung.aufloesen(n.ziel, stand, System.currentTimeMillis())?.let { GeoPunkt(o.lat, o.lon).distanz(it.punkt) }
+                }
+                NaviLeisteOben(n, luftlinie)
+            }
+        }
         if (platzierung == null && navi == null) Sonderbereich.leiste(stand, sonderbereich)?.let { text ->
             Bereichsleiste(text, Sonderbereich.hinweis(sonderbereich)) {
                 if (sonderbereich == de.nglab.sentinel.kern.lage.Bereich.Paket) modell.lage.instanzWechseln(Sonderbereich.zurueck(stand, modell.vorherigeInstanz))
@@ -430,30 +438,31 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
         }
 
         // Rechts: SOS, Kompass, Kartenstil, Ebenen, A-Position zeigen, Hinzufügen
-        if (navi == null) Column(
-            Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 72.dp, end = Mass.rand),
+        // Wie auf iOS: Die Knopfspalte bleibt auch in der Navigation; in der ÖPNV-Karte und beim Platzieren nur SOS und Kompass.
+        val voll = oepnvZweck == null && platzierung == null
+        Column(
+            Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = if (navi != null) 160.dp else 72.dp, end = Mass.rand),
             verticalArrangement = Arrangement.spacedBy(Mass.abstand),
             horizontalAlignment = Alignment.End,
         ) {
             if (einsatz) SosKnopf(stand.eigenerNotruf, ausloesen = { modell.lage.notrufAusloesen() }, beenden = { modell.lage.notrufBeenden() })
             val ort by modell.ort.collectAsStateWithLifecycle()
             KompassKnopf(steuerung.anheftung != Anheftung.Frei, steuerung.richtung) { steuerung.anheftenUmschalten(ort?.let { GeoPunkt(it.lat, it.lon) }) }
-            // Auf der ÖPNV-Karte wie früher nur SOS und Kompass
-            if (oepnvZweck == null) {
+            if (voll) {
                 KartenstilKnopf(ebenen) { ebenen = it }
                 Rundknopf("Ebenen", Icons.Filled.Layers) { ebenenWahl = true }
             }
             val aPos = stand.aPosition
-            if (oepnvZweck == null && einsatz && aPos != null && !stand.haeltA) {
+            if (voll && einsatz && aPos != null && !stand.haeltA) {
                 Surface(onClick = { steuerung.zeigen(aPos.punkt, 17.0) }, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 3.dp,
                     modifier = Modifier.size(Mass.knopf).testTag("A-Position zeigen")) { Box(contentAlignment = Alignment.Center) { ASymbol(26) } }
             }
-            if (oepnvZweck == null) Rundknopf("Hinzufügen", Icons.Filled.Add, hervorgehoben = true) { plusOrt = null; plus = true }
+            if (voll) Rundknopf("Hinzufügen", Icons.Filled.Add, hervorgehoben = true) { plusOrt = null; plus = true }
         }
 
-        // Unten: in der Navigation die Navi-Leiste, sonst A-Position, Fortbewegung und Lageleiste
+        // Unten: in der Navigation die Navi-Leiste und darunter die Lageleiste (wie auf iOS), sonst A-Position, Fortbewegung und Lageleiste
         navi?.let { n ->
-            Box(Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(Mass.abstand)) {
                 NaviLeisteUnten(n, sonderrechte, sonderrechteUmschalten = {
                     sonderrechte = !sonderrechte
                     hinfuehren(n.ziel)
@@ -470,6 +479,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
                             if (art == Fortbewegung.Fuss) hinfuehren(n.ziel)
                         }
                     })
+                if (einsatz && platzierung == null) Lageleiste(modell, stand) { lageUebersicht = true }
             }
         }
         verlauf?.let { v ->

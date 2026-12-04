@@ -72,48 +72,51 @@ fun Manoever.bild(): ImageVector = when (this) {
 
 /** Navi-Leiste oben: nächstes Manöver groß, darunter das übernächste und die Fahrspuren (gleich wie auf iOS). */
 @Composable
-fun NaviLeisteOben(n: Navistand) {
+fun NaviLeisteOben(n: Navistand, luftlinie: Double? = null) {
+    // Wie auf iOS und in der früheren App: dunkle Leiste (mit Sonderrechten dunkelrot), Pfeil und Entfernung immer sichtbar.
     val f = n.fortschritt
-    val farbe = if (n.info.sonderrechte) SentinelFarben.aPosition else Color(0xFF1C6E3D)
+    val farbe = if (n.info.sonderrechte) Color(0xFF6E1A1A) else Color(0xFF1C1C1E)
     Surface(
         color = farbe,
         contentColor = Color.White,
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(22.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
         shadowElevation = 6.dp,
         modifier = Modifier.statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().testTag("Navileiste"),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            when {
-                f != null -> {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Icon(f.manoever.bild(), null, Modifier.size(44.dp))
-                        Column(Modifier.weight(1f)) {
-                            if (!f.angekommen) Text(Format.entfernung(f.bisManoever), fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                            Text(f.anweisung, style = MaterialTheme.typography.titleMedium, maxLines = 2)
-                        }
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Icon((f?.manoever ?: Manoever.Geradeaus).bild(), null, Modifier.size(44.dp))
+                Column(Modifier.weight(1f)) {
+                    if (f?.angekommen != true) {
+                        val weite = f?.let { Format.entfernung(it.bisManoever) } ?: luftlinie?.let { Format.entfernung(it) } ?: "–"
+                        Text(weite, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                     }
-                    if (f.spuren.size > 1) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            for (s in f.spuren) {
-                                Box(
-                                    Modifier.size(30.dp).background(if (s.aktiv) Color.White else Color.White.copy(alpha = 0.18f), RoundedCornerShape(6.dp)),
-                                    contentAlignment = Alignment.Center,
-                                ) { Icon((s.symbole.firstOrNull() ?: Manoever.Geradeaus).bild(), null, tint = if (s.aktiv) farbe else Color.White, modifier = Modifier.size(20.dp)) }
-                            }
-                        }
-                    }
-                    f.danach?.let { d ->
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Dann", color = Color.White.copy(alpha = 0.8f))
-                            f.danachManoever?.let { Icon(it.bild(), null, Modifier.size(18.dp)) }
-                            Text(d, maxLines = 1, color = Color.White.copy(alpha = 0.9f))
+                    Text(f?.anweisung ?: n.fehler ?: "Route wird berechnet …", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                }
+            }
+            if (f == null && n.fehler == null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.CircularProgressIndicator(Modifier.size(14.dp), color = Color.White, strokeWidth = 2.dp)
+                    Text("Route wird berechnet …", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.85f))
+                }
+            }
+            if (f != null) {
+                if (f.spuren.size > 1) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        for (s in f.spuren) {
+                            Box(
+                                Modifier.size(30.dp).background(if (s.aktiv) Color.White else Color.White.copy(alpha = 0.18f), RoundedCornerShape(6.dp)),
+                                contentAlignment = Alignment.Center,
+                            ) { Icon((s.symbole.firstOrNull() ?: Manoever.Geradeaus).bild(), null, tint = if (s.aktiv) farbe else Color.White, modifier = Modifier.size(20.dp)) }
                         }
                     }
                 }
-                n.fehler != null -> Text(n.fehler, style = MaterialTheme.typography.titleMedium)
-                else -> {
-                    Text("Route wird berechnet …", style = MaterialTheme.typography.titleMedium)
-                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = Color.White, trackColor = Color.White.copy(alpha = 0.3f))
+                f.danach?.let { d ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon((f.danachManoever ?: Manoever.Geradeaus).bild(), null, Modifier.size(16.dp), tint = Color.White.copy(alpha = 0.85f))
+                        Text("Dann: $d", maxLines = 1, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.85f))
+                    }
                 }
             }
         }

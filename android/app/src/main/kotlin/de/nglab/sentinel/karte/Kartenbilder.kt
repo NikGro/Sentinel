@@ -211,12 +211,35 @@ object Kartenbilder {
         return b
     }
 
-    private fun ichPunkt(): Bitmap {
-        val g = px(26f).toInt()
-        val b = Bitmap.createBitmap(g, g, Bitmap.Config.ARGB_8888)
+    /** Eigener Standort wie auf iOS: blauer Kreis (32 dp) mit weißem Rand und Symbol der Fortbewegung, darunter Name
+     *  und Straße in einer kleinen Kapsel. Die Kreismitte liegt in der Bildmitte. */
+    fun ichPunkt(symbol: ImageVector = Icons.Filled.DirectionsWalk, name: String = "", strasse: String = "", dunkel: Boolean = false): Bitmap {
+        val kreis = px(32f)
+        val zeilen = listOf(name, strasse).filter { it.isNotBlank() }
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (dunkel) Color.WHITE else Color.BLACK; textSize = px(11f); typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER
+        }
+        val zeile = text.fontSpacing
+        val kapselB = (zeilen.maxOfOrNull { text.measureText(it) } ?: 0f) + px(12f)
+        val kapselH = if (zeilen.isEmpty()) 0f else zeile * zeilen.size + px(4f)
+        val unten = if (zeilen.isEmpty()) px(3f) else kapselH + px(2f)
+        val breite = maxOf(kreis + px(6f), kapselB + px(2f))
+        val hoehe = (kreis / 2 + unten) * 2
+        val b = Bitmap.createBitmap(breite.toInt(), hoehe.toInt(), Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
-        c.drawCircle(g / 2f, g / 2f, px(11f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; setShadowLayer(px(2f), 0f, px(0.5f), Color.argb(80, 0, 0, 0)) })
-        c.drawCircle(g / 2f, g / 2f, px(8f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#0A84FF") })
+        val mx = breite / 2
+        val my = hoehe / 2
+        c.drawCircle(mx, my, kreis / 2, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#0A84FF"); setShadowLayer(px(3f), 0f, px(1f), Color.argb(77, 0, 0, 0)) })
+        c.drawCircle(mx, my, kreis / 2 - px(1.5f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = px(3f) })
+        val z = zeichen(symbol, 16f, Color.WHITE)
+        c.drawBitmap(z, mx - z.width / 2f, my - z.height / 2f, null)
+        if (zeilen.isNotEmpty()) {
+            val oben = my + kreis / 2 + px(2f)
+            val r = android.graphics.RectF(mx - kapselB / 2, oben, mx + kapselB / 2, oben + kapselH)
+            val rund = minOf(px(9f), kapselH / 2)
+            c.drawRoundRect(r, rund, rund, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (dunkel) Color.argb(217, 28, 28, 30) else Color.argb(217, 255, 255, 255) })
+            zeilen.forEachIndexed { i, t -> c.drawText(t, mx, oben + px(2f) + zeile * i - text.ascent(), text) }
+        }
         return b
     }
 
