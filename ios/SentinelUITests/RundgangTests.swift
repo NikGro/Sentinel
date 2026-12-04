@@ -168,8 +168,16 @@ final class RundgangTests: XCTestCase {
         sleep(1)
         for (name, bild) in [("Max Mustermann", "10a-kurz-zielperson"), ("Adler", "10b-kurz-fahnder"), ("P 35/24", "10c-kurz-fahrzeug"),
                              ("Wohnung Musterstraße", "10d-kurz-zielobjekt"), ("Letzte Sichtung", "10e-kurz-fahndungsraum"), ("Treffpunkt", "10f-kurz-marker")] {
-            let e = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
-            guard e.waitForExistence(timeout: 2), e.isHittable else { print("KURZ fehlt \(name)"); continue }
+            // Nur Kartensymbole (Knöpfe mit dem Namen bzw. „A-Position, Name“), nicht Lageleiste oder Listen.
+            let treffer = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", name, "A-Position, \(name)"))
+                .allElementsBoundByIndex.filter { $0.isHittable && $0.frame.minY > 120 && $0.frame.maxY < app.frame.height - 160 }
+            guard let e = treffer.first else {
+                let alle = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).allElementsBoundByIndex.map { "\($0.label) \($0.frame)" }
+                XCTContext.runActivity(named: "KURZ fehlt \(name): \(alle)") { _ in }
+                print("KURZ fehlt \(name): \(alle)")
+                continue
+            }
+            print("KURZ tippe \(e.label)")
             e.tap()
             sleep(2)
             capture(bild)
