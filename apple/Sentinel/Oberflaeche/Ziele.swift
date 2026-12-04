@@ -218,111 +218,22 @@ struct Zielansicht: View {
     var hinfuehren: (() -> Void)?
     @State private var bearbeiten = false
 
+    private var jetzt: Int64 { Int64(Date.now.timeIntervalSince1970 * 1000) }
+    private var heute: DateComponents { Calendar.current.dateComponents([.year, .month, .day], from: .now) }
+
     var body: some View {
-        let stand = modell.stand
-        let jetzt = Int64(Date.now.timeIntervalSince1970 * 1000)
-        if let v = stand.ziele[id] {
-            let z = v.data
-            let o = stand.ortung(ziel: v, jetztMs: jetzt, tiefe: 0)
+        if let v = modell.stand.ziele[id] {
             List {
-                if let hinfuehren, o != nil {
-                    Button(action: hinfuehren) {
-                        Label("Hinführen", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 50)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                }
-                let quellen = Zieleditor.shared.quellen(z: z)
-                Section("Standort") {
-                    if quellen.count > 1 {
-                        Picker("Standort", selection: Binding(get: { z.gewaehlteQuelle.name }, set: { name in
-                            guard let q = quellen.first(where: { $0.name == name }) else { return }
-                            _ = modell.lage.setzen(art: .ziel, id: id, daten: Zieleditor.shared.mitQuelle(z: z, quelle: q, trackerId: z.trackerId ?? stand.tracker.keys.first))
-                        })) {
-                            ForEach(quellen, id: \.name) { q in
-                                Text(q.name == "Hand" ? "Von Hand" : (q.name == "APosition" ? "A-Position" : "Tracker")).tag(q.name)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                    }
-                    HStack {
-                        Text(o.map { "\(Zieleditor.shared.quelleTitel(q: z.gewaehlteQuelle)), \(Format.shared.vor(ms: $0.zeitMs, jetztMs: jetzt))" } ?? "Keine Position")
-                            .font(.footnote).foregroundStyle(.secondary)
-                        Spacer()
-                        if o != nil { Button("Auf der Karte", action: aufKarte).font(.footnote).buttonStyle(.borderless) }
-                    }
-                    if let standortSetzen { Button("Standort ändern", systemImage: "mappin.and.ellipse", action: standortSetzen) }
-                }
-                let bindungen = Zieleditor.shared.bindungsziele(stand: stand, zielId: id)
-                if bindungen.count > 1 {
-                    Section("Unterwegs") {
-                        Picker("Unterwegs", selection: Binding(
-                            get: { Zieleditor.shared.aktuelleBindung(stand: stand, zielId: id)?.schluessel ?? "" },
-                            set: { s in
-                                guard let b = bindungen.first(where: { $0.schluessel == s }),
-                                      let neu = Zieleditor.shared.binden(stand: stand, zielId: id, b: b, jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000)) else { return }
-                                _ = modell.lage.setzen(art: .ziel, id: id, daten: neu)
-                            }
-                        )) {
-                            ForEach(bindungen, id: \.schluessel) { b in Text(b.titel).tag(b.schluessel) }
-                        }
-                        .pickerStyle(bindungen.count <= 4 ? .segmented : .menu)
-                    }
-                }
+                kopf(v)
+                unterwegs()
+                karte(v.data)
+                angaben(v.data)
+                beziehungen()
                 Section {
-                    HStack(alignment: .top, spacing: 14) {
-                        Group {
-                            if let foto = Anhaenge.shared.titelfoto(z: z) {
-                                ServerBild(blobId: foto)
-                            } else {
-                                Image(systemName: z.art == .person ? "person.fill" : (z.art == .fahrzeug ? "car.side.fill" : "house.fill"))
-                                    .font(.title)
-                                    .foregroundStyle(Color.ziele)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .background(Color.ziele.opacity(0.18))
-                            }
-                        }
-                        .frame(width: 96, height: 96)
-                        .clipShape(.rect(cornerRadius: 14))
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(z.anzeigename).font(.title3.weight(.semibold))
-                            Text(Zieleditor.shared.artTitel(art: z.art)).font(.caption.weight(.semibold)).foregroundStyle(Color.ziele)
-                            ForEach(Zieleditor.shared.kurzangaben(z: z, jahr: Int32(heute.year ?? 2026), monat: Int32(heute.month ?? 1), tag: Int32(heute.day ?? 1)), id: \.self) { t in
-                                Text(t).font(.subheadline).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-                let angaben = Zieleditor.shared.felder(art: z.art).filter { !$0.mehrzeilig && !Zieleditor.shared.inKurzangaben(schluessel: $0.schluessel) }
-                    .map { ($0.titel, Zieleditor.shared.wert(z: z, schluessel: $0.schluessel)) }.filter { !$0.1.isEmpty }
-                if !angaben.isEmpty {
-                    Section("Angaben") {
-                        ForEach(angaben, id: \.0) { a in LabeledContent(a.0, value: a.1) }
-                    }
-                }
-                ForEach(Zieleditor.shared.felder(art: z.art).filter { $0.mehrzeilig }, id: \.schluessel) { f in
-                    let t = Zieleditor.shared.wert(z: z, schluessel: f.schluessel)
-                    if !t.isEmpty { Section(f.titel) { Text(t) } }
-                }
-                let verbunden = stand.verbundeneZiele(zielId: id)
-                if !verbunden.isEmpty {
-                    Section("Beziehungen") {
-                        ForEach(verbunden, id: \.beziehung.id) { b in
-                            NavigationLink(value: b.anderes.id) {
-                                LabeledContent(b.anderes.data.anzeigename, value: b.beziehung.data.bezeichnung)
-                            }
-                        }
-                    }
-                }
-                Section {
-                    Toggle("Auf der Karte zeigen", isOn: Binding(get: { stand.zielEingeblendet(id: id) }, set: { _ = modell.lage.zielEinblenden(zielId: id, sichtbar: $0) }))
+                    Toggle("Auf der Karte zeigen", isOn: Binding(get: { modell.stand.zielEingeblendet(id: id) }, set: { _ = modell.lage.zielEinblenden(zielId: id, sichtbar: $0) }))
                 }
             }
-            .navigationTitle(z.anzeigename)
+            .navigationTitle(v.data.anzeigename)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .primaryAction) { Button("Bearbeiten") { bearbeiten = true } } }
             .sheet(isPresented: $bearbeiten) {
@@ -333,7 +244,131 @@ struct Zielansicht: View {
         }
     }
 
-    private var heute: DateComponents { Calendar.current.dateComponents([.year, .month, .day], from: .now) }
+    private func quelleTitel(_ q: Standortquelle) -> String {
+        q.name == "Hand" ? "Von Hand" : (q.name == "APosition" ? "A-Position" : "Tracker")
+    }
+
+    private func quelleSetzen(_ z: Ziel, _ name: String) {
+        guard let q = Zieleditor.shared.quellen(z: z).first(where: { $0.name == name }) else { return }
+        _ = modell.lage.setzen(art: .ziel, id: id, daten: Zieleditor.shared.mitQuelle(z: z, quelle: q, trackerId: z.trackerId ?? modell.stand.tracker.keys.first))
+    }
+
+    /// „Hinführen“ und Standort mit Quelle.
+    @ViewBuilder private func kopf(_ v: Versioniert<Ziel>) -> some View {
+        let z = v.data
+        let o = modell.stand.ortung(ziel: v, jetztMs: jetzt, tiefe: 0)
+        if let hinfuehren, o != nil {
+            Button(action: hinfuehren) {
+                Label("Hinführen", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 50)
+            }
+            .buttonStyle(.glassProminent)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+        }
+        let quellen = Zieleditor.shared.quellen(z: z)
+        Section("Standort") {
+            if quellen.count > 1 {
+                Picker("Standort", selection: Binding(get: { z.gewaehlteQuelle.name }, set: { quelleSetzen(z, $0) })) {
+                    ForEach(quellen, id: \.name) { q in Text(quelleTitel(q)).tag(q.name) }
+                }
+                .pickerStyle(.segmented)
+            }
+            HStack {
+                let text: String = o.map { "\(Zieleditor.shared.quelleTitel(q: z.gewaehlteQuelle)), \(Format.shared.vor(ms: $0.zeitMs, jetztMs: jetzt))" } ?? "Keine Position"
+                Text(text).font(.footnote).foregroundStyle(.secondary)
+                Spacer()
+                if o != nil { Button("Auf der Karte", action: aufKarte).font(.footnote).buttonStyle(.borderless) }
+            }
+            if let standortSetzen { Button("Standort ändern", systemImage: "mappin.and.ellipse", action: standortSetzen) }
+        }
+    }
+
+    private func binden(_ schluessel: String) {
+        let stand = modell.stand
+        guard let b = Zieleditor.shared.bindungsziele(stand: stand, zielId: id).first(where: { $0.schluessel == schluessel }),
+              let neu = Zieleditor.shared.binden(stand: stand, zielId: id, b: b, jetztMs: jetzt) else { return }
+        _ = modell.lage.setzen(art: .ziel, id: id, daten: neu)
+    }
+
+    @ViewBuilder private func unterwegs() -> some View {
+        let bindungen = Zieleditor.shared.bindungsziele(stand: modell.stand, zielId: id)
+        if bindungen.count > 1 {
+            let auswahl = Binding<String>(get: { Zieleditor.shared.aktuelleBindung(stand: modell.stand, zielId: id)?.schluessel ?? "" }, set: { binden($0) })
+            Section("Unterwegs") {
+                if bindungen.count <= 4 {
+                    Picker("Unterwegs", selection: auswahl) {
+                        ForEach(bindungen, id: \.schluessel) { b in Text(b.titel).tag(b.schluessel) }
+                    }
+                    .pickerStyle(.segmented)
+                } else {
+                    Picker("Unterwegs", selection: auswahl) {
+                        ForEach(bindungen, id: \.schluessel) { b in Text(b.titel).tag(b.schluessel) }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Bild, Name, Art und Kurzangaben wie die Karte der früheren App.
+    private func karte(_ z: Ziel) -> some View {
+        let symbol = z.art == .person ? "person.fill" : (z.art == .fahrzeug ? "car.side.fill" : "house.fill")
+        let kurz = Zieleditor.shared.kurzangaben(z: z, jahr: Int32(heute.year ?? 2026), monat: Int32(heute.month ?? 1), tag: Int32(heute.day ?? 1))
+        return Section {
+            HStack(alignment: .top, spacing: 14) {
+                Group {
+                    if let foto = Anhaenge.shared.titelfoto(z: z) {
+                        ServerBild(blobId: foto)
+                    } else {
+                        Image(systemName: symbol)
+                            .font(.title)
+                            .foregroundStyle(Color.ziele)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(Color.ziele.opacity(0.18))
+                    }
+                }
+                .frame(width: 96, height: 96)
+                .clipShape(.rect(cornerRadius: 14))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(z.anzeigename).font(.title3.weight(.semibold))
+                    Text(Zieleditor.shared.artTitel(art: z.art)).font(.caption.weight(.semibold)).foregroundStyle(Color.ziele)
+                    ForEach(kurz, id: \.self) { t in Text(t).font(.subheadline).foregroundStyle(.secondary) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func angaben(_ z: Ziel) -> some View {
+        let felder = Zieleditor.shared.felder(art: z.art)
+        let einzeilig: [(String, String)] = felder
+            .filter { !$0.mehrzeilig && !Zieleditor.shared.inKurzangaben(schluessel: $0.schluessel) }
+            .map { ($0.titel, Zieleditor.shared.wert(z: z, schluessel: $0.schluessel)) }
+            .filter { !$0.1.isEmpty }
+        if !einzeilig.isEmpty {
+            Section("Angaben") {
+                ForEach(einzeilig, id: \.0) { a in LabeledContent(a.0, value: a.1) }
+            }
+        }
+        ForEach(felder.filter { $0.mehrzeilig }, id: \.schluessel) { f in
+            let t = Zieleditor.shared.wert(z: z, schluessel: f.schluessel)
+            if !t.isEmpty { Section(f.titel) { Text(t) } }
+        }
+    }
+
+    @ViewBuilder private func beziehungen() -> some View {
+        let verbunden = modell.stand.verbundeneZiele(zielId: id)
+        if !verbunden.isEmpty {
+            Section("Beziehungen") {
+                ForEach(verbunden, id: \.beziehung.id) { b in
+                    NavigationLink(value: b.anderes.id) {
+                        LabeledContent(b.anderes.data.anzeigename, value: b.beziehung.data.bezeichnung)
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// Ziel bearbeiten (aus „Bearbeiten“ der Zielansicht): alle Angaben, Standortquelle, Gruppe, Beziehungen.
