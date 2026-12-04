@@ -299,12 +299,20 @@ struct Hinweisleiste<Mehr: View>: View {
                     .fontWeight(.semibold)
                     .lineLimit(1)
             }
-            Button("Abbrechen", systemImage: "xmark.circle.fill", action: abbrechen)
-                .labelStyle(.iconOnly)
-                .foregroundStyle(.secondary)
+            Button(action: abbrechen) {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Abbrechen")
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.leading, 14)
+        .padding(.trailing, 4)
+        .padding(.vertical, 2)
+        .frame(minHeight: 48)
         .glassEffect(.regular.tint(.yellow.opacity(0.25)), in: .rect(cornerRadius: 16))
     }
 }

@@ -218,10 +218,11 @@ struct Lagebildschirm: View {
                     strecke = StreckenAuswahl(nahe: mitte, ebene: ebene)
                 }
                 .labelStyle(.iconOnly)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
             }
         }
         .padding(.horizontal, Mass.rand)
-        .accessibilityIdentifier("OepnvLeiste")
     }
 
     private func linieZeigen(_ name: String) {

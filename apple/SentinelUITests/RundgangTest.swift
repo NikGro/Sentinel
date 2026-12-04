@@ -95,12 +95,12 @@ final class RundgangTest: XCTestCase {
 
         // ÖPNV-Karte wie früher: Plus-Menü „ÖPNV“, gelbe Leiste mit X, Suche nach Linie oder Haltestelle
         if tippe(knopf("Hinzufügen"), "Hinzufügen"), tippe(knopf("ÖPNV"), "ÖPNV im Plus-Menü") {
-            if app.otherElements["OepnvLeiste"].waitForExistence(timeout: 3) || text("Fahrzeug oder Haltestelle antippen").exists {
+            if text("Fahrzeug oder Haltestelle antippen").waitForExistence(timeout: 3) {
                 sleep(2)
                 bild("02a-oepnv-karte")
-                // X der gelben Leiste (die Kennung der Leiste gilt für ihre Knöpfe)
-                let x = app.buttons.matching(NSPredicate(format: "identifier == 'OepnvLeiste' AND label == 'Abbrechen'")).firstMatch
-                (x.exists ? x : knopf("Abbrechen")).tap()
+                // X der gelben Leiste
+                let x = knopf("Abbrechen")
+                x.tap()
                 sleep(1)
                 if !knopf("Ebenen").waitForExistence(timeout: 3) {
                     bild("02b-oepnv-nach-x")
