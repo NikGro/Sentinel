@@ -98,7 +98,11 @@ final class RundgangTest: XCTestCase {
             if app.otherElements["OepnvLeiste"].waitForExistence(timeout: 3) || text("Fahrzeug oder Haltestelle antippen").exists {
                 sleep(2)
                 bild("02a-oepnv-karte")
-                knopf("Abbrechen").tap()
+                // X der gelben Leiste (die Kennung der Leiste gilt für ihre Knöpfe)
+                let x = app.buttons.matching(NSPredicate(format: "identifier == 'OepnvLeiste' AND label == 'Abbrechen'")).firstMatch
+                (x.exists ? x : knopf("Abbrechen")).tap()
+                sleep(1)
+                if !knopf("Ebenen").waitForExistence(timeout: 3) { XCTFail("Fehlt: ÖPNV-Karte schließt mit X") }
             } else {
                 XCTFail("Fehlt: ÖPNV-Karte (Hinweisleiste)")
             }
