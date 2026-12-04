@@ -40,7 +40,7 @@ struct Mehr: View {
                     }
                 }
                 Section("Über") {
-                    LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                    LabeledContent("Version", value: Bundle.main.versionMitBuild)
                 }
             }
             .navigationTitle("Mehr")
@@ -116,6 +116,7 @@ private struct HauptmenueMehr: View {
                                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                             }
                         }
+                        .tint(Color.primary)
                     } footer: {
                         Text("Profil bearbeiten: Spitzname, Name, Dienststelle und Foto.")
                     }
@@ -135,12 +136,15 @@ private struct HauptmenueMehr: View {
                 } header: {
                     Text("Sicherheit")
                 } footer: {
-                    Text("Beim Verlassen wird die App gesperrt und erst nach Face ID, Touch ID oder Gerätecode wieder freigegeben.")
+                    Text("Beim Verlassen wird die App gesperrt und erst nach Face ID, Touch ID oder Gerätecode wieder freigegeben. Im App-Umschalter sind nie Einsatzdaten zu sehen.")
                 }
                 Section("Verbindung") {
                     LabeledContent("Server", value: modell.zugang.flatMap { URL(string: $0.server)?.host() } ?? "–")
                     LabeledContent("Zustand", value: modell.verbindungszustand == .verbunden ? "Verbunden" : (modell.verbindungszustand == .verbinde ? "Verbindet" : "Getrennt"))
-                    Button("Abmelden", role: .destructive) { abmelden = true }
+                }
+                Section("Über") {
+                    LabeledContent("Version", value: Bundle.main.versionMitBuild)
+                    Button("Gerät abmelden", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { abmelden = true }
                 }
             }
             .navigationTitle("Mehr")
@@ -315,6 +319,7 @@ private struct Instanzen: View {
                                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                             }
                         }
+                        .tint(Color.primary)
                         .accessibilityIdentifier("instanz-oeffnen")
                         .contextMenu { instanzMenue(stand, i) }
                         .swipeActions {
@@ -352,6 +357,7 @@ private struct Instanzen: View {
                     } label: {
                         Sonderzeile(titel: "Dauerhafte Orte bearbeiten", text: "Gilt in allen Instanzen. Nur Werkzeuge für Markierungen.", symbol: "pin.fill")
                     }
+                    .tint(Color.primary)
                     NavigationLink {
                         PaketListe(schliessen: schliessen)
                     } label: {
@@ -508,5 +514,14 @@ private struct NamenEditor: View {
             .onAppear { name = name0; beschreibung = beschreibung0 }
         }
         .presentationDetents([.medium])
+    }
+}
+
+extension Bundle {
+    /// Version wie bisher mit Build-Nummer, z. B. „0.51.1 (12)“.
+    var versionMitBuild: String {
+        let v = object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        let b = object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+        return "\(v) (\(b))"
     }
 }

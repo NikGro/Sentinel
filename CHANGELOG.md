@@ -1,5 +1,20 @@
 # Änderungen
 
+## 0.51.1
+
+Detailabgleich Ansicht für Ansicht mit der früheren App (Bildschirmfotos alt und neu nebeneinander).
+
+- Tabs Ziele, Kräfte, Mehr und Hauptmenü: Kopf wie früher mit großem Titel und rundem Plus in einer Zeile, darunter
+  das Suchfeld
+- Ziele: Zeile mit Schalter vor dem Pfeil; Ziel-Editor in der früheren Reihenfolge (Angaben, Frühere Angaben,
+  Beziehungen, Fotos und Dateien, Notizen, Standort mit Kartenvorschau, Aufzeichnung); Foto-Kachel „Hinzufügen“
+- Kräfte alphabetisch, aktive zuerst; Fahrzeugzeile ohne Pfeil; Suche findet Fahrzeuge über den Funkrufnamen
+- Zeilentitel und Nebentexte in Menüs wieder schwarz bzw. grau statt blau
+- Eigenes Profil mit Foto (iOS und Android); Version mit Build-Nummer, „Gerät abmelden“ unter „Über“
+- Karte: Orte (Restaurants, Cafés, Einkauf, Tankstellen, Hotels, Parks u. a.) mit Symbol und Namen ab Zoom 15;
+  Kurzübersicht von Flächen mit Flächensymbol, ÖPNV mit Linienschild
+- Android: Navi-Leiste wie iOS (dunkel, Abstand groß, Luftlinie), Knopfspalte immer sichtbar, Live-Kennzeichen
+
 ## 0.51.0
 
 Neubau (iOS, Android, Server) an die frühere App angeglichen: gleiche Optik, Menüführung und Funktionen.

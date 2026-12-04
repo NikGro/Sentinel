@@ -293,7 +293,7 @@ struct Zielansicht: View {
                         .font(.headline)
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 50)
+                        .frame(height: 38)
                 }
                 .buttonStyle(.glassProminent)
                 .listRowBackground(Color.clear)
@@ -343,7 +343,7 @@ struct Zielansicht: View {
                             .sensoryFeedback(.selection, trigger: aktiv)
                         }
                     }
-                    Text(o.map { "\(Zieleditor.shared.quelleTitel(q: z.gewaehlteQuelle)), \(Format.shared.vor(ms: $0.zeitMs, jetztMs: jetzt))" } ?? "Noch kein Standort")
+                    Text(o.map { "\(z.gewaehlteQuelle == .hand ? "Von Hand gesetzt" : Zieleditor.shared.quelleTitel(q: z.gewaehlteQuelle)), \(Format.shared.vor(ms: $0.zeitMs, jetztMs: jetzt))" } ?? "Noch kein Standort")
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 .padding(.vertical, 2)
@@ -549,7 +549,13 @@ private struct ZielEditor: View {
                 let felder = Zieleditor.shared.felder(art: aktuell.art)
                 let frueher = aktuell.art == .person && !aktuell.anschrift.isEmpty
                 Section(Zieleditor.shared.artTitel(art: aktuell.art).replacingOccurrences(of: "Ziel", with: "").capitalized) {
-                    ForEach(felder.filter { $0.schluessel != "hinweise" && !(aktuell.art == .person && $0.schluessel == "anschrift") }, id: \.schluessel) { f in
+                    ForEach(felder.filter { f in
+                        if f.schluessel == "hinweise" { return false }
+                        // Person wie bisher: Anschrift unter „Frühere Angaben“; Bezeichnung nur, wenn kein Name bekannt ist.
+                        if aktuell.art == .person && f.schluessel == "anschrift" { return false }
+                        if aktuell.art == .person && f.schluessel == "bezeichnung" && aktuell.bezeichnung.isEmpty && !(aktuell.vorname.isEmpty && aktuell.nachname.isEmpty) { return false }
+                        return true
+                    }, id: \.schluessel) { f in
                         feld(f, v: v, aktuell: aktuell)
                     }
                 }
@@ -594,7 +600,7 @@ private struct ZielEditor: View {
                         }
                     }
                     if !Beziehungen.shared.kandidaten(stand: stand, zielId: id).isEmpty {
-                        Button("Beziehung hinzufügen", systemImage: "person.line.dotted.person") { beziehungNeu = true }
+                        Button("Beziehung hinzufügen", systemImage: "link.badge.plus") { beziehungNeu = true }
                     }
                 } header: {
                     Text("Beziehungen")

@@ -179,7 +179,7 @@ private fun HauptmenueMehr(modell: AppModell, stand: LageStand) {
                     Auswahl("Sperren", AppSperre.fristen.map { it.sekunden to it.titel }, frist) { modell.sperreSetzen(true, it) }
                 }
             }
-            item { Fusszeile("Beim Verlassen wird die App gesperrt und erst nach Fingerabdruck, Gesicht oder Gerätecode wieder freigegeben.") }
+            item { Fusszeile("Beim Verlassen wird die App gesperrt und erst nach Fingerabdruck, Gesicht oder Gerätecode wieder freigegeben." + if (android.os.Build.VERSION.SDK_INT >= 33) " In der App-Übersicht sind nie Einsatzdaten zu sehen." else "") }
             item { Abschnittstitel("Verbindung") }
             item { ListItem(headlineContent = { Text("Server") }, trailingContent = { Text(zugang?.server?.let { runCatching { java.net.URI(it).host }.getOrNull() } ?: "–") }) }
             item {
@@ -187,7 +187,13 @@ private fun HauptmenueMehr(modell: AppModell, stand: LageStand) {
                     Text(when (zustand) { Verbindungszustand.Verbunden -> "Verbunden"; Verbindungszustand.Verbinde -> "Verbindet"; else -> "Getrennt" })
                 })
             }
-            item { ListItem(headlineContent = { Text("Abmelden", color = MaterialTheme.colorScheme.error) }, modifier = Modifier.clickable { abmelden = true }) }
+            item { Abschnittstitel("Über") }
+            item {
+                val kontext = LocalContext.current
+                val version = runCatching { kontext.packageManager.getPackageInfo(kontext.packageName, 0).let { "${it.versionName} (${it.longVersionCode})" } }.getOrNull() ?: ""
+                ListItem(headlineContent = { Text("Version") }, trailingContent = { Text(version) })
+            }
+            item { ListItem(headlineContent = { Text("Gerät abmelden", color = MaterialTheme.colorScheme.error) }, modifier = Modifier.clickable { abmelden = true }) }
         }
     }
     if (profil) stand.ich?.let { ich -> ProfilDialog(modell, ich.id, ich.data) { profil = false } }
