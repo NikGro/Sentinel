@@ -105,7 +105,8 @@ private enum class Tab(val titel: String, val bild: ImageVector) {
 fun Hauptansicht(modell: AppModell) {
     val stand by modell.lage.stand.collectAsStateWithLifecycle()
     var hauptmenue by rememberSaveable { mutableStateOf(false) }
-    if (!stand.imDienst || hauptmenue) {
+    val dauerhaft by modell.dauerhaftOffen.collectAsStateWithLifecycle()
+    if ((!stand.imDienst && !dauerhaft) || hauptmenue) {
         Hauptmenue(modell, stand) { hauptmenue = false }
         return
     }
@@ -141,6 +142,8 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
     // Zuschaltbare Ebenen (Verkehr, ÖPNV live, Bestreifung, Weg-Zeit)
     var ebenen by remember { mutableStateOf(de.nglab.sentinel.kern.karte.Kartenebenen()) }
     var ebenenWahl by remember { mutableStateOf(false) }
+    var objekteOffen by remember { mutableStateOf(false) }
+    var fahrzeugWahl by remember { mutableStateOf(false) }
     val flaechen = remember { de.nglab.sentinel.kern.karte.Lageflaechen() }
     var flaechenStand by remember { mutableStateOf(0) }
     androidx.compose.runtime.LaunchedEffect(ebenen.verkehr) { steuerung.verkehr(ebenen.verkehr) }
@@ -378,39 +381,28 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
             }
         }
 
-        // Oben: Suchleiste
-        if (platzierung == null && navi == null) Surface(
-            shape = RoundedCornerShape(28.dp),
-            tonalElevation = 3.dp,
-            shadowElevation = 4.dp,
-            modifier = Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(52.dp).clickable { sucht = true },
-        ) {
-            Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Filled.Search, null)
-                Text("Suchen oder navigieren", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        // Oben: „Suchen oder navigieren“ und „Zu Objekten navigieren“
+        if (platzierung == null && navi == null) Box(Modifier.statusBarsPadding().padding(horizontal = Mass.rand, vertical = Mass.abstand)) {
+            Suchleiste(suchen = { sucht = true }, objekte = if (einsatz) ({ objekteOffen = true }) else null)
         }
 
-        // Rechts: SOS, Kompass, Verkehr, Hinzufügen
-        Column(
-            Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 72.dp, end = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        // Rechts: SOS, Kompass, Kartenstil, Ebenen, A-Position zeigen, Hinzufügen
+        if (navi == null) Column(
+            Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 72.dp, end = Mass.rand),
+            verticalArrangement = Arrangement.spacedBy(Mass.abstand),
             horizontalAlignment = Alignment.End,
         ) {
             if (einsatz) SosKnopf(stand.eigenerNotruf, ausloesen = { modell.lage.notrufAusloesen() }, beenden = { modell.lage.notrufBeenden() })
-            // Standort und Kompass in einem Knopf: heftet an (Fahrtrichtung), erneut Norden oben.
             val ort by modell.ort.collectAsStateWithLifecycle()
-            Kartenknopf(
-                when (steuerung.anheftung) {
-                    Anheftung.Frei -> Icons.Filled.NearMe
-                    Anheftung.Norden -> Icons.Filled.Explore
-                    else -> Icons.Filled.Navigation
-                },
-                "Standort und Kompass",
-                aktiv = steuerung.anheftung != Anheftung.Frei,
-            ) { steuerung.anheftenUmschalten(ort?.let { GeoPunkt(it.lat, it.lon) }) }
-            Kartenknopf(Icons.Filled.Layers, "Ebenen", aktiv = ebenen.veraendert) { ebenenWahl = true }
-            Kartenknopf(Icons.Filled.Add, "Hinzufügen", hervorgehoben = true) { plusOrt = null; plus = true }
+            KompassKnopf(steuerung.anheftung != Anheftung.Frei, steuerung.richtung) { steuerung.anheftenUmschalten(ort?.let { GeoPunkt(it.lat, it.lon) }) }
+            KartenstilKnopf(ebenen) { ebenen = it }
+            Rundknopf("Ebenen", Icons.Filled.Layers) { ebenenWahl = true }
+            val aPos = stand.aPosition
+            if (einsatz && aPos != null && !stand.haeltA) {
+                Surface(onClick = { steuerung.zeigen(aPos.punkt, 17.0) }, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 3.dp,
+                    modifier = Modifier.size(Mass.knopf).testTag("A-Position zeigen")) { Box(contentAlignment = Alignment.Center) { ASymbol(26) } }
+            }
+            Rundknopf("Hinzufügen", Icons.Filled.Add, hervorgehoben = true) { plusOrt = null; plus = true }
         }
 
         // Unten: in der Navigation die Navi-Leiste, sonst A-Position, Fortbewegung und Lageleiste
@@ -423,7 +415,15 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
                     zielImOepnv = de.nglab.sentinel.kern.navi.Navizielaufloesung.oepnvFahrzeug(n.ziel, stand) != null,
                     busUndBahn = if (stand.ich?.data?.fortbewegung != de.nglab.sentinel.kern.modell.Fortbewegung.Fahrzeug) ({ verbindungenOffen = true }) else null,
                     mitVerbindung = verbindung != null,
-                    ueberschlagHinweis = de.nglab.sentinel.kern.navi.Ueberschlag.hinweis(stand))
+                    ueberschlagHinweis = de.nglab.sentinel.kern.navi.Ueberschlag.hinweis(stand),
+                    fortbewegung = stand.ich?.data?.fortbewegung ?: Fortbewegung.Fahrzeug,
+                    fortbewegungWaehlen = { art ->
+                        if (art == Fortbewegung.Fahrzeug) fahrzeugWahl = true
+                        else {
+                            modell.lage.fortbewegungSetzen(art, oepnv = if (art == Fortbewegung.Oepnv) stand.ich?.data?.oepnv else null)
+                            if (art == Fortbewegung.Fuss) hinfuehren(n.ziel)
+                        }
+                    })
             }
         }
         verlauf?.let { v ->
@@ -439,25 +439,24 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
             }
         }
         if (navi == null && verlauf == null) Column(
-            Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.align(Alignment.BottomCenter).padding(horizontal = Mass.rand, vertical = Mass.abstand).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(Mass.abstand),
         ) {
-            if (einsatz) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                AKnopf(stand, Modifier.weight(1f)) { if (stand.haeltA) modell.lage.aFreigeben() else modell.lage.aUebernehmen() }
-                Fortbewegungswahl(stand.ich?.data?.fortbewegung ?: Fortbewegung.Fuss, Modifier.weight(1.2f)) { art ->
+            if (einsatz && platzierung == null) Row(horizontalArrangement = Arrangement.spacedBy(Mass.abstand), verticalAlignment = Alignment.CenterVertically) {
+                Fortbewegungswahl(modell, stand, Modifier.weight(1f)) { art ->
                     when (art) {
+                        Fortbewegung.Fahrzeug -> fahrzeugWahl = true
                         // ÖPNV braucht eine Fahrt: Live-Ansicht einschalten, Fahrzeug antippen, „Selbst einsteigen“
-                        Fortbewegung.Oepnv -> if (stand.ich?.data?.oepnv == null) {
+                        else -> if (stand.ich?.data?.oepnv == null) {
                             ebenen = ebenen.copy(oepnvLive = true)
                             modell.zeigeHinweis("ÖPNV-Fahrzeug antippen, dann „Details“ und „Selbst einsteigen“.")
                         } else modell.lage.fortbewegungSetzen(art, oepnv = stand.ich?.data?.oepnv)
-                        // Fahrzeug: im Kräfte-Tab unter „Mein Fahrzeug“ gewählt; ohne Wahl das erste im Einsatz
-                        Fortbewegung.Fahrzeug -> modell.lage.fortbewegungSetzen(art, stand.ich?.data?.fahrzeugId ?: de.nglab.sentinel.kern.lage.Kraefteansicht.waehlbareFahrzeuge(stand).firstOrNull()?.id)
-                        Fortbewegung.Fuss -> modell.lage.fortbewegungSetzen(art)
                     }
                 }
+                AKnopf(modell, stand, Modifier.weight(1f))
+                ZurAKnopf(stand) { hinfuehren(Naviziel.APosition) }
             }
-            Lageleiste(stand) { lageUebersicht = true }
+            if (einsatz) Lageleiste(modell, stand) { lageUebersicht = true }
         }
 
         // Tempo und Tempolimit unten links (in Bewegung, auch ohne Navigation)
@@ -592,48 +591,26 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
     }
 
     if (ebenenWahl) {
-        ModalBottomSheet(onDismissRequest = { ebenenWahl = false }) {
-            Column(Modifier.fillMaxWidth().then(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())).padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
-                Text("Ebenen", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 8.dp))
-                // Grundkarte und 3D
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((schluessel, titel) in de.nglab.sentinel.kern.karte.Kartenebenen.grundkarten) {
-                        androidx.compose.material3.FilterChip(
-                            selected = ebenen.grundkarte == schluessel,
-                            onClick = { ebenen = ebenen.mitGrundkarte(schluessel) },
-                            label = { Text(titel) },
-                        )
-                    }
-                }
-                Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Gebäude in 3D", modifier = Modifier.weight(1f))
-                    androidx.compose.material3.Switch(checked = ebenen.dreiD, onCheckedChange = { ebenen = ebenen.mitDreiD(it) })
-                }
-                androidx.compose.material3.HorizontalDivider()
-                for ((schluessel, titel) in de.nglab.sentinel.kern.karte.Kartenebenen.schalter) {
-                    Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(titel, modifier = Modifier.weight(1f))
-                        androidx.compose.material3.Switch(checked = ebenen.an(schluessel), onCheckedChange = { ebenen = ebenen.mit(schluessel, it) })
-                    }
-                }
-                Text("Weg-Zeit-Flächen zeigen, wie weit jemand seit einer Sichtung gekommen sein kann.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                // Ziele nach Art und Gruppe ausblenden (nur auf diesem Gerät)
-                Text("Ziele auf der Karte", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((art, titel) in de.nglab.sentinel.kern.karte.Kartenebenen.zielarten) {
-                        androidx.compose.material3.FilterChip(selected = ebenen.zielartAn(art), onClick = { ebenen = ebenen.mitZielart(art, !ebenen.zielartAn(art)) }, label = { Text(titel) })
-                    }
-                    for (g in stand.zielgruppenSortiert) {
-                        androidx.compose.material3.FilterChip(selected = ebenen.gruppeAn(g.id), onClick = { ebenen = ebenen.mitGruppe(g.id, !ebenen.gruppeAn(g.id)) }, label = { Text(g.data.name) })
-                    }
-                }
-            }
+        ModalBottomSheet(onDismissRequest = { ebenenWahl = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            KartenebenenAnsicht(stand, ebenen, aendern = { ebenen = it }) { ebenenWahl = false }
+        }
+    }
+
+    if (objekteOffen) {
+        ModalBottomSheet(onDismissRequest = { objekteOffen = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            ObjektlisteAnsicht(modell, stand, schliessen = { objekteOffen = false }) { hinfuehren(it) }
+        }
+    }
+
+    if (fahrzeugWahl) {
+        ModalBottomSheet(onDismissRequest = { fahrzeugWahl = false }) {
+            FahrzeugWaehlen(modell, stand) { fahrzeugWahl = false }
         }
     }
 
     if (plus) {
         ModalBottomSheet(onDismissRequest = { plus = false; plusOrt = null; steuerung.markieren(null) }) {
-            PlusMenue(dauerhaftBearbeiten = if (sonderbereich == de.nglab.sentinel.kern.lage.Bereich.Lage) ({ plus = false; plusOrt = null; steuerung.markieren(null); modell.dauerhaftOffen.value = true }) else null, waehlen = ::anlegen)
+            PlusMenue(paket = stand.istPaketbereich, orte = sonderbereich == de.nglab.sentinel.kern.lage.Bereich.DauerhafteOrte, dauerhaftBearbeiten = if (sonderbereich == de.nglab.sentinel.kern.lage.Bereich.Lage) ({ plus = false; plusOrt = null; steuerung.markieren(null); modell.dauerhaftOffen.value = true }) else null, schliessen = { plus = false; plusOrt = null; steuerung.markieren(null) }, waehlen = ::anlegen)
         }
     }
 
@@ -672,16 +649,6 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
 
 /** Offener Markierungseditor: Kennung, Ausgangsstand, neu angelegt oder bestehend. */
 private data class Markierungsbearbeitung(val id: String, val markierung: Markierung, val neu: Boolean)
-
-@Composable
-private fun Kartenknopf(bild: ImageVector, beschreibung: String, aktiv: Boolean = false, hervorgehoben: Boolean = false, aktion: () -> Unit) {
-    FilledTonalIconButton(
-        onClick = aktion,
-        modifier = Modifier.size(48.dp),
-        colors = if (hervorgehoben || aktiv) IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = Color.White)
-        else IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-    ) { Icon(bild, beschreibung) }
-}
 
 /**
  * Notrufknopf wie auf iOS: auslösen erst nach 1,5 s Halten (Ring füllt sich), damit ein versehentlicher Tipp nichts
@@ -732,48 +699,6 @@ private fun SosKnopf(eigenerNotruf: Boolean, ausloesen: () -> Unit, beenden: () 
             confirmButton = { androidx.compose.material3.TextButton(onClick = { rueckfrage = false; beenden() }) { Text("Beenden") } },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { rueckfrage = false }) { Text("Abbrechen") } },
         )
-    }
-}
-
-@Composable
-private fun AKnopf(stand: LageStand, modifier: Modifier, aktion: () -> Unit) {
-    val text = when {
-        stand.haeltA -> "A abgeben"
-        stand.aHalter != null -> "A: ${stand.aHalter?.data?.spitzname}"
-        else -> "A übernehmen"
-    }
-    Button(
-        onClick = aktion,
-        modifier = modifier.height(48.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = if (stand.haeltA) SentinelFarben.aPosition else MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = if (stand.haeltA) Color.White else MaterialTheme.colorScheme.onSurface),
-    ) { Text(text, maxLines = 1) }
-}
-
-@Composable
-private fun Fortbewegungswahl(aktuell: Fortbewegung, modifier: Modifier, waehlen: (Fortbewegung) -> Unit) {
-    val optionen = listOf(Fortbewegung.Fuss to Icons.Filled.DirectionsWalk, Fortbewegung.Fahrzeug to Icons.Filled.DirectionsCar, Fortbewegung.Oepnv to Icons.Filled.Tram)
-    SingleChoiceSegmentedButtonRow(modifier.height(48.dp)) {
-        optionen.forEachIndexed { i, (art, bild) ->
-            SegmentedButton(
-                selected = aktuell == art,
-                onClick = { waehlen(art) },
-                shape = SegmentedButtonDefaults.itemShape(i, optionen.size),
-                icon = {},
-                label = { Icon(bild, art.name) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun Lageleiste(stand: LageStand, oeffnen: () -> Unit) {
-    Surface(onClick = oeffnen, shape = RoundedCornerShape(24.dp), tonalElevation = 3.dp, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth().height(48.dp).testTag("Lageleiste")) {
-        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stand.einsatz.funkkanal?.let { "Kanal $it" } ?: "Kein Kanal", fontWeight = FontWeight.SemiBold)
-            Text(stand.aktuelleInstanz?.data?.name ?: "", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.weight(1f))
-            stand.aHalter?.let { Text("A: ${it.data.spitzname}", color = SentinelFarben.aPosition, fontWeight = FontWeight.SemiBold) }
-        }
     }
 }
 

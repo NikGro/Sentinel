@@ -52,6 +52,9 @@ class KartenSteuerung {
     var anheftung by mutableStateOf(Anheftung.Frei)
         internal set
     internal var gesteAktiv = false
+    /** Kartenrichtung in Grad (für die Kompassrose). */
+    var richtung by mutableStateOf(0.0)
+        internal set
 
     /** Navigation: nah, gekippt, in Fahrtrichtung; `null` löst die Kopplung wieder (Ende der Navigation). */
     fun navigation(ort: GeoPunkt?) {
@@ -179,7 +182,8 @@ fun LageKarte(
                 geladeneAdresse = aktuelleAdresse
                 karte.setStyle(Style.Builder().fromUri(aktuelleAdresse)) { s -> style = s }
                 addOnStyleImageMissingListener { name -> karte.style?.let { Kartenbilder.anlegen(it, name) } }
-                karte.addOnCameraIdleListener { zoom = karte.cameraPosition.zoom; ruhe() }
+                karte.addOnCameraIdleListener { zoom = karte.cameraPosition.zoom; steuerung.richtung = karte.cameraPosition.bearing; ruhe() }
+                karte.addOnCameraMoveListener { steuerung.richtung = Math.round(karte.cameraPosition.bearing).toDouble() }
                 // Gesten: Verschieben bzw. Herausdrehen löst die Kopplung, Zoomen und Kippen setzen nur Sollwerte.
                 // Während einer Geste setzt die Führung die Kamera nie (sonst würde die Geste abgebrochen).
                 var startMitte: LatLng? = null

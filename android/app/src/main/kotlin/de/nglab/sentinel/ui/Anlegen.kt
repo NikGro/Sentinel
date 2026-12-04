@@ -1,5 +1,6 @@
 package de.nglab.sentinel.ui
 
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -82,19 +83,25 @@ fun hexFarbe(hex: String): Color = runCatching { Color(android.graphics.Color.pa
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PlusMenue(dauerhaftBearbeiten: (() -> Unit)? = null, waehlen: (Anlegbar) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Hinzufügen", style = MaterialTheme.typography.titleLarge)
-        for ((titel, eintraege) in Anlegbar.gruppen()) {
-            Text(titel, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), maxItemsInEachRow = 4) {
-                for (e in eintraege) Anlegekachel(e, Modifier.weight(1f)) { waehlen(e) }
+fun PlusMenue(paket: Boolean = false, orte: Boolean = false, dauerhaftBearbeiten: (() -> Unit)? = null, schliessen: (() -> Unit)? = null, waehlen: (Anlegbar) -> Unit) {
+    Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(bottom = 32.dp)) {
+        Kopfzeile("Hinzufügen", links = schliessen?.let { "Schließen" to it })
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            for ((titel, eintraege) in Anlegbar.gruppen(paket, orte)) {
+                Abschnittstitel(titel)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = 3) {
+                    for (e in eintraege) Anlegekachel(e, Modifier.weight(1f)) { waehlen(e) }
+                    repeat((3 - eintraege.size % 3) % 3) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            dauerhaftBearbeiten?.let {
+                androidx.compose.material3.OutlinedButton(onClick = it, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Dauerhafte Orte bearbeiten") }
             }
         }
-        dauerhaftBearbeiten?.let { androidx.compose.material3.OutlinedButton(onClick = it, modifier = Modifier.fillMaxWidth()) { Text("Dauerhafte Orte bearbeiten") } }
     }
 }
 
+/** Kachel im Plus-Menü wie auf iOS: abgerundetes Feld, Symbol in der Rollenfarbe, Titel darunter. */
 @Composable
 private fun Anlegekachel(e: Anlegbar, modifier: Modifier, aktion: () -> Unit) {
     val farbe = when (e) {
@@ -103,15 +110,20 @@ private fun Anlegekachel(e: Anlegbar, modifier: Modifier, aktion: () -> Unit) {
         Anlegbar.Standortspur -> hexFarbe("#FF375F")
         Anlegbar.OepnvStrecke -> hexFarbe(Formen.farbe(de.nglab.sentinel.kern.modell.Form.OepnvLinie))
     }
-    Column(
-        modifier.clickable(onClick = aktion).padding(vertical = 4.dp).testTag("Anlegen ${e.titel}"),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+    Surface(
+        onClick = aktion,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier.heightIn(min = 86.dp).testTag(e.titel),
     ) {
-        Box(Modifier.size(52.dp).background(farbe.copy(alpha = 0.18f), CircleShape), contentAlignment = Alignment.Center) {
-            Icon(e.symbol.bild(), null, tint = farbe)
+        Column(
+            Modifier.padding(vertical = 12.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(e.symbol.bild(), null, tint = farbe, modifier = Modifier.size(28.dp))
+            Text(e.titel, style = MaterialTheme.typography.labelMedium, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
-        Text(e.titel, style = MaterialTheme.typography.labelMedium, maxLines = 2)
     }
 }
 
@@ -133,7 +145,7 @@ fun Platzierungsleiste(p: Platzierung, zuruecknehmen: () -> Unit, abbrechen: () 
                 onClick = fertig,
                 enabled = p.kannBestaetigen,
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = SentinelFarben.setzen),
-            ) { Text(if (p.mehrpunkt) "Fertig" else "Bestätigen") }
+            ) { Text(if (p.mehrpunkt) "Fertig" else "Übernehmen") }
         }
     }
 }

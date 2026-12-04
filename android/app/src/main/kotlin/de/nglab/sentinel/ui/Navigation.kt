@@ -22,6 +22,18 @@ import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.RoundaboutRight
 import androidx.compose.material.icons.filled.Straight
 import androidx.compose.material.icons.filled.UTurnLeft
+import androidx.compose.material.icons.filled.Tram
+import androidx.compose.material.icons.filled.LooksOne
+import androidx.compose.material.icons.filled.LooksTwo
+import androidx.compose.material.icons.automirrored.filled.LastPage
+import androidx.compose.material.icons.filled.GpsFixed
+import androidx.compose.material.icons.filled.NorthEast
+import androidx.compose.material.icons.filled.AltRoute
+import androidx.compose.material.icons.filled.Emergency
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import de.nglab.sentinel.kern.modell.Fortbewegung
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -108,51 +120,97 @@ fun NaviLeisteOben(n: Navistand) {
     }
 }
 
-/** Navi-Leiste unten: Ankunft, Restzeit, Entfernung, Sonderrechte, Beenden. */
+/** Navigationsart als Auswahl wie auf iOS: Schlüssel, Symbol, Wortlaut, Ziel. */
+private fun navigationsarten(n: Navistand, zielImOepnv: Boolean): List<Triple<String, Pair<androidx.compose.ui.graphics.vector.ImageVector, String>, Naviziel>> {
+    val basis = n.ziel.basis
+    if (zielImOepnv) return listOf(
+        Triple("direkt", Icons.Filled.Tram to "Zum Fahrzeug", basis),
+        Triple("1", Icons.Filled.LooksOne to "1 Halt voraus", Naviziel.HalteVoraus(basis, 1)),
+        Triple("2", Icons.Filled.LooksTwo to "2 Halte voraus", Naviziel.HalteVoraus(basis, 2)),
+        Triple("ueber", Icons.AutoMirrored.Filled.LastPage to "Überschlagend", Naviziel.Ueberschlagend(basis)),
+    )
+    val bewegt = basis is Naviziel.APosition || (basis is Naviziel.Objekt && basis.objekt.art in listOf(Objektart.Kraft, Objektart.Fahrzeug, Objektart.Ziel))
+    if (!bewegt) return emptyList()
+    return listOf(
+        Triple("direkt", Icons.Filled.GpsFixed to "Direkt", basis),
+        Triple("vorlauf", Icons.Filled.NorthEast to "Vorlauf: zur Kreuzung vor dem Ziel", Naviziel.Vorlauf(basis)),
+        Triple("parallel", Icons.Filled.AltRoute to "Parallel: über eine Nebenstrecke zur Kreuzung vor dem Ziel", Naviziel.Parallel(basis)),
+    )
+}
+
+private fun gewaehlteArt(z: Naviziel): String = when (z) {
+    is Naviziel.HalteVoraus -> "${z.halte}"
+    is Naviziel.Ueberschlagend -> "ueber"
+    is Naviziel.Vorlauf -> "vorlauf"
+    is Naviziel.Parallel -> "parallel"
+    else -> "direkt"
+}
+
+/** Navi-Leiste unten wie auf iOS: Restzeit groß, Entfernung und Ankunft, Ziel, Beenden; darunter Fortbewegung und Navigationsart. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun NaviLeisteUnten(n: Navistand, sonderrechte: Boolean, sonderrechteUmschalten: () -> Unit, modusWaehlen: (Naviziel) -> Unit, beenden: () -> Unit, zielImOepnv: Boolean = false, busUndBahn: (() -> Unit)? = null, mitVerbindung: Boolean = false, ueberschlagHinweis: String? = null) {
+fun NaviLeisteUnten(
+    n: Navistand, sonderrechte: Boolean, sonderrechteUmschalten: () -> Unit, modusWaehlen: (Naviziel) -> Unit, beenden: () -> Unit,
+    zielImOepnv: Boolean = false, busUndBahn: (() -> Unit)? = null, mitVerbindung: Boolean = false, ueberschlagHinweis: String? = null,
+    fortbewegung: Fortbewegung = Fortbewegung.Fahrzeug, fortbewegungWaehlen: (Fortbewegung) -> Unit = {},
+) {
     val f = n.fortschritt
     val jetzt = System.currentTimeMillis()
-    Surface(shape = RoundedCornerShape(24.dp), tonalElevation = 3.dp, shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    val arten = navigationsarten(n, zielImOepnv)
+    val gewaehlt = gewaehlteArt(n.ziel)
+    Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text(n.titel.ifBlank { "Ziel" }, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                     if (f != null && !f.angekommen) {
-                        Text(
-                            "${Format.uhrzeit(f.ankunftMs(jetzt))} Ankunft · ${Format.dauer(f.restSekunden)} · ${Format.entfernung(f.restMeter)}",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (n.info.verkehr) Text("Umfährt Stau oder Sperrung", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
-                    ueberschlagHinweis?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
+                        Text(Format.dauer(f.restSekunden), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text("${Format.entfernung(f.restMeter)} · Ankunft ${Format.uhrzeit(f.ankunftMs(jetzt))}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else Text("Route wird berechnet …")
+                    Text(n.titel.ifBlank { "Ziel" }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    ueberschlagHinweis?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium) }
+                    if (n.info.verkehr) Text("Umfährt Stau oder Sperrung", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
                 }
                 Button(
                     onClick = beenden,
                     colors = ButtonDefaults.buttonColors(containerColor = SentinelFarben.aPosition, contentColor = Color.White),
-                    modifier = Modifier.height(48.dp).testTag("Navigation beenden"),
-                ) { Text("Beenden") }
+                    modifier = Modifier.height(44.dp).testTag("Navigation beenden"),
+                ) { Text("Beenden", fontWeight = FontWeight.SemiBold) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (busUndBahn != null) FilterChip(selected = mitVerbindung, onClick = busUndBahn, label = { Text("Bus und Bahn") })
-                else FilterChip(selected = sonderrechte, onClick = sonderrechteUmschalten, label = { Text("Sonderrechte") })
-                // Bei bewegten Zielen: direkt, Vorlauf (Kreuzung davor) oder parallel (Nebenstrecke)
-                val basis = n.ziel.basis
-                if (basis is Naviziel.APosition || (basis is Naviziel.Objekt && basis.objekt.art in listOf(Objektart.Kraft, Objektart.Fahrzeug, Objektart.Ziel))) {
-                    FilterChip(selected = n.ziel is Naviziel.Vorlauf, onClick = { modusWaehlen(if (n.ziel is Naviziel.Vorlauf) basis else Naviziel.Vorlauf(basis)) }, label = { Text("Vorlauf") })
-                    FilterChip(selected = n.ziel is Naviziel.Parallel, onClick = { modusWaehlen(if (n.ziel is Naviziel.Parallel) basis else Naviziel.Parallel(basis)) }, label = { Text("Parallel") })
+                val fort = listOf(Fortbewegung.Fuss to "Zu Fuß", Fortbewegung.Fahrzeug to "Fahrzeug", Fortbewegung.Oepnv to "ÖPNV")
+                SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
+                    fort.forEachIndexed { i, (art, titel) ->
+                        SegmentedButton(selected = fortbewegung == art, onClick = { fortbewegungWaehlen(art) }, shape = SegmentedButtonDefaults.itemShape(i, fort.size), icon = {}) {
+                            Icon(fortbewegungBild(art), titel)
+                        }
+                    }
+                }
+                if (arten.isNotEmpty()) SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
+                    arten.forEachIndexed { i, (k, bild, ziel) ->
+                        SegmentedButton(selected = gewaehlt == k, onClick = { modusWaehlen(ziel) }, shape = SegmentedButtonDefaults.itemShape(i, arten.size), icon = {}) {
+                            Icon(bild.first, bild.second)
+                        }
+                    }
                 }
                 n.tempolimit?.let { Tempolimit(it) }
             }
-            // Ziel im ÖPNV: zum Fahrzeug, ein bis zwei Halte voraus oder überschlagend mit anderen (rückt mit)
-            if (zielImOepnv) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val basis = n.ziel.basis
-                for (halte in 1..2) {
-                    val gewaehlt = (n.ziel as? Naviziel.HalteVoraus)?.halte == halte
-                    FilterChip(selected = gewaehlt, onClick = { modusWaehlen(if (gewaehlt) basis else Naviziel.HalteVoraus(basis, halte)) }, label = { Text(if (halte == 1) "1 Halt voraus" else "2 Halte voraus") })
+            if (gewaehlt != "direkt") arten.firstOrNull { it.first == gewaehlt }?.let {
+                Text(it.second.second, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (busUndBahn != null) {
+                androidx.compose.material3.FilledTonalButton(onClick = busUndBahn) {
+                    Icon(Icons.Filled.Tram, null, Modifier.size(18.dp))
+                    Text(if (mitVerbindung) "Verbindung mit Bus und Bahn" else "Bus und Bahn", Modifier.padding(start = 8.dp))
                 }
-                val ueber = n.ziel is Naviziel.Ueberschlagend
-                FilterChip(selected = ueber, onClick = { modusWaehlen(if (ueber) basis else Naviziel.Ueberschlagend(basis)) }, label = { Text("Überschlagend") })
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Filled.Emergency, null, tint = if (sonderrechte) SentinelFarben.aPosition else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Sonderrechte", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(
+                        checked = sonderrechte, onCheckedChange = { sonderrechteUmschalten() },
+                        colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = SentinelFarben.aPosition),
+                    )
+                }
             }
         }
     }
