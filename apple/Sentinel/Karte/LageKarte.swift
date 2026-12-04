@@ -191,6 +191,8 @@ struct LageKarte: UIViewRepresentable {
         private var zoom: Double = 14.5
         private var takt: Timer?
         private var letzterStand: LageStand?
+        /// Symbol und Name im Bild des eigenen Standorts (wie bisher: Fortbewegung und Beschriftung).
+        private var ichBild = ""
         private var letzterOrt: Date?
         private let rest = Routenrest()
         /// Querstraßen voraus als Sprechblasen an der Route (einmal je Strecke vom Server geladen).
@@ -218,6 +220,7 @@ struct LageKarte: UIViewRepresentable {
 
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             stil = style
+            ichBild = ""
             steuerung?.verkehr(verkehr)
             aktualisieren(stand: modell.stand, ort: modell.standort.aktuell, erzwingen: true)
             letzteVorschau = ""
@@ -290,6 +293,14 @@ struct LageKarte: UIViewRepresentable {
             let anzeige = navi?.aufRoute ?? ort
             let punkt = anzeige.map { GeoPunkt(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude) }
             let richtung: KotlinDouble? = (anzeige?.course ?? -1) >= 0 ? KotlinDouble(value: anzeige!.course) : nil
+            if let ich = stand.ich?.data {
+                let symbol = ich.fortbewegung == .fahrzeug ? "car.fill" : (ich.fortbewegung == .oepnv ? "tram.fill" : "figure.walk")
+                let name = stand.beschriftung(f: ich)
+                if symbol + name != ichBild {
+                    ichBild = symbol + name
+                    stil.setImage(Kartenbilder.ichPunkt(symbol: symbol, name: name), forName: "ich-punkt")
+                }
+            }
             setzen(stil, Quellen.shared.ICH, szene.ich(p: punkt, richtung: richtung, darstellung: navi != nil ? "pfeil" : "punkt", mitA: stand.haeltA))
             let linie = navi.map { rest.rest(neueRoute: $0.route, ort: punkt) } ?? []
             querstrassenLaden(navi?.route ?? [])

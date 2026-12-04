@@ -89,14 +89,37 @@ enum Kartenbilder {
         }
     }
 
-    private static func ichPunkt() -> UIImage {
-        UIGraphicsImageRenderer(size: CGSize(width: 26, height: 26)).image { k in
-            k.cgContext.setShadow(offset: CGSize(width: 0, height: 0.5), blur: 2, color: UIColor.black.withAlphaComponent(0.3).cgColor)
-            UIColor.white.setFill()
-            UIBezierPath(ovalIn: CGRect(x: 2, y: 2, width: 22, height: 22)).fill()
-            k.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
+    /// Eigener Standort wie bisher: blauer Kreis (32 pt) mit weißem Rand und Schatten, darin das Symbol der
+    /// Fortbewegung, darunter der eigene Name in einer kleinen Kapsel. Die Kreismitte liegt in der Bildmitte.
+    static func ichPunkt(symbol: String = "figure.walk", name: String = "") -> UIImage {
+        let kreis: CGFloat = 32
+        let schrift = UIFont.systemFont(ofSize: 11, weight: .bold)
+        let text = NSAttributedString(string: name, attributes: [.font: schrift, .foregroundColor: UIColor.label])
+        let g = name.isEmpty ? .zero : text.size()
+        let kapsel = CGSize(width: g.width + 10, height: g.height + 2)
+        let unten = name.isEmpty ? 3 : kapsel.height + 2
+        let breite = max(kreis + 6, kapsel.width + 2)
+        let hoehe = (kreis / 2 + unten) * 2
+        return UIGraphicsImageRenderer(size: CGSize(width: breite, height: hoehe)).image { k in
+            let mitte = CGPoint(x: breite / 2, y: hoehe / 2)
+            let r = CGRect(x: mitte.x - kreis / 2, y: mitte.y - kreis / 2, width: kreis, height: kreis)
+            k.cgContext.setShadow(offset: CGSize(width: 0, height: 1), blur: 3, color: UIColor.black.withAlphaComponent(0.3).cgColor)
             UIColor.systemBlue.setFill()
-            UIBezierPath(ovalIn: CGRect(x: 5, y: 5, width: 16, height: 16)).fill()
+            UIBezierPath(ovalIn: r).fill()
+            k.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
+            UIColor.white.setStroke()
+            let rand = UIBezierPath(ovalIn: r.insetBy(dx: 1.5, dy: 1.5))
+            rand.lineWidth = 3
+            rand.stroke()
+            if let z = zeichen(symbol, groesse: 14, gewicht: .bold) {
+                z.draw(at: CGPoint(x: mitte.x - z.size.width / 2, y: mitte.y - z.size.height / 2))
+            }
+            if !name.isEmpty {
+                let kr = CGRect(x: mitte.x - kapsel.width / 2, y: r.maxY + 2, width: kapsel.width, height: kapsel.height)
+                UIColor.systemBackground.withAlphaComponent(0.85).setFill()
+                UIBezierPath(roundedRect: kr, cornerRadius: kapsel.height / 2).fill()
+                text.draw(at: CGPoint(x: kr.minX + 5, y: kr.minY + 1))
+            }
         }
     }
 
