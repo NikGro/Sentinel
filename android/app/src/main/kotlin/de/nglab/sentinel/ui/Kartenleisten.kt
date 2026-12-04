@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.item
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -73,7 +72,6 @@ import de.nglab.sentinel.AppModell
 import de.nglab.sentinel.karte.bild
 import de.nglab.sentinel.kern.format.Format
 import de.nglab.sentinel.kern.karte.Kartenebenen
-import de.nglab.sentinel.kern.karte.Lageflaechen
 import de.nglab.sentinel.kern.lage.Kraefteansicht
 import de.nglab.sentinel.kern.lage.LageStand
 import de.nglab.sentinel.kern.lage.Objekteintrag
@@ -162,12 +160,12 @@ fun KompassKnopf(angeheftet: Boolean, richtung: Double, aktion: () -> Unit) {
 fun KartenstilKnopf(ebenen: Kartenebenen, aendern: (Kartenebenen) -> Unit) {
     var offen by remember { mutableStateOf(false) }
     Box {
-        Rundknopf("Kartenstil", if (ebenen.grundkarte == Lageflaechen.SATELLIT) Icons.Filled.Public else Icons.Filled.Map) { offen = true }
+        Rundknopf("Kartenstil", if (ebenen.grundkarte == Kartenebenen.SATELLIT) Icons.Filled.Public else Icons.Filled.Map) { offen = true }
         DropdownMenu(expanded = offen, onDismissRequest = { offen = false }) {
             for ((schluessel, titel) in Kartenebenen.grundkarten) {
                 DropdownMenuItem(
                     text = { Text(titel) },
-                    leadingIcon = { Icon(if (schluessel == Lageflaechen.SATELLIT) Icons.Filled.Public else Icons.Filled.Map, null) },
+                    leadingIcon = { Icon(if (schluessel == Kartenebenen.SATELLIT) Icons.Filled.Public else Icons.Filled.Map, null) },
                     trailingIcon = { if (ebenen.grundkarte == schluessel) Icon(Icons.Filled.Check, null) },
                     onClick = { aendern(ebenen.mitGrundkarte(schluessel)); offen = false },
                 )
@@ -339,10 +337,13 @@ private fun Objektzeile(e: Objekteintrag, a: Boolean, aktion: () -> Unit) {
                 if (e.live) LiveKennzeichen()
             }
         },
-        supportingContent = if (e.untertitel.isNotEmpty()) ({ Text(e.untertitel) }) else null,
-        trailingContent = e.meter?.let { m -> { Text(Format.entfernung(m), style = MaterialTheme.typography.labelMedium) } },
+        supportingContent = textZeile(e.untertitel),
+        trailingContent = textZeile(e.meter?.let { Format.entfernung(it) }),
     )
 }
+
+/** Inhalt einer Listenzeile aus Text; `null` bei leerem Text (dann bleibt die Zeile einzeilig). */
+fun textZeile(text: String?): (@Composable () -> Unit)? = if (text.isNullOrBlank()) null else ({ Text(text) })
 
 /** Kopfzeile eines Blatts: Titel in der Mitte, links und rechts je ein Textknopf (wie die iOS-Toolbar). */
 @Composable

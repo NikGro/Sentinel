@@ -253,7 +253,7 @@ fun Zielansicht(modell: AppModell, stand: LageStand, id: String, zurueck: () -> 
             de.nglab.sentinel.kern.lage.Anhaenge.titelfoto(z)?.let { ServerBild(modell, it, Modifier.fillMaxWidth().height(220.dp)) }
 
             // Ort und Quelle
-            Abschnittstitel("Standort")
+            Feldtitel("Standort")
             val o = stand.ortung(v, jetzt)
             Text(o?.let { "Stand ${Format.vor(it.zeitMs, jetzt)}" } ?: "Keine Position", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -275,7 +275,7 @@ fun Zielansicht(modell: AppModell, stand: LageStand, id: String, zurueck: () -> 
             // Unterwegs: sofort wirksam, unabhängig von „Sichern“
             val bindungen = Zieleditor.bindungsziele(stand, id)
             if (bindungen.size > 1) {
-                Abschnittstitel("Unterwegs")
+                Feldtitel("Unterwegs")
                 val aktuell = Zieleditor.aktuelleBindung(stand, id)
                 Auswahl("Wo ist die Person?", bindungen.map { it.schluessel to it.titel }, aktuell?.schluessel) { s ->
                     val b = bindungen.first { it.schluessel == s }
@@ -287,7 +287,7 @@ fun Zielansicht(modell: AppModell, stand: LageStand, id: String, zurueck: () -> 
             }
 
             // Angaben
-            Abschnittstitel("Angaben")
+            Feldtitel("Angaben")
             for (f in Zieleditor.felder(z.art)) {
                 if (Zieleditor.mitVorschlaegen(f.schluessel)) {
                     AnschriftFeld(modell, f.titel, z.anschrift, aendern = { z = Zieleditor.setzen(z, f.schluessel, it) }) { t -> z = Zieleditor.anschriftUebernehmen(z, t, System.currentTimeMillis()) }
@@ -310,7 +310,7 @@ fun Zielansicht(modell: AppModell, stand: LageStand, id: String, zurueck: () -> 
             }
 
             // Fotos und Dateien: sofort wirksam
-            Abschnittstitel("Fotos und Dateien")
+            Feldtitel("Fotos und Dateien")
             AnhaengeAbschnitt(modell, z) { aenderung ->
                 stand.ziele[id]?.data?.let { modell.lage.setzen(Art.Ziel, id, aenderung(it)) }
                 z = aenderung(z)
@@ -342,7 +342,7 @@ fun Zielansicht(modell: AppModell, stand: LageStand, id: String, zurueck: () -> 
             // Insassen (Zielfahrzeug, Zielobjekt)
             val insassen = Zielverzeichnis.insassen(stand, id)
             if (z.art != de.nglab.sentinel.kern.modell.Zielart.Person) {
-                Abschnittstitel(if (z.art == de.nglab.sentinel.kern.modell.Zielart.Fahrzeug) "Insassen" else "Im Gebäude")
+                Feldtitel(if (z.art == de.nglab.sentinel.kern.modell.Zielart.Fahrzeug) "Insassen" else "Im Gebäude")
                 if (insassen.isEmpty()) Text("Niemand bekannt.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 for (p in insassen) ListItem(
                     headlineContent = { Text(p.data.anzeigename) },
@@ -351,7 +351,7 @@ fun Zielansicht(modell: AppModell, stand: LageStand, id: String, zurueck: () -> 
             }
 
             // Beziehungen: sofort wirksam
-            Abschnittstitel("Beziehungen")
+            Feldtitel("Beziehungen")
             val verbunden = stand.verbundeneZiele(id)
             if (verbunden.isEmpty()) Text("Keine. Halter, Fahrer, Bewohner usw. als eigene Ziele anlegen und hier verbinden.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             for (b in verbunden) {
@@ -428,7 +428,7 @@ private fun AnschriftFeld(modell: AppModell, titel: String, wert: String, aender
 }
 
 @Composable
-private fun Abschnittstitel(titel: String) {
+private fun Feldtitel(titel: String) {
     Text(titel, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
 }
 

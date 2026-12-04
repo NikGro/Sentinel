@@ -1,6 +1,37 @@
 package de.nglab.sentinel.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AddCircle
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.SettingsInputAntenna
+import androidx.compose.material.icons.filled.ShowChart
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Sensors
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
+import androidx.activity.compose.BackHandler
+import de.nglab.sentinel.kern.netz.Verbindungszustand
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,83 +75,120 @@ import de.nglab.sentinel.kern.modell.Art
 import de.nglab.sentinel.kern.modell.Instanz
 import de.nglab.sentinel.kern.modell.Versioniert
 
-/** Mehr-Tab: Hauptmenü, eigenes Profil, Funkkanal und Lage, Version, Abmelden (gleich aufgebaut wie auf iOS). */
+/** Pfeil am Zeilenende für Zeilen, die eine Seite öffnen. */
+@Composable
+private fun Pfeil() {
+    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline)
+}
+
+/** Listenzeile mit Symbol, Titel, optional Untertitel und Pfeil (wie eine iOS-Navigationszeile). */
+@Composable
+private fun Menuezeile(titel: String, bild: androidx.compose.ui.graphics.vector.ImageVector, text: String? = null, farbe: Color? = null, aktion: () -> Unit) {
+    ListItem(
+        modifier = Modifier.clickable(onClick = aktion).testTag(titel),
+        leadingContent = { Icon(bild, null, tint = farbe ?: MaterialTheme.colorScheme.primary) },
+        headlineContent = { Text(titel) },
+        supportingContent = textZeile(text),
+        trailingContent = { Pfeil() },
+    )
+}
+
+/** Rundes Bild einer Kraft: Foto oder der Spitzname auf farbigem Grund. */
+@Composable
+fun Kraftbild(modell: AppModell, spitzname: String, foto: String?, groesse: Dp = 44.dp) {
+    if (foto != null) ServerBild(modell, foto, Modifier.size(groesse), rund = groesse / 2)
+    else Box(Modifier.size(groesse).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f), CircleShape), contentAlignment = Alignment.Center) {
+        Text(spitzname, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = (groesse.value * 0.27f).sp, maxLines = 1, overflow = TextOverflow.Clip)
+    }
+}
+
+/** Mehr-Tab im Dienst wie auf iOS: Weg ins Hauptmenü, Einsatz (Funkkanal, Ebenen und Pakete), Version. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Mehr(modell: AppModell, stand: LageStand, hauptmenue: () -> Unit) {
-    var profil by remember { mutableStateOf(false) }
     var lage by remember { mutableStateOf(false) }
-    var abmelden by remember { mutableStateOf(false) }
-    // Unterseiten: "tracker" (Liste) bzw. "tracker:<id>" (ein Tracker).
-    var seite by remember { mutableStateOf<String?>(null) }
-    when {
-        seite == "verwaltung" -> { ZentraleAnsicht(modell, stand) { seite = null }; return }
-        seite == "tracker" -> { TrackerListe(stand, { seite = null }) { seite = "tracker:$it" }; return }
-        seite?.startsWith("tracker:") == true -> { TrackerDetail(modell, stand, seite!!.removePrefix("tracker:")) { seite = "tracker" }; return }
-    }
+    var ebenen by remember { mutableStateOf(false) }
+    if (ebenen) { ZentraleAnsicht(modell, stand, ZentraleTeil.Ebenen) { ebenen = false }; return }
     val kontext = LocalContext.current
     val version = runCatching { kontext.packageManager.getPackageInfo(kontext.packageName, 0).versionName }.getOrNull() ?: ""
+    val name = stand.aktuelleInstanz?.data?.name ?: ""
     Column(Modifier.fillMaxSize()) {
         TopAppBar(title = { Text("Mehr") })
         LazyColumn {
-            item {
-                ListItem(
-                    headlineContent = { Text("Hauptmenü") },
-                    supportingContent = { Text("Im Dienst · ${stand.aktuelleInstanz?.data?.name ?: "KSOD"}") },
-                    modifier = Modifier.clickable(onClick = hauptmenue),
-                )
-            }
+            item { Menuezeile("Hauptmenü", Icons.Filled.Layers, "Im Dienst · Geöffnet: $name", aktion = hauptmenue) }
+            item { Fusszeile("Ihr Standort wird mit den eigenen Kräften geteilt, auch im Hintergrund, und nur an den eigenen Sentinel-Server übertragen.") }
+            item { Abschnittstitel("Einsatz") }
+            item { Menuezeile("Funkkanal und Einsatzinformationen", Icons.Filled.SettingsInputAntenna) { lage = true } }
+            item { Menuezeile("Ebenen und Pakete", Icons.Filled.Layers) { ebenen = true } }
+            item { Abschnittstitel("Über") }
+            item { ListItem(headlineContent = { Text("Version") }, trailingContent = { Text(version) }) }
+        }
+    }
+    if (lage) LageDialog(modell, stand) { lage = false }
+}
+
+/** Mehr im Hauptmenü: eigenes Profil, Verwaltung, Sicherheit, Verbindung. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HauptmenueMehr(modell: AppModell, stand: LageStand) {
+    var profil by remember { mutableStateOf(false) }
+    var abmelden by remember { mutableStateOf(false) }
+    // Unterseiten: Verwaltungsteil, "tracker" (Liste) bzw. "tracker:<id>" (ein Tracker).
+    var teil by remember { mutableStateOf<ZentraleTeil?>(null) }
+    var seite by remember { mutableStateOf<String?>(null) }
+    teil?.let { t -> ZentraleAnsicht(modell, stand, t) { teil = null }; return }
+    when {
+        seite == "tracker" -> { BackHandler { seite = null }; TrackerListe(stand, { seite = null }) { seite = "tracker:$it" }; return }
+        seite?.startsWith("tracker:") == true -> { TrackerDetail(modell, stand, seite!!.removePrefix("tracker:")) { seite = "tracker" }; return }
+    }
+    val zustand by modell.verbindungszustand.collectAsStateWithLifecycle()
+    val zugang by modell.zugang.collectAsStateWithLifecycle()
+    val sperre by modell.sperreAn.collectAsStateWithLifecycle()
+    val frist by modell.sperreFrist.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(title = { Text("Mehr") })
+        LazyColumn {
             stand.ich?.let { ich ->
                 item {
                     ListItem(
-                        headlineContent = { Text("Mein Profil") },
-                        supportingContent = { Text(listOf(ich.data.spitzname, ich.data.dienststelle).filter { it.isNotBlank() }.joinToString(" · ")) },
                         modifier = Modifier.clickable { profil = true },
+                        leadingContent = { Kraftbild(modell, ich.data.spitzname, ich.data.fotoBlob, 52.dp) },
+                        headlineContent = { Text(ich.data.spitzname, style = MaterialTheme.typography.titleLarge) },
+                        supportingContent = { Text(listOf(ich.data.name, ich.data.dienststelle).filter { it.isNotBlank() }.joinToString(", ")) },
+                        trailingContent = { Pfeil() },
                     )
                 }
+                item { Fusszeile("Profil bearbeiten: Spitzname, Name, Dienststelle und Telefon.") }
             }
+            item { Abschnittstitel("Verwaltung") }
+            item { Menuezeile("Geräte und Zugangscode", Icons.Filled.PhoneAndroid) { teil = ZentraleTeil.Geraete } }
+            item { Menuezeile("GPS-Tracker", Icons.Filled.Sensors) { seite = "tracker" } }
+            item { Menuezeile("Argus Predict", Icons.Filled.ShowChart) { teil = ZentraleTeil.Argus } }
+            item { Abschnittstitel("Sicherheit") }
             item {
                 ListItem(
-                    headlineContent = { Text("Funkkanal und Lage") },
-                    supportingContent = { Text(listOfNotNull(stand.einsatz.funkkanal?.let { "Kanal $it" }, stand.einsatz.titel.ifBlank { null }).joinToString(" · ").ifBlank { "Nicht gesetzt" }) },
-                    modifier = Modifier.clickable { lage = true },
-                )
-            }
-            item {
-                val an by modell.sperreAn.collectAsStateWithLifecycle()
-                val frist by modell.sperreFrist.collectAsStateWithLifecycle()
-                ListItem(
+                    leadingContent = { Icon(Icons.Filled.Fingerprint, null, tint = MaterialTheme.colorScheme.primary) },
                     headlineContent = { Text("App-Sperre") },
-                    supportingContent = { Text(if (an) "Fingerabdruck oder Gerätecode · ${AppSperre.fristTitel(frist)}" else "Aus") },
-                    trailingContent = { androidx.compose.material3.Switch(checked = an, onCheckedChange = { modell.sperreSetzen(it, frist) }) },
+                    trailingContent = { androidx.compose.material3.Switch(checked = sperre, onCheckedChange = { modell.sperreSetzen(it, frist) }) },
                 )
-                if (an) Box(Modifier.padding(horizontal = 16.dp)) {
+            }
+            if (sperre) item {
+                Box(Modifier.padding(horizontal = 16.dp)) {
                     Auswahl("Sperren", AppSperre.fristen.map { it.sekunden to it.titel }, frist) { modell.sperreSetzen(true, it) }
                 }
             }
+            item { Fusszeile("Beim Verlassen wird die App gesperrt und erst nach Fingerabdruck, Gesicht oder Gerätecode wieder freigegeben.") }
+            item { Abschnittstitel("Verbindung") }
+            item { ListItem(headlineContent = { Text("Server") }, trailingContent = { Text(zugang?.server?.let { runCatching { java.net.URI(it).host }.getOrNull() } ?: "–") }) }
             item {
-                ListItem(
-                    headlineContent = { Text("Tracker") },
-                    supportingContent = { Text(if (stand.tracker.isEmpty()) "Keine angelegt" else "${stand.tracker.size} angelegt · Zustand, Befehle, Zuordnung") },
-                    modifier = Modifier.clickable { seite = "tracker" },
-                )
+                ListItem(headlineContent = { Text("Zustand") }, trailingContent = {
+                    Text(when (zustand) { Verbindungszustand.Verbunden -> "Verbunden"; Verbindungszustand.Verbinde -> "Verbindet"; else -> "Getrennt" })
+                })
             }
-            item {
-                ListItem(
-                    headlineContent = { Text("Verwaltung") },
-                    supportingContent = { Text("Geräte und Zugangscode, Tracker übernehmen, Ebenen, Argus, Lage abschließen") },
-                    modifier = Modifier.clickable { seite = "verwaltung" },
-                )
-            }
-            item { HorizontalDivider() }
-            item { ListItem(headlineContent = { Text("Version") }, trailingContent = { Text(version) }) }
-            item {
-                ListItem(headlineContent = { Text("Abmelden", color = MaterialTheme.colorScheme.error) }, modifier = Modifier.clickable { abmelden = true })
-            }
+            item { ListItem(headlineContent = { Text("Abmelden", color = MaterialTheme.colorScheme.error) }, modifier = Modifier.clickable { abmelden = true }) }
         }
     }
     if (profil) stand.ich?.let { ich -> ProfilDialog(modell, ich.id, ich.data) { profil = false } }
-    if (lage) LageDialog(modell, stand) { lage = false }
     if (abmelden) {
         AlertDialog(
             onDismissRequest = { abmelden = false },
@@ -184,67 +252,75 @@ private fun LageDialog(modell: AppModell, stand: LageStand, schliessen: () -> Un
     )
 }
 
-/** Hauptmenü außerhalb bzw. oberhalb der Instanzen: öffnen, beitreten, anlegen, umbenennen, löschen; Pakete. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Hauptmenü wie auf iOS: Tabs „Instanzen“ und „Mehr“. */
 @Composable
 fun Hauptmenue(modell: AppModell, stand: LageStand, schliessen: () -> Unit) {
+    var tab by remember { mutableStateOf(0) }
+    Scaffold(bottomBar = {
+        NavigationBar {
+            NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Filled.Layers, null) }, label = { Text("Instanzen") }, modifier = Modifier.testTag("Tab Instanzen"))
+            NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Filled.MoreHoriz, null) }, label = { Text("Mehr") }, modifier = Modifier.testTag("Tab Mehr"))
+        }
+    }) { innen ->
+        Box(Modifier.fillMaxSize().padding(innen)) {
+            if (tab == 0) Instanzen(modell, stand, schliessen) else HauptmenueMehr(modell, stand)
+        }
+    }
+}
+
+/** Instanzen öffnen, beitreten, anlegen, umbenennen, löschen; Sonderbereiche (dauerhafte Orte, Pakete). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Instanzen(modell: AppModell, stand: LageStand, schliessen: () -> Unit) {
     var neu by remember { mutableStateOf<Boolean?>(null) } // true = Paket, false = Instanz
     var umbenennen by remember { mutableStateOf<Versioniert<Instanz>?>(null) }
     var loeschen by remember { mutableStateOf<Versioniert<Instanz>?>(null) }
-    Scaffold(topBar = {
-        TopAppBar(title = { Text("SENTINEL") }, actions = { if (stand.imDienst) TextButton(onClick = schliessen) { Text("Zur Lage") } })
-    }) { innen ->
-        LazyColumn(Modifier.fillMaxSize().padding(innen)) {
-            item { Kopfzeile("Instanzen") }
+    var pakete by remember { mutableStateOf(false) }
+    if (pakete) {
+        BackHandler { pakete = false }
+        PaketListe(modell, stand, zurueck = { pakete = false }, schliessen = schliessen, neu = { neu = true }, umbenennen = { umbenennen = it }, loeschen = { loeschen = it })
+    } else Column(Modifier.fillMaxSize()) {
+        TopAppBar(title = { Text("Hauptmenü") }, actions = { if (stand.imDienst) TextButton(onClick = schliessen) { Text("Zur Lage") } })
+        LazyColumn(Modifier.fillMaxSize()) {
+            item { Abschnittstitel("Meine Instanzen") }
             items(stand.eigeneInstanzen, key = { it.id }) { i ->
                 InstanzZeile(stand, i, oeffnen = {
                     if (i.id != stand.instanz || !stand.imDienst) modell.lage.instanzWechseln(i.id)
                     schliessen()
                 }, umbenennen = { umbenennen = i }, loeschen = { loeschen = i }, verlassen = { modell.lage.instanzVerlassen(i.id) })
             }
-            item { OutlinedButton(onClick = { neu = false }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("Neue Instanz")) { Text("Neue Instanz") } }
+            item {
+                ListItem(
+                    modifier = Modifier.clickable { neu = false }.testTag("Neue Instanz"),
+                    leadingContent = { Icon(Icons.Filled.AddCircle, null, tint = MaterialTheme.colorScheme.primary) },
+                    headlineContent = { Text("Neue Instanz", color = MaterialTheme.colorScheme.primary) },
+                )
+            }
+            item { Fusszeile("Antippen öffnet, über das Menü verlassen. Jede Instanz hat ihre eigene Lage, eigene Ziele, A-Position und Notrufe. Geöffnet ist immer genau eine. Löschen lässt sich eine Instanz nach dem Verlassen unter „Weitere Instanzen“.") }
             if (stand.andereInstanzen.isNotEmpty()) {
-                item { Kopfzeile("Beitreten") }
+                item { Abschnittstitel("Weitere Instanzen") }
                 items(stand.andereInstanzen, key = { it.id }) { i ->
                     ListItem(
                         headlineContent = { Text(i.data.name) },
-                        supportingContent = { Text(Verwaltung.beschreibung(stand, i)) },
+                        supportingContent = textZeile(Verwaltung.beschreibung(stand, i)),
                         trailingContent = { OutlinedButton(onClick = { modell.lage.instanzBeitreten(i.id) }) { Text("Beitreten") } },
                     )
                 }
             }
-            item { Kopfzeile("Pakete") }
-            items(stand.pakete, key = { it.id }) { p ->
-                var menue by remember { mutableStateOf(false) }
-                ListItem(
-                    headlineContent = { Text(p.data.name) },
-                    supportingContent = { if (p.data.beschreibung.isNotBlank()) Text(p.data.beschreibung) },
-                    trailingContent = {
-                        Box {
-                            IconButton(onClick = { menue = true }) { Icon(Icons.Filled.MoreVert, "Aktionen") }
-                            DropdownMenu(expanded = menue, onDismissRequest = { menue = false }) {
-                                DropdownMenuItem(text = { Text("Vorbereiten") }, onClick = {
-                                    menue = false
-                                    if (!stand.istPaketbereich) modell.vorherigeInstanz = stand.instanz
-                                    modell.lage.instanzWechseln(p.id)
-                                    schliessen()
-                                })
-                                stand.aktuelleInstanz?.takeIf { !it.data.istPaket }?.let { ziel ->
-                                    DropdownMenuItem(text = { Text("In „${ziel.data.name}“ übernehmen") }, onClick = { menue = false; modell.lage.paketUebernehmen(p.id) })
-                                }
-                                if (Verwaltung.darfBearbeiten(stand, p)) {
-                                    DropdownMenuItem(text = { Text("Umbenennen") }, onClick = { menue = false; umbenennen = p })
-                                    DropdownMenuItem(text = { Text("Löschen", color = MaterialTheme.colorScheme.error) }, onClick = { menue = false; loeschen = p })
-                                }
-                            }
-                        }
-                    },
-                )
-            }
-            item { OutlinedButton(onClick = { neu = true }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { Text("Neues Paket") } }
+            item { Abschnittstitel("Sonderbereiche") }
             item {
-                TextButton(onClick = { modell.abmelden() }, modifier = Modifier.fillMaxWidth().padding(16.dp)) { Text("Abmelden", color = MaterialTheme.colorScheme.error) }
+                Surface(color = SentinelFarben.sonderbereich.copy(alpha = 0.12f), shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), modifier = Modifier.padding(horizontal = 12.dp)) {
+                    Column {
+                        Sonderzeile("Dauerhafte Orte bearbeiten", "Gilt in allen Instanzen. Nur Werkzeuge für Markierungen.", Icons.Filled.PushPin) {
+                            modell.dauerhaftOffen.value = true
+                            schliessen()
+                        }
+                        HorizontalDivider()
+                        Sonderzeile("Paket vorbereiten", "Pakete anlegen und bearbeiten, dann in einen Einsatz übernehmen.", Icons.Filled.Inventory2) { pakete = true }
+                    }
+                }
             }
+            item { Spacer(Modifier.size(24.dp)) }
         }
     }
     neu?.let { paket ->
@@ -270,28 +346,94 @@ fun Hauptmenue(modell: AppModell, stand: LageStand, schliessen: () -> Unit) {
     }
 }
 
+/** Zeile eines Sonderbereichs im Hauptmenü (violett). */
 @Composable
-private fun Kopfzeile(titel: String) {
-    Text(titel, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
+private fun Sonderzeile(titel: String, text: String, bild: androidx.compose.ui.graphics.vector.ImageVector, aktion: () -> Unit) {
+    ListItem(
+        modifier = Modifier.clickable(onClick = aktion).testTag(titel),
+        colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
+        leadingContent = { Icon(bild, null, tint = SentinelFarben.sonderbereich) },
+        headlineContent = { Text(titel, fontWeight = FontWeight.SemiBold) },
+        supportingContent = { Text(text) },
+        trailingContent = { Pfeil() },
+    )
+}
+
+/** Pakete: vorbereiten (öffnet das Paket auf der Karte), in den Einsatz übernehmen, umbenennen, löschen. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PaketListe(
+    modell: AppModell, stand: LageStand, zurueck: () -> Unit, schliessen: () -> Unit,
+    neu: () -> Unit, umbenennen: (Versioniert<Instanz>) -> Unit, loeschen: (Versioniert<Instanz>) -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text("Pakete") },
+            navigationIcon = { IconButton(onClick = zurueck) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } },
+        )
+        LazyColumn {
+            items(stand.pakete, key = { it.id }) { p ->
+                var menue by remember { mutableStateOf(false) }
+                Box {
+                    ListItem(
+                        modifier = Modifier.clickable { menue = true },
+                        leadingContent = { Icon(Icons.Filled.Inventory2, null, tint = SentinelFarben.sonderbereich) },
+                        headlineContent = { Text(p.data.name) },
+                        supportingContent = textZeile(p.data.beschreibung),
+                    )
+                    DropdownMenu(expanded = menue, onDismissRequest = { menue = false }) {
+                        DropdownMenuItem(text = { Text("Vorbereiten") }, onClick = {
+                            menue = false
+                            if (!stand.istPaketbereich) modell.vorherigeInstanz = stand.instanz
+                            modell.lage.instanzWechseln(p.id)
+                            schliessen()
+                        })
+                        stand.aktuelleInstanz?.takeIf { !it.data.istPaket }?.let { ziel ->
+                            DropdownMenuItem(text = { Text("In „${ziel.data.name}“ übernehmen") }, onClick = { menue = false; modell.lage.paketUebernehmen(p.id) })
+                        }
+                        if (Verwaltung.darfBearbeiten(stand, p)) {
+                            DropdownMenuItem(text = { Text("Umbenennen") }, onClick = { menue = false; umbenennen(p) })
+                            DropdownMenuItem(text = { Text("Löschen", color = MaterialTheme.colorScheme.error) }, onClick = { menue = false; loeschen(p) })
+                        }
+                    }
+                }
+            }
+            item {
+                ListItem(
+                    modifier = Modifier.clickable(onClick = neu),
+                    leadingContent = { Icon(Icons.Filled.AddCircle, null, tint = MaterialTheme.colorScheme.primary) },
+                    headlineContent = { Text("Neues Paket", color = MaterialTheme.colorScheme.primary) },
+                )
+            }
+        }
+    }
 }
 
 @Composable
 private fun InstanzZeile(stand: LageStand, i: Versioniert<Instanz>, oeffnen: () -> Unit, umbenennen: () -> Unit, loeschen: () -> Unit, verlassen: () -> Unit) {
     var menue by remember { mutableStateOf(false) }
+    val offen = i.id == stand.instanz && stand.imDienst
+    val b = Verwaltung.beschreibung(stand, i)
+    val unterzeile: (@Composable () -> Unit)? =
+        if (offen) ({ Text("Geöffnet", color = Color(0xFF34C759), fontWeight = FontWeight.SemiBold) }) else textZeile(b)
     ListItem(
-        headlineContent = { Text(i.data.name) },
-        supportingContent = { Text(Verwaltung.beschreibung(stand, i)) },
+        leadingContent = { Icon(Icons.Filled.Map, null) },
+        headlineContent = { Text(i.data.name, fontWeight = FontWeight.SemiBold) },
+        supportingContent = unterzeile,
         trailingContent = {
-            if (Verwaltung.darfVerlassen(i)) Box {
-                IconButton(onClick = { menue = true }) { Icon(Icons.Filled.MoreVert, "Aktionen") }
-                DropdownMenu(expanded = menue, onDismissRequest = { menue = false }) {
-                    if (Verwaltung.darfBearbeiten(stand, i)) DropdownMenuItem(text = { Text("Umbenennen") }, onClick = { menue = false; umbenennen() })
-                    DropdownMenuItem(text = { Text("Verlassen") }, onClick = { menue = false; verlassen() })
-                    if (Verwaltung.darfBearbeiten(stand, i)) DropdownMenuItem(text = { Text("Löschen", color = MaterialTheme.colorScheme.error) }, onClick = { menue = false; loeschen() })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (Verwaltung.darfVerlassen(i) || Verwaltung.darfBearbeiten(stand, i)) Box {
+                    IconButton(onClick = { menue = true }) { Icon(Icons.Filled.MoreVert, "Aktionen") }
+                    DropdownMenu(expanded = menue, onDismissRequest = { menue = false }) {
+                        if (Verwaltung.darfBearbeiten(stand, i)) DropdownMenuItem(text = { Text("Umbenennen") }, onClick = { menue = false; umbenennen() })
+                        if (Verwaltung.darfVerlassen(i)) DropdownMenuItem(text = { Text("Verlassen") }, onClick = { menue = false; verlassen() })
+                        if (Verwaltung.darfBearbeiten(stand, i)) DropdownMenuItem(text = { Text("Löschen", color = MaterialTheme.colorScheme.error) }, onClick = { menue = false; loeschen() })
+                    }
                 }
+                Pfeil()
             }
         },
-        modifier = Modifier.clickable(onClick = oeffnen),
+        modifier = Modifier.clickable(onClick = oeffnen).testTag("instanz-oeffnen"),
     )
 }
 

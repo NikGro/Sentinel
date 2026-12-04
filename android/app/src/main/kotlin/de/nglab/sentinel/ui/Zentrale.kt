@@ -65,9 +65,12 @@ import java.time.ZoneOffset
  * Verwaltung unter Mehr (wie in Sentinel Web, Regeln im Kern, gleich auf iOS): Geräte und Zugangscode, Tracker
  * übernehmen, Ebenen, Argus-Import, Lage abschließen.
  */
+/** Teile der Verwaltung, wie auf iOS je eine eigene Seite. */
+enum class ZentraleTeil(val titel: String) { Geraete("Geräte und Zugangscode"), Ebenen("Ebenen und Pakete"), Argus("Argus Predict") }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ZentraleAnsicht(modell: AppModell, stand: LageStand, zurueck: () -> Unit) {
+fun ZentraleAnsicht(modell: AppModell, stand: LageStand, teil: ZentraleTeil = ZentraleTeil.Geraete, zurueck: () -> Unit) {
     BackHandler(onBack = zurueck)
     val scope = rememberCoroutineScope()
     var s by remember { mutableStateOf<Verwaltungsstand?>(null) }
@@ -96,7 +99,7 @@ fun ZentraleAnsicht(modell: AppModell, stand: LageStand, zurueck: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Verwaltung") },
+            title = { Text(teil.titel) },
             navigationIcon = { IconButton(onClick = zurueck) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } },
         )
         val st = s
@@ -106,6 +109,7 @@ fun ZentraleAnsicht(modell: AppModell, stand: LageStand, zurueck: () -> Unit) {
             return@Column
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
+            if (teil == ZentraleTeil.Geraete) {
             // Geräte und Zugangscode
             item { ZKopf("Zugangscode") }
             item {
@@ -168,6 +172,8 @@ fun ZentraleAnsicht(modell: AppModell, stand: LageStand, zurueck: () -> Unit) {
                 item { ZFuss("Sentinel holt die Positionen alle 20 Sekunden beim Hersteller ab. Die Zugangsdaten werden verschlüsselt gespeichert.") }
             }
 
+            }
+            if (teil == ZentraleTeil.Ebenen) {
             // Ebenen
             item { ZKopf("Ebenen") }
             items(Zentrale.ebenen(stand), key = { "e" + it.id }) { e ->
@@ -186,9 +192,10 @@ fun ZentraleAnsicht(modell: AppModell, stand: LageStand, zurueck: () -> Unit) {
             }
             item { ZFuss("„Laden“ macht ein Paket für alle im Einsatz sichtbar. Pakete anlegen über das Hauptmenü.") }
 
+            }
             // Argus
-            item { ZKopf("Argus Predict") }
-            item { ArgusImport(st) { p, d, v, b, t -> aktion { Zentrale.argusImportieren(it, p, d, v, b, t) } } }
+            if (teil == ZentraleTeil.Argus) item { ArgusImport(st) { p, d, v, b, t -> aktion { Zentrale.argusImportieren(it, p, d, v, b, t) } } }
+            if (teil == ZentraleTeil.Ebenen) {
 
             // Lage abschließen
             item { ZKopf("Lage abschließen") }
@@ -204,6 +211,7 @@ fun ZentraleAnsicht(modell: AppModell, stand: LageStand, zurueck: () -> Unit) {
                     OutlinedButton(onClick = { Zentrale.bestreifungZuruecksetzen(modell.lage); hinweis = "Bestreifung zurückgesetzt." }) { Text("Bestreifung zurücksetzen") }
                     FilledTonalButton(onClick = { abschliessen = true }) { Text("Lage zurücksetzen", color = MaterialTheme.colorScheme.error) }
                 }
+            }
             }
         }
     }
