@@ -120,6 +120,7 @@ object Trackeransicht {
     else "Der Tracker-Empfang ist auf dem Server abgeschaltet."
 
     /** Zustand laden; `null`, wenn der Server nicht antwortet. Zweiter Wert: Empfang auf dem Server an. */
+    @Throws(Exception::class)
     suspend fun laden(api: Api, id: String): TrackerZustandMitEmpfang? = runCatching {
         val o = api.trackerZustand(id).jsonObject
         TrackerZustandMitEmpfang(
@@ -128,12 +129,15 @@ object Trackeransicht {
         )
     }.getOrNull()
 
+    @Throws(Exception::class)
     suspend fun intervallSenden(api: Api, id: String, sekunden: Int): Befehlsantwort =
         senden(api, id, buildJsonObject { put("art", "intervall"); put("sekunden", sekunden) })
 
+    @Throws(Exception::class)
     suspend fun scharf(api: Api, id: String, an: Boolean): Befehlsantwort =
         senden(api, id, buildJsonObject { put("art", if (an) "scharf" else "unscharf") })
 
+    @Throws(Exception::class)
     suspend fun eigenerBefehl(api: Api, id: String, text: String): Befehlsantwort =
         senden(api, id, buildJsonObject { put("art", "eigen"); put("text", text.trim()) })
 

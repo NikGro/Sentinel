@@ -79,10 +79,12 @@ object Streckeneditor {
         else -> "Bus"
     }
 
+    @Throws(Exception::class)
     suspend fun suchen(api: Api, text: String, nahe: GeoPunkt?): List<LinienTreffer> = runCatching {
         json.decodeFromJsonElement(ListSerializer(LinienTreffer.serializer()), api.oepnvLinien(text.trim(), nahe).jsonObject["linien"]!!)
     }.getOrDefault(emptyList())
 
+    @Throws(Exception::class)
     suspend fun linie(api: Api, id: String): OsmLinie? =
         runCatching { json.decodeFromJsonElement(OsmLinie.serializer(), api.oepnvLinie(id)) }.getOrNull()
 

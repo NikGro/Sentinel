@@ -55,6 +55,7 @@ object Navizielaufloesung {
      * Wie `aufloesen`, aber mit Vorlauf bzw. Parallel: dann die nächste Kreuzung vor dem Ziel (solange Richtung oder
      * Straße unbekannt sind, das Ziel selbst). Zweiter Wert: Hinweis für den Parallel-Modus.
      */
+    @Throws(Exception::class)
     suspend fun aufloesenMitVorlauf(ziel: Naviziel, stand: LageStand, jetztMs: Long, planer: Vorlaufplaner, api: de.nglab.sentinel.kern.netz.Api?): Pair<Zielort, Parallelhinweis?>? {
         if (ziel !is Naviziel.Vorlauf && ziel !is Naviziel.Parallel) return aufloesen(ziel, stand, jetztMs)?.let { it to null }
         val basis = ziel.basis

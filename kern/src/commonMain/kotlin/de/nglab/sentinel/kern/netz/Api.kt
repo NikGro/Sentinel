@@ -105,31 +105,37 @@ class Api(private val client: HttpClient, val server: String, private val token:
 
     // Anmeldung
 
+    @Throws(Exception::class)
     suspend fun anmelden(code: String, geraet: String): Anmeldung = lesen(Anmeldung.serializer(), HttpMethod.Post, "api/v1/enroll") {
         jsonInhalt(buildJsonObject { put("code", code); put("geraet", geraet) })
     }
 
     /** Abmelden: Der Server sperrt dieses Gerät und entfernt das eigene Profil. */
+    @Throws(Exception::class)
     suspend fun abmelden() {
         anfrage(HttpMethod.Post, "api/v1/abmelden")
     }
 
     /** Ein bestehendes Profil (eines nicht verbundenen Geräts) übernehmen. */
+    @Throws(Exception::class)
     suspend fun profilUebernehmen(id: String) {
         anfrage(HttpMethod.Post, "api/v1/profil/uebernehmen") { jsonInhalt(buildJsonObject { put("id", id) }) }
     }
 
     // Dateien
 
+    @Throws(Exception::class)
     suspend fun hochladen(daten: ByteArray, mime: String): HochgeladeneDatei = lesen(HochgeladeneDatei.serializer(), HttpMethod.Post, "api/v1/blobs") {
         contentType(ContentType.parse(mime))
         setBody(daten)
     }
 
+    @Throws(Exception::class)
     suspend fun datei(id: String): ByteArray = anfrage(HttpMethod.Get, "api/v1/blobs/$id").bodyAsBytes()
 
     // Suche
 
+    @Throws(Exception::class)
     suspend fun suche(text: String, nahe: GeoPunkt?): List<Suchtreffer> {
         val e = element(HttpMethod.Get, "api/v1/suche") {
             parameter("q", text)
@@ -138,12 +144,14 @@ class Api(private val client: HttpClient, val server: String, private val token:
         return json.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(Suchtreffer.serializer()), e.jsonObject["treffer"]!!)
     }
 
+    @Throws(Exception::class)
     suspend fun umkehr(p: GeoPunkt): Suchtreffer? {
         val e = element(HttpMethod.Get, "api/v1/suche/umkehr") { parameter("lat", p.lat); parameter("lon", p.lon) }
         val t = e.jsonObject["treffer"] ?: return null
         return runCatching { json.decodeFromJsonElement(Suchtreffer.serializer(), t) }.getOrNull()
     }
 
+    @Throws(Exception::class)
     suspend fun strassenbild(p: GeoPunkt): Strassenbild? {
         val e = element(HttpMethod.Get, "api/v1/strassenbild") { parameter("lat", p.lat); parameter("lon", p.lon) }
         val b = e.jsonObject["bild"] ?: return null
@@ -152,6 +160,7 @@ class Api(private val client: HttpClient, val server: String, private val token:
 
     // Straße und Tempolimit am Ort
 
+    @Throws(Exception::class)
     suspend fun strasse(p: GeoPunkt, kurs: Double?): String? {
         val e = element(HttpMethod.Get, "api/v1/strasse") {
             parameter("lat", p.lat); parameter("lon", p.lon)
@@ -161,6 +170,7 @@ class Api(private val client: HttpClient, val server: String, private val token:
     }
 
     /** Querstraßen entlang einer Route (Name, Kreuzungspunkt, Meter ab Routenbeginn). */
+    @Throws(Exception::class)
     suspend fun routeQuerstrassen(punkte: List<GeoPunkt>): JsonElement = element(HttpMethod.Post, "api/v1/route/querstrassen") {
         jsonInhalt(buildJsonObject {
             put("punkte", kotlinx.serialization.json.buildJsonArray {
@@ -170,6 +180,7 @@ class Api(private val client: HttpClient, val server: String, private val token:
     }
 
     /** Querstraßen einer Straße (Name und Kreuzungspunkte) aus dem Straßenverzeichnis des Servers. */
+    @Throws(Exception::class)
     suspend fun kreuzungStrassen(strasse: String, nahe: GeoPunkt): List<Pair<String, List<GeoPunkt>>> {
         val e = element(HttpMethod.Get, "api/v1/kreuzung/strassen") { parameter("a", strasse); parameter("lat", nahe.lat); parameter("lon", nahe.lon) }
         return (e.jsonObject["strassen"] as? kotlinx.serialization.json.JsonArray ?: return emptyList()).mapNotNull { s ->
@@ -182,6 +193,7 @@ class Api(private val client: HttpClient, val server: String, private val token:
         }
     }
 
+    @Throws(Exception::class)
     suspend fun tempolimit(p: GeoPunkt): Int? {
         val e = element(HttpMethod.Get, "api/v1/tempolimit") { parameter("lat", p.lat); parameter("lon", p.lon) }
         return e.jsonObject["kmh"]?.jsonPrimitive?.content?.toIntOrNull()
@@ -189,6 +201,7 @@ class Api(private val client: HttpClient, val server: String, private val token:
 
     // Weg-Zeit, Bestreifung, Spuren
 
+    @Throws(Exception::class)
     suspend fun wegZeit(von: GeoPunkt, minuten: Double, modi: List<String>): JsonElement = element(HttpMethod.Post, "api/v1/reach") {
         jsonInhalt(buildJsonObject {
             put("lat", von.lat); put("lon", von.lon); put("minuten", minuten)
@@ -196,52 +209,71 @@ class Api(private val client: HttpClient, val server: String, private val token:
         })
     }
 
+    @Throws(Exception::class)
     suspend fun bestreifung(): JsonElement = element(HttpMethod.Get, "api/v1/coverage")
 
+    @Throws(Exception::class)
     suspend fun spur(art: String, id: String, vonMs: Long, bisMs: Long): JsonElement = element(HttpMethod.Get, "api/v1/spur") {
         parameter("art", art); parameter("id", id); parameter("von", vonMs); parameter("bis", bisMs)
     }
 
     // ÖPNV (Transitous über den eigenen Server)
 
+    @Throws(Exception::class)
     suspend fun oepnvLive(sued: Double, west: Double, nord: Double, ost: Double, zoom: Int): JsonElement = element(HttpMethod.Get, "api/v1/oepnv/live") {
         parameter("minLat", sued); parameter("minLon", west); parameter("maxLat", nord); parameter("maxLon", ost); parameter("zoom", zoom)
     }
 
+    @Throws(Exception::class)
     suspend fun oepnvHaltestellenLive(sued: Double, west: Double, nord: Double, ost: Double): JsonElement = element(HttpMethod.Get, "api/v1/oepnv/live/haltestellen") {
         parameter("minLat", sued); parameter("minLon", west); parameter("maxLat", nord); parameter("maxLon", ost)
     }
 
+    @Throws(Exception::class)
     suspend fun oepnvFahrt(id: String): JsonElement = element(HttpMethod.Get, "api/v1/oepnv/fahrt") { parameter("id", id) }
+    @Throws(Exception::class)
     suspend fun oepnvAbfahrten(haltId: String): JsonElement = element(HttpMethod.Get, "api/v1/oepnv/abfahrten") { parameter("halt", haltId) }
+    @Throws(Exception::class)
     suspend fun oepnvHaltestellenSuche(text: String, nahe: GeoPunkt?): JsonElement = element(HttpMethod.Get, "api/v1/oepnv/haltestellen/suche") {
         parameter("q", text)
         nahe?.let { parameter("lat", it.lat); parameter("lon", it.lon) }
     }
+    @Throws(Exception::class)
     suspend fun oepnvLinien(text: String, nahe: GeoPunkt?): JsonElement = element(HttpMethod.Get, "api/v1/oepnv/linien") {
         parameter("q", text)
         nahe?.let { parameter("lat", it.lat); parameter("lon", it.lon) }
     }
+    @Throws(Exception::class)
     suspend fun oepnvLinie(id: String): JsonElement = element(HttpMethod.Get, "api/v1/oepnv/linien/${id.encodeURLPathPart()}")
+    @Throws(Exception::class)
     suspend fun oepnvVerbindung(von: GeoPunkt, nach: GeoPunkt): JsonElement = element(HttpMethod.Get, "api/v1/oepnv/verbindung") {
         parameter("vonLat", von.lat); parameter("vonLon", von.lon); parameter("nachLat", nach.lat); parameter("nachLon", nach.lon)
     }
 
     // Tracker
 
+    @Throws(Exception::class)
     suspend fun trackerZustand(id: String): JsonElement = element(HttpMethod.Get, "api/v1/trackers/$id/status")
+    @Throws(Exception::class)
     suspend fun trackerBefehl(id: String, befehl: JsonElement): JsonElement = element(HttpMethod.Post, "api/v1/trackers/$id/befehl") { jsonInhalt(befehl) }
 
     // Verwaltung (wie in Sentinel Web)
 
+    @Throws(Exception::class)
     suspend fun verwaltungStand(): JsonElement = element(HttpMethod.Get, "api/v1/admin/status")
+    @Throws(Exception::class)
     suspend fun zugangscodeErneuern(): JsonElement = element(HttpMethod.Post, "api/v1/admin/zugangscode")
+    @Throws(Exception::class)
     suspend fun geraetSperren(id: String) { anfrage(HttpMethod.Post, "api/v1/admin/geraete/${id.encodeURLPathPart()}/sperren") }
+    @Throws(Exception::class)
     suspend fun pajVerbinden(email: String, passwort: String) {
         anfrage(HttpMethod.Put, "api/v1/admin/paj") { jsonInhalt(buildJsonObject { put("email", email); put("passwort", passwort) }) }
     }
+    @Throws(Exception::class)
     suspend fun pajTrennen() { anfrage(HttpMethod.Delete, "api/v1/admin/paj") }
+    @Throws(Exception::class)
     suspend fun pajGeraete(): JsonElement = element(HttpMethod.Get, "api/v1/admin/paj/geraete")
+    @Throws(Exception::class)
     suspend fun argusImport(projekt: String, datum: String, vonStunde: Int, bisStunde: Int, top: Int): JsonElement =
         element(HttpMethod.Post, "api/v1/admin/argus/import") {
             jsonInhalt(buildJsonObject { put("projekt", projekt); put("datum", datum); put("vonStunde", vonStunde); put("bisStunde", bisStunde); put("top", top) })
@@ -259,6 +291,7 @@ object Strassenbilder {
 
 /** Ort nach langem Drücken: Treffer der Umkehrsuche, sonst ein schlichter Ort mit Koordinaten. */
 object Ortsauswahl {
+    @Throws(Exception::class)
     suspend fun aufloesen(api: Api?, p: GeoPunkt): Suchtreffer =
         runCatching { api?.umkehr(p) }.getOrNull()?.copy(punkt = p) ?: Suchtreffer(
             id = "ort:${p.lat},${p.lon}", titel = "Markierter Ort",

@@ -28,6 +28,7 @@ class Vorlaufplaner {
     private val spuren = HashMap<String, Spur>()
 
     /** Ziel an `punkt` (Schlüssel z. B. „ziel:abc“): nächste Kreuzung voraus oder `null`, solange Angaben fehlen. */
+    @Throws(Exception::class)
     suspend fun kreuzung(schluessel: String, punkt: GeoPunkt, jetztMs: Long, api: Api?): Pair<GeoPunkt, String>? {
         val s = spuren.getOrPut(schluessel) { Spur() }
         if (s.punkte.lastOrNull()?.first?.let { it.distanz(punkt) > 3 } != false) s.punkte += punkt to jetztMs
@@ -99,6 +100,7 @@ class Tempolimitabfrage {
     var kmh: Int? = null
         private set
 
+    @Throws(Exception::class)
     suspend fun aktualisieren(api: Api, ort: GeoPunkt, jetztMs: Long): Boolean {
         val weit = zuletztBei?.let { it.distanz(ort) > 150 } ?: true
         if (!weit && jetztMs - zuletztMs < 20_000) return false
@@ -125,6 +127,7 @@ class Strassenabfrage {
     var strasse: String? = null
         private set
 
+    @Throws(Exception::class)
     suspend fun aktualisieren(api: Api, ort: GeoPunkt, jetztMs: Long): Boolean {
         val weit = zuletztBei?.let { it.distanz(ort) > 40 } ?: true
         if (!weit && jetztMs - zuletztMs < 60_000) return false

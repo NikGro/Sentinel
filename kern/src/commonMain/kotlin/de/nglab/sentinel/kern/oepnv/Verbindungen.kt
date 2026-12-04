@@ -44,6 +44,7 @@ data class Verbindungsschritt(val zeit: String, val titel: String, val zusatz: S
 object Verbindungen {
     const val FUSS_FARBE = "#8E8E93"
 
+    @Throws(Exception::class)
     suspend fun laden(api: Api, von: GeoPunkt, nach: GeoPunkt): List<Oepnvverbindung> = runCatching {
         json.decodeFromJsonElement(ListSerializer(Oepnvverbindung.serializer()), api.oepnvVerbindung(von, nach).jsonObject["verbindungen"]!!)
     }.getOrDefault(emptyList())

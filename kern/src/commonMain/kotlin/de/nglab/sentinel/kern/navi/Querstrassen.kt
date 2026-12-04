@@ -32,6 +32,7 @@ class Querstrassen {
      * Für eine neue Route laden. Neuberechnungen auf derselben Strecke (Anfang und Ende kaum verschoben) laden nicht
      * erneut. `true`, wenn sich die Liste geändert hat.
      */
+    @Throws(Exception::class)
     suspend fun aktualisieren(api: Api, route: List<GeoPunkt>): Boolean {
         if (route.size < 2) {
             val war = liste.isNotEmpty()

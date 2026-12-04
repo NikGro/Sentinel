@@ -107,6 +107,7 @@ class Lageflaechen {
     private var bestreifungGeladenMs = 0L
 
     /** Lädt nach, was fehlt oder veraltet ist (Weg-Zeit jede Minute, Bestreifung alle 60 s). `true` bei Änderung. */
+    @Throws(Exception::class)
     suspend fun aktualisieren(api: Api, stand: LageStand, ebenen: Kartenebenen, jetztMs: Long): Boolean {
         var geaendert = false
         val modi = ebenen.wegZeitModi

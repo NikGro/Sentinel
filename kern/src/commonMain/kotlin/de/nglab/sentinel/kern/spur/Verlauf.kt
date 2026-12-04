@@ -39,6 +39,7 @@ class Verlauf(val objekt: KartenObjekt, val titel: String, private val quelleArt
     /** Art und Kennung für `GET /api/v1/spur`. */
     val quelle: Pair<String, String> get() = (art ?: "") to quelleId
 
+    @Throws(Exception::class)
     suspend fun laden(api: Api, z: Zeitraum) {
         val a = art ?: return
         zeitraum = z
@@ -187,6 +188,7 @@ class Spurenlader {
     private val geladen = HashMap<String, Eintrag>()
 
     /** Lädt nach, was fehlt oder veraltet ist. Gibt `true` zurück, wenn sich etwas geändert hat. */
+    @Throws(Exception::class)
     suspend fun aktualisieren(api: Api, stand: LageStand, jetztMs: Long): Boolean {
         var geaendert = false
         val markierungen = stand.sichtbareMarkierungen(jetztMs).filter { it.data.typ == Form.Verlauf && it.data.spuren.isNotEmpty() }

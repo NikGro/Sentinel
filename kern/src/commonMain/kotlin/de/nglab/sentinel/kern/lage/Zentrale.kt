@@ -57,6 +57,7 @@ data class Verwaltungsantwort(val ok: Boolean, val text: String)
 object Zentrale {
     private val artTitel = mapOf("lage" to "Laufende Lage", "dauerhaft" to "Dauerhaft", "paket" to "Paket", "argus" to "Argus Predict")
 
+    @Throws(Exception::class)
     suspend fun laden(api: Api): Verwaltungsstand? = runCatching {
         json.decodeFromJsonElement(Verwaltungsstand.serializer(), api.verwaltungStand())
     }.getOrNull()
@@ -69,17 +70,22 @@ object Zentrale {
     fun geraetUntertitel(g: Geraet, jetztMs: Long): String =
         if (g.revoked) "Gesperrt" else "Zuletzt ${if (g.lastSeen > 0) Format.vor(g.lastSeen, jetztMs) else "nie"}, angemeldet ${Format.datumUhrzeit(g.createdAt)}"
 
+    @Throws(Exception::class)
     suspend fun zugangscodeErneuern(api: Api): Verwaltungsantwort = versuch("Neuer Zugangscode gilt ab sofort; der alte nicht mehr.") { api.zugangscodeErneuern() }
 
+    @Throws(Exception::class)
     suspend fun sperren(api: Api, g: Geraet): Verwaltungsantwort = versuch("„${g.name}“ ist gesperrt.") { api.geraetSperren(g.id) }
 
     // ── Tracker übernehmen ──
 
+    @Throws(Exception::class)
     suspend fun pajVerbinden(api: Api, email: String, passwort: String): Verwaltungsantwort =
         versuch("PAJ-Zugang gespeichert.") { api.pajVerbinden(email.trim(), passwort) }
 
+    @Throws(Exception::class)
     suspend fun pajTrennen(api: Api): Verwaltungsantwort = versuch("PAJ-Zugang entfernt.") { api.pajTrennen() }
 
+    @Throws(Exception::class)
     suspend fun pajGeraete(api: Api): List<PajGeraet>? = runCatching {
         json.decodeFromJsonElement(ListSerializer(PajGeraet.serializer()), api.pajGeraete().jsonObject["geraete"]!!)
     }.getOrNull()
@@ -143,6 +149,7 @@ object Zentrale {
     }
 
     /** Legt die Prognose als Paket ab (prüfen, dann übernehmen). */
+    @Throws(Exception::class)
     suspend fun argusImportieren(api: Api, p: ArgusProjekt, datum: String, von: Int, bis: Int, top: Int): Verwaltungsantwort = try {
         val zellen = (api.argusImport(p.name, datum, von, bis, top).jsonObject["zellen"] as? JsonPrimitive)?.intOrNull ?: 0
         Verwaltungsantwort(true, "$zellen Zellen als Paket abgelegt. Übernehmen über das Hauptmenü › Pakete.")

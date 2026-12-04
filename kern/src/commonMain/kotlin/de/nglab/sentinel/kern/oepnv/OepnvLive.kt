@@ -167,6 +167,7 @@ class OepnvLive {
         abschnitte.filter { it.name.equals(name, ignoreCase = true) }.flatMap { weg(it).ifEmpty { listOf(it.from.punkt, it.to.punkt) } }
 
     /** Daten für den Kartenausschnitt laden. Fehler lassen den letzten Stand stehen. */
+    @Throws(Exception::class)
     suspend fun laden(api: Api, sued: Double, west: Double, nord: Double, ost: Double, zoom: Double) {
         if (zoom < MIN_ZOOM_FAHRZEUGE) {
             abschnitte = emptyList(); halte = emptyList(); zuGross = false
@@ -275,6 +276,7 @@ class OepnvLive {
         const val AKTUALISIEREN_MS = 20_000L
 
         /** Haltestellen zum Text (eigene Daten, sonst Transitous), nächstgelegene zuerst. */
+        @Throws(Exception::class)
         suspend fun haltestellen(api: Api, text: String, nahe: GeoPunkt?): List<HaltTreffer> {
             if (text.trim().length < 3) return emptyList()
             return runCatching {
@@ -282,8 +284,10 @@ class OepnvLive {
             }.getOrDefault(emptyList())
         }
 
+        @Throws(Exception::class)
         suspend fun fahrt(api: Api, tripId: String): Fahrt? = runCatching { json.decodeFromJsonElement(Fahrt.serializer(), api.oepnvFahrt(tripId)) }.getOrNull()
 
+        @Throws(Exception::class)
         suspend fun abfahrten(api: Api, stopId: String): List<Abfahrt> = runCatching {
             json.decodeFromJsonElement(ListSerializer(Abfahrt.serializer()), api.oepnvAbfahrten(stopId).jsonObject["abfahrten"]!!)
         }.getOrDefault(emptyList())
