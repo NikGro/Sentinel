@@ -335,7 +335,13 @@ struct Lagebildschirm: View {
                         }), modusWaehlen: { hinfuehren($0) }, zielImOepnv: Navizielaufloesung.shared.oepnvFahrzeug(ziel: n.ziel, stand: modell.stand) != nil,
                            busUndBahn: modell.stand.ich?.data.fortbewegung == .fahrzeug ? nil : { verbindungenOffen = true },
                            mitVerbindung: modell.oepnvVerbindung != nil,
-                           ueberschlagHinweis: Ueberschlag.shared.hinweis(stand: modell.stand), beenden: naviBeenden)
+                           ueberschlagHinweis: Ueberschlag.shared.hinweis(stand: modell.stand),
+                           fortbewegung: modell.stand.ich?.data.fortbewegung ?? .fahrzeug,
+                           fortbewegungWaehlen: { art in
+                               if art == .fahrzeug { fahrzeugWahl = true; return }
+                               _ = modell.lage.fortbewegungSetzen(art: art, fahrzeugId: nil, oepnv: art == .oepnv ? modell.stand.ich?.data.oepnv : nil)
+                               if art == .fuss { hinfuehren(n.ziel) }
+                           }, beenden: naviBeenden)
                     } else {
                         VStack(spacing: Mass.abstand) {
                             if modell.einsatzbetrieb, platzierung == nil { HStack(spacing: Mass.abstand) {
