@@ -1,5 +1,9 @@
 package de.nglab.sentinel.karte
 
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Tram
+import androidx.compose.material.icons.filled.DirectionsWalk
+import androidx.compose.material.icons.Icons
 import android.graphics.RectF
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
@@ -352,9 +356,9 @@ fun LageKarte(
         val s = style ?: return@LaunchedEffect
         val ich = stand.ich?.data ?: return@LaunchedEffect
         val symbol = when (ich.fortbewegung) {
-            de.nglab.sentinel.kern.modell.Fortbewegung.Fahrzeug -> androidx.compose.material.icons.Icons.Filled.DirectionsCar
-            de.nglab.sentinel.kern.modell.Fortbewegung.Oepnv -> androidx.compose.material.icons.Icons.Filled.Tram
-            else -> androidx.compose.material.icons.Icons.Filled.DirectionsWalk
+            de.nglab.sentinel.kern.modell.Fortbewegung.Fahrzeug -> Icons.Filled.DirectionsCar
+            de.nglab.sentinel.kern.modell.Fortbewegung.Oepnv -> Icons.Filled.Tram
+            else -> Icons.Filled.DirectionsWalk
         }
         val name = stand.beschriftung(ich)
         val schluessel = "${ich.fortbewegung}|$name|${ichStrasse.orEmpty()}|$dunkel|${s.hashCode()}"

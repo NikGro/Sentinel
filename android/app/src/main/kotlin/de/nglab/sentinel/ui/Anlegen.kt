@@ -1,5 +1,6 @@
 package de.nglab.sentinel.ui
 
+import androidx.compose.material.icons.filled.SettingsInputAntenna
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
@@ -131,7 +132,7 @@ private fun Anlegekachel(e: Anlegbar, modifier: Modifier, aktion: () -> Unit) {
             // Wie auf iOS: Ziele mit dynamischer Standortquelle (Person, Fahrzeug) tragen das Funksymbol.
             if (e is Anlegbar.NeuesZiel && e.art != de.nglab.sentinel.kern.modell.Zielart.Objekt) {
                 Icon(
-                    androidx.compose.material.icons.Icons.Filled.SettingsInputAntenna, null,
+                    Icons.Filled.SettingsInputAntenna, null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(14.dp),
                 )
