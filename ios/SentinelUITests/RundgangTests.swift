@@ -162,6 +162,21 @@ final class RundgangTests: XCTestCase {
         vehicle.tap()
         XCTAssertTrue(app.navigationBars["Fahrzeug wählen"].waitForExistence(timeout: 3))
         capture("09-fortbewegung")
+
+        // Kurzübersichten der Objekte zum Vergleich mit dem Neubau: Objekt auf der Karte antippen (weich, ohne Abbruch).
+        if app.buttons["Schließen"].firstMatch.exists { app.buttons["Schließen"].firstMatch.tap() }
+        sleep(1)
+        for (name, bild) in [("Max Mustermann", "10a-kurz-zielperson"), ("Adler", "10b-kurz-fahnder"), ("P 35/24", "10c-kurz-fahrzeug"),
+                             ("Wohnung Musterstraße", "10d-kurz-zielobjekt"), ("Letzte Sichtung", "10e-kurz-fahndungsraum"), ("Treffpunkt", "10f-kurz-marker")] {
+            let e = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+            guard e.waitForExistence(timeout: 2), e.isHittable else { print("KURZ fehlt \(name)"); continue }
+            e.tap()
+            sleep(2)
+            capture(bild)
+            let zu = app.buttons["Schließen"].firstMatch
+            if zu.exists { zu.tap() } else { app.swipeDown() }
+            sleep(1)
+        }
     }
 
 }

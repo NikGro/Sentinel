@@ -134,6 +134,29 @@ final class RundgangTest: XCTestCase {
             sleep(1)
         }
 
+        // Kurzübersichten der Objekte (über die Suche geöffnet, wie Antippen auf der Karte)
+        for (suche, name) in [("Max", "10a-kurz-zielperson"), ("Adler", "10b-kurz-fahnder"), ("P 35/24", "10c-kurz-fahrzeug"), ("Wohnung", "10d-kurz-zielobjekt"), ("Letzte Sichtung", "10e-kurz-fahndungsraum"), ("Treffpunkt", "10f-kurz-marker")] {
+            guard tippe(knopf("Suchen oder navigieren"), "Suche") else { break }
+            let feld = app.searchFields.firstMatch
+            guard feld.waitForExistence(timeout: 3) else { XCTFail("Fehlt: Suchfeld"); break }
+            feld.tap()
+            feld.typeText(suche)
+            let treffer = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", suche)).element(boundBy: 0)
+            if treffer.waitForExistence(timeout: 4) {
+                treffer.tap()
+                sleep(2)
+                bild(name)
+                app.swipeDown()
+                sleep(1)
+                if app.sheets.count > 0 || knopf("Schließen").exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap() }
+                sleep(1)
+            } else {
+                XCTFail("Fehlt: Suchtreffer „\(suche)“")
+                if knopf("Schließen").exists { knopf("Schließen").tap() }
+                sleep(1)
+            }
+        }
+
         app.tabBars.buttons["Ziele"].tap()
         XCTAssertTrue(text("Max Mustermann").waitForExistence(timeout: 5), "Zielperson in der Liste")
         bild("05-ziele")

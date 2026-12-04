@@ -128,7 +128,7 @@ struct LageKarte: UIViewRepresentable {
     func makeCoordinator() -> Koordinator { Koordinator(modell: modell, steuerung: steuerung, beiAuswahl: beiAuswahl) }
 
     func makeUIView(context: Context) -> MLNMapView {
-        let server = modell.zugang?.server ?? ""
+        let server = modell.zugang?.server == Beispiellage.shared.SERVER ? Beispiellage.shared.KARTE : (modell.zugang?.server ?? "")
         let adresse = ebenen.stilAdresse(server: server, dunkel: farbschema == .dark)
         let karte = MLNMapView(frame: .zero, styleURL: URL(string: adresse))
         context.coordinator.stilAdresse = adresse
@@ -155,7 +155,7 @@ struct LageKarte: UIViewRepresentable {
 
     func updateUIView(_ karte: MLNMapView, context: Context) {
         // Stil nach Grundkarte (Karte, Satellit), 3D und hell/dunkel; ein Wechsel lädt den Stil neu.
-        let adresse = ebenen.stilAdresse(server: modell.zugang?.server ?? "", dunkel: farbschema == .dark)
+        let adresse = ebenen.stilAdresse(server: modell.zugang?.server == Beispiellage.shared.SERVER ? Beispiellage.shared.KARTE : (modell.zugang?.server ?? ""), dunkel: farbschema == .dark)
         if adresse != context.coordinator.stilAdresse {
             context.coordinator.stilAdresse = adresse
             karte.styleURL = URL(string: adresse)

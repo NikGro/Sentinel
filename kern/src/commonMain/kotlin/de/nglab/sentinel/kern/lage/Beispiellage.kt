@@ -7,6 +7,8 @@ package de.nglab.sentinel.kern.lage
 object Beispiellage {
     const val ICH = "demo-ich"
     const val SERVER = "https://demo.invalid"
+    /** Kartenstil und Kacheln (öffentlich) für die Beispiellage, damit Bildschirmfotos die echte Karte zeigen. */
+    const val KARTE = "https://sentinel.ng-lab.de"
 
     fun laden(lage: Lage, jetztMs: Long) {
         lage.verbinden(ICH, Sender { true })
