@@ -180,6 +180,35 @@ struct Lagebildschirm: View {
         ergebnis(p.bestaetigen(jetztMs: jetztMs, ebene: Sonderbereich.shared.zielEbene(stand: stand, b: modell.bereich), markierung: m, ziel: z))
     }
 
+    private func linieZeigen(_ name: String) {
+        live.linienFilter = name
+        linienFilter = name
+        liveStand += 1
+        let punkte = live.linienPunkte(name: name)
+        guard !punkte.isEmpty else { return }
+        let n = Double(punkte.count)
+        var lat = 0.0, lon = 0.0
+        for p in punkte { lat += p.lat; lon += p.lon }
+        steuerung.zeigen(GeoPunkt(lat: lat / n, lon: lon / n), zoom: 13)
+    }
+
+    /// Fortbewegung auf der Karte: Fahrzeug öffnet die Auswahl; ÖPNV braucht eine Fahrt (sonst Live-Ansicht).
+    private func fortbewegungWaehlen(_ art: Fortbewegung) {
+        if art == .fahrzeug { fahrzeugWahl = true; return }
+        if let fahrt = modell.stand.ich?.data.oepnv {
+            _ = modell.lage.fortbewegungSetzen(art: .oepnv, fahrzeugId: nil, oepnv: fahrt)
+        } else {
+            ebenen = ebenen.mit(schluessel: "oepnvLive", an: true)
+            modell.zeigeHinweis("ÖPNV-Fahrzeug antippen, dann „Details“ und „Selbst einsteigen“.")
+        }
+    }
+
+    private func naviFortbewegung(_ art: Fortbewegung, _ n: Navistand) {
+        if art == .fahrzeug { fahrzeugWahl = true; return }
+        _ = modell.lage.fortbewegungSetzen(art: art, fahrzeugId: nil, oepnv: art == .oepnv ? modell.stand.ich?.data.oepnv : nil)
+        if art == .fuss { hinfuehren(n.ziel) }
+    }
+
     /// Knöpfe am rechten Rand: SOS, Standort/Kompass, Kartenstil, Ebenen, A-Position zeigen, Hinzufügen.
     private var knopfspalte: some View {
         VStack(spacing: Mass.abstand) {
@@ -337,24 +366,11 @@ struct Lagebildschirm: View {
                            mitVerbindung: modell.oepnvVerbindung != nil,
                            ueberschlagHinweis: Ueberschlag.shared.hinweis(stand: modell.stand),
                            fortbewegung: modell.stand.ich?.data.fortbewegung ?? .fahrzeug,
-                           fortbewegungWaehlen: { art in
-                               if art == .fahrzeug { fahrzeugWahl = true; return }
-                               _ = modell.lage.fortbewegungSetzen(art: art, fahrzeugId: nil, oepnv: art == .oepnv ? modell.stand.ich?.data.oepnv : nil)
-                               if art == .fuss { hinfuehren(n.ziel) }
-                           }, beenden: naviBeenden)
+                           fortbewegungWaehlen: { naviFortbewegung($0, n) }, beenden: naviBeenden)
                     } else {
                         VStack(spacing: Mass.abstand) {
                             if modell.einsatzbetrieb, platzierung == nil { HStack(spacing: Mass.abstand) {
-                                Fortbewegungswahl { art in
-                                    if art == .fahrzeug { fahrzeugWahl = true; return }
-                                    // ÖPNV braucht eine Fahrt: Live-Ansicht einschalten, Fahrzeug antippen, „Selbst einsteigen“
-                                    if let fahrt = modell.stand.ich?.data.oepnv {
-                                        _ = modell.lage.fortbewegungSetzen(art: .oepnv, fahrzeugId: nil, oepnv: fahrt)
-                                    } else {
-                                        ebenen = ebenen.mit(schluessel: "oepnvLive", an: true)
-                                        modell.zeigeHinweis("ÖPNV-Fahrzeug antippen, dann „Details“ und „Selbst einsteigen“.")
-                                    }
-                                }
+                                Fortbewegungswahl { fortbewegungWaehlen($0) }
                                 AKnopf()
                                 ZurAKnopf { hinfuehren(NavizielAPosition.shared) }
                             } }
@@ -373,13 +389,7 @@ struct Lagebildschirm: View {
                 Suche(live: liveAn ? live : nil) { ergebnis in
                     switch ergebnis {
                     case .linie(let name):
-                        live.linienFilter = name
-                        linienFilter = name
-                        liveStand += 1
-                        let punkte = live.linienPunkte(name: name)
-                        if !punkte.isEmpty {
-                            steuerung.zeigen(GeoPunkt(lat: punkte.map(\.lat).reduce(0, +) / Double(punkte.count), lon: punkte.map(\.lon).reduce(0, +) / Double(punkte.count)), zoom: 13)
-                        }
+                        linieZeigen(name)
                     case .halt(let h):
                         steuerung.zeigen(h.punkt, zoom: 16)
                     case .objekt(let objekt, let punkt):
