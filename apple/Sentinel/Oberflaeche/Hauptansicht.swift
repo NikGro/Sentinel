@@ -209,6 +209,60 @@ struct Lagebildschirm: View {
         if art == .fuss { hinfuehren(n.ziel) }
     }
 
+    private func kurzaktion(_ k: Kurzaktion, _ info: Kurzinfo, _ a: KartenObjektAuswahl) {
+        auswahl = nil
+        // Vergleich über den Kotlin-Namen (Swift-Schreibweise mehrteiliger Namen ist nicht festgelegt).
+        switch k.name {
+        case "Hinfuehren":
+            if ["live", "livehalt"].contains(a.objekt.art.schluessel) {
+                if let p = info.ort { hinfuehren(NavizielOrt(punkt: p, titel: info.titel)) }
+            } else {
+                let istA = a.objekt.art == .kraft && modell.stand.einsatz.a?.memberId == a.objekt.id
+                hinfuehren(istA ? NavizielAPosition.shared : NavizielObjekt(objekt: a.objekt))
+            }
+        case "Bearbeiten":
+            if let v = modell.stand.markierungen[a.objekt.id] {
+                nachSchliessen { editor = Markierungsbearbeitung(id: a.objekt.id, markierung: v.data, neu: false) }
+            }
+        case "Verschieben":
+            platzierung = Platzierung(zweck: PlatzierungZweckVerschieben(markierungId: a.objekt.id), punkte: [])
+        case "StandortSetzen":
+            platzierung = Platzierung(zweck: PlatzierungZweckZielOrt(zielId: a.objekt.id), punkte: [])
+        case "Details":
+            let id = a.objekt.id
+            switch a.objekt.art.schluessel {
+            case "live": nachSchliessen { fahrtAnsicht = ZielansichtAuswahl(id: id) }
+            case "livehalt": if let h = live.halt(stopId: id) { nachSchliessen { abfahrtenHalt = LiveHaltAuswahl(halt: h) } }
+            default: nachSchliessen { zielansicht = ZielansichtAuswahl(id: id) }
+            }
+        case "Verlauf":
+            guard let v = Verlauf.companion.fuer(stand: modell.stand, o: a.objekt, titel: info.titel) else { break }
+            verlauf = v
+            verlaufStelle = nil
+            verlaufLaden(v, Verlauf.companion.zeitraeume(jetztMs: jetztMs, mitternachtMs: mitternachtMs())[1])
+        case "Anrufen":
+            if let t = info.telefon, let url = URL(string: "tel:\(t.filter { !$0.isWhitespace })") { UIApplication.shared.open(url) }
+        default:
+            break
+        }
+    }
+
+    private func suchergebnis(_ ergebnis: Suchergebnis) {
+        switch ergebnis {
+        case .linie(let name):
+            linieZeigen(name)
+        case .halt(let h):
+            steuerung.zeigen(h.punkt, zoom: 16)
+        case .objekt(let objekt, let punkt):
+            if let punkt { steuerung.zeigen(punkt) }
+            auswahl = KartenObjektAuswahl(objekt: objekt)
+        case .ort(let treffer):
+            steuerung.zeigen(treffer.punkt, zoom: 17)
+            steuerung.markieren(treffer.punkt)
+            ortTreffer = OrtAuswahl(treffer: treffer)
+        }
+    }
+
     /// Knöpfe am rechten Rand: SOS, Standort/Kompass, Kartenstil, Ebenen, A-Position zeigen, Hinzufügen.
     private var knopfspalte: some View {
         VStack(spacing: Mass.abstand) {
@@ -386,21 +440,7 @@ struct Lagebildschirm: View {
             }
             .sheet(isPresented: $fahrzeugWahl) { FahrzeugWaehlen().presentationDetents([.medium, .large]) }
             .sheet(isPresented: $sucht) {
-                Suche(live: liveAn ? live : nil) { ergebnis in
-                    switch ergebnis {
-                    case .linie(let name):
-                        linieZeigen(name)
-                    case .halt(let h):
-                        steuerung.zeigen(h.punkt, zoom: 16)
-                    case .objekt(let objekt, let punkt):
-                        if let punkt { steuerung.zeigen(punkt) }
-                        auswahl = KartenObjektAuswahl(objekt: objekt)
-                    case .ort(let treffer):
-                        steuerung.zeigen(treffer.punkt, zoom: 17)
-                        steuerung.markieren(treffer.punkt)
-                        ortTreffer = OrtAuswahl(treffer: treffer)
-                    }
-                }
+                Suche(live: liveAn ? live : nil) { suchergebnis($0) }
             }
             .sheet(item: $ortTreffer, onDismiss: { if plusOrt == nil { steuerung.markieren(nil) } }) { o in
                 VStack(alignment: .leading, spacing: 12) {
@@ -428,43 +468,7 @@ struct Lagebildschirm: View {
                 .presentationBackgroundInteraction(.enabled)
             }
             .sheet(item: $auswahl) { a in
-                Kurzuebersicht(objekt: a.objekt, live: live, tipp: tippPunkt) { k, info in
-                    auswahl = nil
-                    // Vergleich über den Kotlin-Namen (Swift-Schreibweise mehrteiliger Namen ist nicht festgelegt).
-                    switch k.name {
-                    case "Hinfuehren":
-                        if ["live", "livehalt"].contains(a.objekt.art.schluessel) {
-                            if let p = info.ort { hinfuehren(NavizielOrt(punkt: p, titel: info.titel)) }
-                        } else {
-                            let istA = a.objekt.art == .kraft && modell.stand.einsatz.a?.memberId == a.objekt.id
-                            hinfuehren(istA ? NavizielAPosition.shared : NavizielObjekt(objekt: a.objekt))
-                        }
-                    case "Bearbeiten":
-                        if let v = modell.stand.markierungen[a.objekt.id] {
-                            nachSchliessen { editor = Markierungsbearbeitung(id: a.objekt.id, markierung: v.data, neu: false) }
-                        }
-                    case "Verschieben":
-                        platzierung = Platzierung(zweck: PlatzierungZweckVerschieben(markierungId: a.objekt.id), punkte: [])
-                    case "StandortSetzen":
-                        platzierung = Platzierung(zweck: PlatzierungZweckZielOrt(zielId: a.objekt.id), punkte: [])
-                    case "Details":
-                        let id = a.objekt.id
-                        switch a.objekt.art.schluessel {
-                        case "live": nachSchliessen { fahrtAnsicht = ZielansichtAuswahl(id: id) }
-                        case "livehalt": if let h = live.halt(stopId: id) { nachSchliessen { abfahrtenHalt = LiveHaltAuswahl(halt: h) } }
-                        default: nachSchliessen { zielansicht = ZielansichtAuswahl(id: id) }
-                        }
-                    case "Verlauf":
-                        guard let v = Verlauf.companion.fuer(stand: modell.stand, o: a.objekt, titel: info.titel) else { break }
-                        verlauf = v
-                        verlaufStelle = nil
-                        verlaufLaden(v, Verlauf.companion.zeitraeume(jetztMs: jetztMs, mitternachtMs: mitternachtMs())[1])
-                    case "Anrufen":
-                        if let t = info.telefon, let url = URL(string: "tel:\(t.filter { !$0.isWhitespace })") { UIApplication.shared.open(url) }
-                    default:
-                        break
-                    }
-                }
+                Kurzuebersicht(objekt: a.objekt, live: live, tipp: tippPunkt) { k, info in kurzaktion(k, info, a) }
                 .presentationDetents([.fraction(0.3), .medium, .large])
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             }
