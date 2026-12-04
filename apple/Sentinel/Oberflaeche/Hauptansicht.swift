@@ -264,7 +264,7 @@ struct Lagebildschirm: View {
     }
 
     private var plusMenue: some View {
-        let orte: Bool = modell.bereich == .dauerhafteOrte
+        let orte: Bool = modell.bereich.name == "DauerhafteOrte"
         let lage: Bool = modell.bereich.name == "Lage"
         let bearbeiten: (() -> Void)? = lage ? { plus = false; modell.dauerhaftOffen = true } : nil
         return PlusMenue(paket: modell.stand.istPaketbereich, orte: orte, dauerhaftBearbeiten: bearbeiten) { anlegen($0) }
