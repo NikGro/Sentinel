@@ -9746,9 +9746,8 @@ class OepnvLive {
       tmp_0 = null;
     } else {
       // Inline function 'kotlin.Long.div' call
-      var this_2 = subtract(jetztMs, a.e2m_1);
-      var tmp$ret$2 = toNumber(this_2) / 1000.0;
-      tmp_0 = modell.l2n(coerceAtLeast_0(tmp$ret$2, 0.0));
+      var tmp$ret$2 = toNumber(jetztMs) / 1000.0;
+      tmp_0 = modell.l2n(tmp$ret$2);
     }
     var tmp1_safe_receiver = tmp_0;
     var tmp2_elvis_lhs = tmp1_safe_receiver == null ? null : tmp1_safe_receiver.y29_1;

@@ -212,7 +212,8 @@ class OepnvLive {
         if (jetztMs < a.dep - 30_000 || jetztMs > a.arr + 30_000) return null
         val typ = Linienart.typ(a.mode)
         val modell = Fahrmodell.abschnitt(a.from.punkt, a.to.punkt, weg(a), a.dep, a.arr, typ)
-        return modell?.zustand(((jetztMs - a.dep) / 1000.0).coerceAtLeast(0.0))?.punkt ?: a.from.punkt
+        // Das Fahrmodell rechnet nach Fahrplan in Sekunden seit 1970 (nicht seit der Abfahrt).
+        return modell?.zustand(jetztMs / 1000.0)?.punkt ?: a.from.punkt
     }
 
     /** Merkmale der Fahrzeuge (für `s-oepnv-fahrzeuge`, gleiche Eigenschaften wie übernommene Fahrzeuge). */
