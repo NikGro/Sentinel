@@ -248,6 +248,16 @@ struct Lagebildschirm: View {
     }
 
     private func suchergebnis(_ ergebnis: Suchergebnis) {
+        // Beim Setzen eines Orts führt die Suche nur die Karte dorthin; gesetzt wird per Antippen.
+        if platzierung != nil {
+            switch ergebnis {
+            case .ort(let treffer): steuerung.zeigen(treffer.punkt, zoom: 17)
+            case .halt(let h): steuerung.zeigen(h.punkt, zoom: 17)
+            case .objekt(_, let punkt): if let punkt { steuerung.zeigen(punkt, zoom: 17) }
+            case .linie: break
+            }
+            return
+        }
         switch ergebnis {
         case .linie(let name):
             linieZeigen(name)
@@ -413,6 +423,8 @@ struct Lagebildschirm: View {
                 if let n = modell.navigator.stand, platzierung == nil {
                     NaviLeisteOben(n: n)
                 } else if let p = platzierung {
+                    Suchleiste(titel: "Ort oder Adresse suchen", suchen: { sucht = true }, objekte: nil)
+                        .padding(.horizontal, Mass.rand)
                     Platzierungsleiste(p: p, zuruecknehmen: { platzierung = p.zuruecknehmen() }, abbrechen: { platzierung = nil }) { platzierungFertig(p) }
                 } else {
                 if let text = Sonderbereich.shared.leiste(stand: modell.stand, b: modell.bereich) {

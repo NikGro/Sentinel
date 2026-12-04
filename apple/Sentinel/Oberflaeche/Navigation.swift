@@ -102,6 +102,8 @@ struct NaviLeisteUnten: View {
                         Text(Format.shared.dauer(sekunden: f.restSekunden)).font(.title3.weight(.bold).monospacedDigit())
                         Text("\(Format.shared.entfernung(meter: f.restMeter)) · Ankunft \(Date.now.addingTimeInterval(f.restSekunden).formatted(date: .omitted, time: .shortened))")
                             .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                    } else if let fehler = n.fehler {
+                        Text(fehler).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                     } else {
                         Text("Route wird berechnet …").font(.subheadline)
                     }

@@ -19,7 +19,7 @@ struct Zielliste: View {
         let abschnitte = Zielverzeichnis.shared.abschnitte(stand: stand, suche: suche)
         NavigationStack {
             List(selection: $auswahl) {
-                ForEach(abschnitte, id: \.gruppeId) { a in
+                ForEach(Array(abschnitte.enumerated()), id: \.offset) { _, a in
                     Section {
                         if a.ziele.isEmpty { Text(a.leer).foregroundStyle(.secondary) }
                         ForEach(a.ziele, id: \.id) { z in zeile(z.id) }

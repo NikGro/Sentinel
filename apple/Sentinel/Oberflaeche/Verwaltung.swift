@@ -19,11 +19,12 @@ struct Mehr: View {
                                     Text("Hauptmenü").foregroundStyle(.primary)
                                     Text("Im Dienst · Geöffnet: \(stand.aktuelleInstanz?.data.name ?? "")").font(.caption).foregroundStyle(.secondary)
                                 }
-                            } icon: { Image(systemName: "square.stack.3d.up.fill") }
+                            } icon: { Image(systemName: "square.stack.3d.up.fill").foregroundStyle(Color.accentColor) }
                             Spacer()
                             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                         }
                     }
+                    .tint(.primary)
                     .accessibilityLabel("Hauptmenü, Im Dienst, Geöffnet: \(stand.aktuelleInstanz?.data.name ?? "")")
                 } footer: {
                     Text("Ihr Standort wird mit den eigenen Kräften geteilt, auch im Hintergrund, und nur an den eigenen Sentinel-Server übertragen.")
@@ -32,6 +33,7 @@ struct Mehr: View {
                     Button { lage = true } label: {
                         Zeile(titel: "Funkkanal und Einsatzinformationen", symbol: "antenna.radiowaves.left.and.right")
                     }
+                    .tint(.primary)
                     NavigationLink { ZentraleAnsicht(teil: .ebenen) } label: {
                         Label("Ebenen und Pakete", systemImage: "square.3.layers.3d")
                     }
@@ -53,7 +55,7 @@ private struct Zeile: View {
 
     var body: some View {
         HStack {
-            Label(titel, systemImage: symbol).foregroundStyle(.primary)
+            Label { Text(titel).foregroundStyle(.primary) } icon: { Image(systemName: symbol).foregroundStyle(Color.accentColor) }
             Spacer()
             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
         }
