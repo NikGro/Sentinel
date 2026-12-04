@@ -247,7 +247,7 @@ struct Lageleiste: View {
                 Divider().frame(height: 16)
                 HStack(spacing: 4) {
                     Text("A").font(.caption.weight(.heavy)).foregroundStyle(Color.aPosition)
-                    Text(stand.aHalter?.data.spitzname ?? "frei").font(.caption.weight(.semibold)).lineLimit(1)
+                    Text(stand.aHalter.map { stand.beschriftung(f: $0.data) } ?? "frei").font(.caption.weight(.semibold)).lineLimit(1)
                     if let a = stand.aHalter {
                         Image(systemName: a.data.fortbewegung == .fahrzeug ? "car.fill" : (a.data.fortbewegung == .oepnv ? "tram.fill" : "figure.walk"))
                             .font(.caption.weight(.semibold)).foregroundStyle(Color.aPosition)
@@ -274,7 +274,7 @@ struct Lageleiste: View {
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .capsule)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Funkkanal \(stand.einsatz.funkkanal ?? "nicht gesetzt"), A-Position \(stand.aHalter?.data.spitzname ?? "frei")\(name.isEmpty ? "" : ", Einsatz \(name)")")
+        .accessibilityLabel("Funkkanal \(stand.einsatz.funkkanal ?? "nicht gesetzt"), A-Position \(stand.aHalter.map { stand.beschriftung(f: $0.data) } ?? "frei")\(name.isEmpty ? "" : ", Einsatz \(name)")")
         .accessibilityHint("Öffnet die Lageübersicht")
     }
 }

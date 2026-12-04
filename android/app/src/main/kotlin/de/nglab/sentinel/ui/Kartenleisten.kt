@@ -275,14 +275,14 @@ fun Lageleiste(modell: AppModell, stand: LageStand, oeffnen: () -> Unit) {
     Surface(
         onClick = oeffnen, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 3.dp,
         modifier = Modifier.fillMaxWidth().height(Mass.knopf).testTag("Lageleiste")
-            .semantics { contentDescription = "Funkkanal ${stand.einsatz.funkkanal ?: "nicht gesetzt"}, A-Position ${stand.aHalter?.data?.spitzname ?: "frei"}" },
+            .semantics { contentDescription = "Funkkanal ${stand.einsatz.funkkanal ?: "nicht gesetzt"}, A-Position ${stand.aHalter?.let { stand.beschriftung(it.data) } ?: "frei"}" },
     ) {
         Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(Icons.Filled.SettingsInputAntenna, null, Modifier.size(16.dp))
             Text(stand.einsatz.funkkanal ?: "–", style = MaterialTheme.typography.labelLarge)
             Trenner()
             Text("A", color = SentinelFarben.aPosition, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelLarge)
-            Text(stand.aHalter?.data?.spitzname ?: "frei", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            Text(stand.aHalter?.let { stand.beschriftung(it.data) } ?: "frei", style = MaterialTheme.typography.labelLarge, maxLines = 1)
             stand.aHalter?.let { Icon(fortbewegungBild(it.data.fortbewegung), null, Modifier.size(16.dp), tint = SentinelFarben.aPosition) }
             if (name.isNotEmpty()) {
                 Trenner()
