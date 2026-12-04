@@ -67,6 +67,8 @@ struct Kraftbild: View {
     let spitzname: String
     var foto: String?
     var groesse: CGFloat = 44
+    /// Wie bisher: grün, wenn im Dienst und verbunden, sonst grau (eigenes Profil in der Akzentfarbe).
+    var farbe: Color = .accentColor
 
     var body: some View {
         Group {
@@ -74,13 +76,13 @@ struct Kraftbild: View {
                 ServerBild(blobId: foto)
             } else {
                 Text(spitzname)
-                    .font(.system(size: groesse * 0.27, weight: .semibold))
+                    .font(.system(size: groesse * 0.32, weight: .semibold, design: .rounded))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .padding(4)
-                    .foregroundStyle(Color.accentColor)
+                    .minimumScaleFactor(0.4)
+                    .padding(.horizontal, groesse * 0.12)
+                    .foregroundStyle(farbe)
                     .frame(width: groesse, height: groesse)
-                    .background(Color.accentColor.opacity(0.15))
+                    .background(farbe.opacity(0.25))
             }
         }
         .frame(width: groesse, height: groesse)

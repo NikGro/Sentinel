@@ -20,7 +20,7 @@ struct Kraefteliste: View {
                         ForEach(kraefte, id: \.id) { f in
                             NavigationLink(value: f.id) {
                                 HStack(spacing: 12) {
-                                    Kraftbild(spitzname: f.data.spitzname, foto: f.data.fotoBlob).opacity(f.data.aktiv ? 1 : 0.4)
+                                    Kraftbild(spitzname: f.data.spitzname, foto: f.data.fotoBlob, farbe: f.data.aktiv && stand.istOnline(fahnderId: f.id) ? .green : .gray)
                                     VStack(alignment: .leading, spacing: 2) {
                                         HStack(spacing: 6) {
                                             Text(f.data.spitzname).font(.headline)

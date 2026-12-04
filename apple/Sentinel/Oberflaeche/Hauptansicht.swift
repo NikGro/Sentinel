@@ -866,17 +866,7 @@ struct KurzInhalt: View {
                 let aktiv = f.aktiv && stand.istOnline(fahnderId: objekt.id)
                 Section {
                     HStack(spacing: 16) {
-                        Group {
-                            if let foto = f.fotoBlob { ServerBild(blobId: foto) } else {
-                                Text(String(f.spitzname.prefix(2)).uppercased())
-                                    .font(.title2.weight(.bold)).foregroundStyle(.white)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .background(aktiv ? Color.green : Color.gray)
-                            }
-                        }
-                        .frame(width: 72, height: 72)
-                        .clipShape(.circle)
-                        .overlay(Circle().stroke(aktiv ? Color.green : Color.gray, lineWidth: 3))
+                        Kraftbild(spitzname: f.spitzname, foto: f.fotoBlob, groesse: 72, farbe: aktiv ? .green : .gray)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(f.spitzname).font(.title2.weight(.bold))
                             if !f.name.isEmpty { Text(f.name) }
