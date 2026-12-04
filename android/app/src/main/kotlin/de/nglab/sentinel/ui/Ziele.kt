@@ -1,5 +1,15 @@
 package de.nglab.sentinel.ui
 
+import de.nglab.sentinel.kern.karte.Anlegbar
+import de.nglab.sentinel.kern.modell.Zielart
+import androidx.compose.material3.Surface
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.filled.Directions
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -73,24 +83,27 @@ import de.nglab.sentinel.kern.modell.Ziel
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun Zielliste(modell: AppModell, stand: LageStand, aufKarte: (KartenObjekt) -> Unit) {
+fun Zielliste(modell: AppModell, stand: LageStand, aufKarte: (KartenObjekt) -> Unit, anlegen: (Anlegbar) -> Unit = {}, hinfuehren: (String) -> Unit = {}) {
     var offen by rememberSaveable { mutableStateOf<String?>(null) }
     var suche by rememberSaveable { mutableStateOf("") }
     var auswahl by remember { mutableStateOf(setOf<String>()) }
     var gruppeBearbeiten by remember { mutableStateOf<Pair<String?, de.nglab.sentinel.kern.modell.Zielgruppe>?>(null) }
     var zuordnenMenue by remember { mutableStateOf(false) }
+    var auswahlAn by remember { mutableStateOf(false) }
+    var neuMenue by remember { mutableStateOf(false) }
+    var mehrMenue by remember { mutableStateOf(false) }
     offen?.let { id ->
         if (stand.ziele[id] != null) {
-            Zielansicht(modell, stand, id, zurueck = { offen = null }, aufKarte = { aufKarte(KartenObjekt(Objektart.Ziel, id)) }, oeffnen = { offen = it })
+            Zielansicht(modell, stand, id, zurueck = { offen = null }, aufKarte = { aufKarte(KartenObjekt(Objektart.Ziel, id)) }, oeffnen = { offen = it }, hinfuehren = { hinfuehren(id) })
             return
         }
     }
-    val auswahlModus = auswahl.isNotEmpty()
+    val auswahlModus = auswahlAn || auswahl.isNotEmpty()
     Column(Modifier.fillMaxSize()) {
         if (auswahlModus) {
             TopAppBar(
                 title = { Text("${auswahl.size} ausgewählt") },
-                navigationIcon = { IconButton(onClick = { auswahl = emptySet() }) { Icon(Icons.Filled.Close, "Auswahl beenden") } },
+                navigationIcon = { TextButton(onClick = { auswahl = emptySet(); auswahlAn = false }) { Text("Fertig") } },
                 actions = {
                     Box {
                         TextButton(onClick = { zuordnenMenue = true }) { Text("Zur Gruppe") }
@@ -116,29 +129,48 @@ fun Zielliste(modell: AppModell, stand: LageStand, aufKarte: (KartenObjekt) -> U
         } else {
             TopAppBar(
                 title = { Text("Ziele") },
-                actions = { TextButton(onClick = { gruppeBearbeiten = null to Zielgruppen.neu("", Zielgruppen.vorschlag(stand)) }) { Text("Neue Gruppe") } },
+                actions = {
+                    Box {
+                        IconButton(onClick = { mehrMenue = true }) { Icon(Icons.Filled.MoreHoriz, "Mehr") }
+                        androidx.compose.material3.DropdownMenu(expanded = mehrMenue, onDismissRequest = { mehrMenue = false }) {
+                            androidx.compose.material3.DropdownMenuItem(text = { Text("Auswählen") }, onClick = { mehrMenue = false; auswahlAn = true })
+                            androidx.compose.material3.DropdownMenuItem(text = { Text("Neue Gruppe") }, onClick = { mehrMenue = false; gruppeBearbeiten = null to Zielgruppen.neu("", Zielgruppen.vorschlag(stand)) })
+                        }
+                    }
+                    Box {
+                        IconButton(onClick = { neuMenue = true }, modifier = Modifier.testTag("Neues Ziel")) { Icon(Icons.Filled.Add, "Neues Ziel") }
+                        androidx.compose.material3.DropdownMenu(expanded = neuMenue, onDismissRequest = { neuMenue = false }) {
+                            for (z in Anlegbar.ziele) androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(z.titel) }, leadingIcon = { Icon(z.symbol.bild(), null) },
+                                onClick = { neuMenue = false; anlegen(z) },
+                            )
+                        }
+                    }
+                },
             )
         }
         OutlinedTextField(
             value = suche, onValueChange = { suche = it },
-            placeholder = { Text("Ziele durchsuchen") },
+            placeholder = { Text("Name, Kennzeichen, Anschrift") },
             leadingIcon = { Icon(Icons.Filled.Search, null) },
             trailingIcon = { if (suche.isNotEmpty()) IconButton(onClick = { suche = "" }) { Icon(Icons.Filled.Close, "Leeren") } },
             singleLine = true,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         )
         LazyColumn {
             for (a in Zielverzeichnis.abschnitte(stand, suche)) {
-                item(key = "g-${a.gruppeId}") {
-                    Abschnittskopf(a.titel, a.farbe?.let { hexFarbe(it) }, bearbeiten = a.gruppeId?.let { gid -> { stand.zielgruppen[gid]?.let { gruppeBearbeiten = gid to it.data } } })
+                item(key = "g-${a.gruppeId}-${a.titel}") {
+                    Abschnittskopf(a.titel, a.farbe?.let { hexFarbe(it) }, a.art, bearbeiten = a.gruppeId?.let { gid -> { stand.zielgruppen[gid]?.let { gruppeBearbeiten = gid to it.data } } })
                 }
-                if (a.ziele.isEmpty()) item(key = "leer-${a.gruppeId}") { Text("Keine Ziele in dieser Gruppe.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
+                if (a.ziele.isEmpty()) item(key = "leer-${a.gruppeId}-${a.titel}") { Text(a.leer, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
                 items(a.ziele, key = { it.id }) { z ->
                     Zielzeile(
                         modell, stand, z.id,
                         gewaehlt = if (auswahlModus) z.id in auswahl else null,
                         oeffnen = { if (auswahlModus) auswahl = if (z.id in auswahl) auswahl - z.id else auswahl + z.id else offen = z.id },
                         langDruecken = { auswahl = auswahl + z.id },
+                        sichtbarSchalter = !auswahlModus,
                     )
                 }
             }
@@ -192,32 +224,162 @@ private fun GruppeBearbeiten(vorhanden: Boolean, g: de.nglab.sentinel.kern.model
 }
 
 @Composable
-private fun Abschnittskopf(titel: String, farbe: Color?, bearbeiten: (() -> Unit)? = null) {
+private fun Abschnittskopf(titel: String, farbe: Color?, art: Zielart?, bearbeiten: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         farbe?.let { Box(Modifier.size(10.dp).background(it, CircleShape)) }
-        Text(titel, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f).padding(vertical = 10.dp))
+        if (art != null) {
+            Icon(zielartBild(art), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(titel, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
+        } else Text(titel, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f).padding(vertical = 10.dp))
         bearbeiten?.let { IconButton(onClick = it) { Icon(Icons.Filled.Edit, "Gruppe bearbeiten", tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
     }
 }
 
+fun zielartBild(art: Zielart) = when (art) {
+    Zielart.Person -> Icons.Filled.Person
+    Zielart.Fahrzeug -> Icons.Filled.DirectionsCar
+    else -> Icons.Filled.Home
+}
+
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun Zielzeile(modell: AppModell, stand: LageStand, id: String, gewaehlt: Boolean? = null, oeffnen: () -> Unit, langDruecken: () -> Unit = {}) {
+private fun Zielzeile(modell: AppModell, stand: LageStand, id: String, gewaehlt: Boolean? = null, oeffnen: () -> Unit, langDruecken: () -> Unit = {}, sichtbarSchalter: Boolean = true) {
     val info = Kurzinfo.fuer(stand, KartenObjekt(Objektart.Ziel, id), System.currentTimeMillis(), null) ?: return
-    val sichtbar = stand.zielEingeblendet(id)
+    val z = stand.ziele[id]?.data ?: return
+    val heute = java.time.LocalDate.now()
+    val unter = Zielverzeichnis.unterzeile(z, heute.year, heute.monthValue, heute.dayOfMonth)
     ListItem(
-        headlineContent = { Text(info.titel) },
-        supportingContent = { Text(info.zeilen.firstOrNull { it.titel == "Stand" }?.wert ?: info.untertitel, maxLines = 1) },
+        headlineContent = { Text(info.titel, fontWeight = FontWeight.SemiBold) },
+        supportingContent = textZeile(unter),
         leadingContent = {
-            val foto = stand.ziele[id]?.data?.let { de.nglab.sentinel.kern.lage.Anhaenge.titelfoto(it) }
-            if (foto != null) ServerBild(modell, foto, Modifier.size(36.dp), rund = 18.dp)
-            else Box(Modifier.size(36.dp).background(hexFarbe(info.farbe).copy(alpha = if (sichtbar) 1f else 0.35f), CircleShape), contentAlignment = Alignment.Center) {
-                Icon(info.symbol.bild(), null, tint = Color.White, modifier = Modifier.size(20.dp))
+            val foto = de.nglab.sentinel.kern.lage.Anhaenge.titelfoto(z)
+            if (foto != null) ServerBild(modell, foto, Modifier.size(40.dp), rund = 10.dp)
+            else Box(Modifier.size(40.dp).background(hexFarbe(info.farbe).copy(alpha = 0.18f), androidx.compose.foundation.shape.RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                Icon(info.symbol.bild(), null, tint = hexFarbe(info.farbe), modifier = Modifier.size(22.dp))
             }
         },
-        trailingContent = gewaehlt?.let { g -> { androidx.compose.material3.Checkbox(checked = g, onCheckedChange = { oeffnen() }) } },
+        trailingContent = {
+            if (gewaehlt != null) androidx.compose.material3.Checkbox(checked = gewaehlt, onCheckedChange = { oeffnen() })
+            else if (sichtbarSchalter) Switch(checked = stand.zielEingeblendet(id), onCheckedChange = { modell.lage.zielEinblenden(id, it) })
+        },
         modifier = Modifier.combinedClickable(onClick = oeffnen, onLongClick = langDruecken).testTag("Ziel ${info.titel}"),
     )
+}
+
+/** Zielansicht wie auf iOS: Hinführen, Standort mit Quelle, Unterwegs, Karte mit Kurzangaben, Angaben, Beziehungen. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun Zielansicht(modell: AppModell, stand: LageStand, id: String, zurueck: () -> Unit, aufKarte: () -> Unit, standortSetzen: (() -> Unit)? = null, oeffnen: ((String) -> Unit)? = null, hinfuehren: (() -> Unit)? = null) {
+    val v = stand.ziele[id] ?: return
+    var bearbeiten by remember(id) { mutableStateOf(false) }
+    if (bearbeiten) {
+        ZielEditor(modell, stand, id, zurueck = { bearbeiten = false }, aufKarte = aufKarte, standortSetzen = standortSetzen, oeffnen = oeffnen)
+        return
+    }
+    androidx.activity.compose.BackHandler(onBack = zurueck)
+    val z = v.data
+    val jetzt = System.currentTimeMillis()
+    val heute = java.time.LocalDate.now()
+    val o = stand.ortung(v, jetzt)
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text(z.anzeigename, maxLines = 1) },
+            navigationIcon = { IconButton(onClick = zurueck) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } },
+            actions = { TextButton(onClick = { bearbeiten = true }, modifier = Modifier.testTag("Bearbeiten")) { Text("Bearbeiten") } },
+        )
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (hinfuehren != null && o != null) {
+                Button(onClick = hinfuehren, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                    Icon(Icons.Filled.Directions, null)
+                    Text("Hinführen", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+            // Standort mit Quelle
+            Feldtitel("Standort")
+            val quellen = Zieleditor.quellen(z)
+            if (quellen.size > 1) androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                quellen.forEachIndexed { i, q ->
+                    androidx.compose.material3.SegmentedButton(
+                        selected = z.gewaehlteQuelle == q,
+                        onClick = { modell.lage.setzen(Art.Ziel, id, Zieleditor.mitQuelle(z, q, z.trackerId ?: stand.tracker.keys.firstOrNull())) },
+                        shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, quellen.size),
+                    ) { Text(Zieleditor.quelleTitel(q), maxLines = 1) }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(o?.let { "${Zieleditor.quelleTitel(z.gewaehlteQuelle)}, ${Format.vor(it.zeitMs, jetzt)}" } ?: "Keine Position",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                if (o != null) TextButton(onClick = aufKarte) { Text("Auf der Karte") }
+            }
+            standortSetzen?.let { OutlinedButton(onClick = it) { Text("Standort ändern") } }
+
+            // Unterwegs: sofort wirksam
+            val bindungen = Zieleditor.bindungsziele(stand, id)
+            if (bindungen.size > 1) {
+                Feldtitel("Unterwegs")
+                val aktuell = Zieleditor.aktuelleBindung(stand, id)
+                Auswahl("Wo ist die Person?", bindungen.map { it.schluessel to it.titel }, aktuell?.schluessel) { s ->
+                    val b = bindungen.first { it.schluessel == s }
+                    Zieleditor.binden(stand, id, b, System.currentTimeMillis())?.let { neu -> modell.lage.setzen(Art.Ziel, id, neu) }
+                }
+            }
+
+            // Karte: Bild, Name, Art, Kurzangaben
+            Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    val foto = de.nglab.sentinel.kern.lage.Anhaenge.titelfoto(z)
+                    if (foto != null) ServerBild(modell, foto, Modifier.size(96.dp), rund = 14.dp)
+                    else Box(Modifier.size(96.dp).background(SentinelFarben.ziele.copy(alpha = 0.18f), androidx.compose.foundation.shape.RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                        Icon(zielartBild(z.art), null, tint = SentinelFarben.ziele, modifier = Modifier.size(36.dp))
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(z.anzeigename, style = MaterialTheme.typography.titleLarge)
+                        Text(Zieleditor.artTitel(z.art), style = MaterialTheme.typography.labelMedium, color = SentinelFarben.ziele, fontWeight = FontWeight.SemiBold)
+                        for (t in Zieleditor.kurzangaben(z, heute.year, heute.monthValue, heute.dayOfMonth)) Text(t, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+
+            // Angaben
+            val felder = Zieleditor.felder(z.art)
+            val einzeilig = felder.filter { !it.mehrzeilig && !Zieleditor.inKurzangaben(it.schluessel) }
+                .map { it.titel to Zieleditor.wert(z, it.schluessel) }.filter { it.second.isNotBlank() }
+            if (einzeilig.isNotEmpty()) {
+                Feldtitel("Angaben")
+                Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        einzeilig.forEachIndexed { i, (t, w) ->
+                            if (i > 0) HorizontalDivider()
+                            Row(Modifier.padding(vertical = 10.dp)) {
+                                Text(t, modifier = Modifier.weight(1f))
+                                Text(w, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+            for (f in felder.filter { it.mehrzeilig }) {
+                val t = Zieleditor.wert(z, f.schluessel)
+                if (t.isNotBlank()) { Feldtitel(f.titel); Text(t) }
+            }
+
+            // Beziehungen
+            val verbunden = stand.verbundeneZiele(id)
+            if (verbunden.isNotEmpty()) {
+                Feldtitel("Beziehungen")
+                for (b in verbunden) ListItem(
+                    headlineContent = { Text(b.anderes.data.anzeigename) },
+                    trailingContent = { Text(b.beziehung.data.bezeichnung, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    modifier = if (oeffnen != null) Modifier.clickable { oeffnen(b.anderes.id) } else Modifier,
+                )
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Auf der Karte zeigen", modifier = Modifier.weight(1f))
+                Switch(checked = stand.zielEingeblendet(id), onCheckedChange = { modell.lage.zielEinblenden(id, it) })
+            }
+        }
+    }
 }
 
 /**
@@ -226,8 +388,9 @@ private fun Zielzeile(modell: AppModell, stand: LageStand, id: String, gewaehlt:
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Zielansicht(modell: AppModell, stand: LageStand, id: String, zurueck: () -> Unit, aufKarte: () -> Unit, standortSetzen: (() -> Unit)? = null, oeffnen: ((String) -> Unit)? = null) {
+private fun ZielEditor(modell: AppModell, stand: LageStand, id: String, zurueck: () -> Unit, aufKarte: () -> Unit, standortSetzen: (() -> Unit)? = null, oeffnen: ((String) -> Unit)? = null) {
     val v = stand.ziele[id] ?: return
+    androidx.activity.compose.BackHandler(onBack = zurueck)
     var z by remember(id) { mutableStateOf(v.data) }
     val geaendert = z != v.data
     var loeschen by remember { mutableStateOf(false) }
@@ -237,12 +400,11 @@ fun Zielansicht(modell: AppModell, stand: LageStand, id: String, zurueck: () -> 
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(v.data.anzeigename, maxLines = 1) },
-            navigationIcon = { IconButton(onClick = zurueck) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } },
+            title = { Text("${Zieleditor.artTitel(v.data.art)} bearbeiten", maxLines = 1) },
+            navigationIcon = { TextButton(onClick = zurueck) { Text("Abbrechen") } },
             actions = {
-                if (geaendert) TextButton(onClick = { z = v.data }) { Text("Verwerfen") }
                 Button(
-                    onClick = { modell.lage.setzen(Art.Ziel, id, Zieleditor.fertig(z)) },
+                    onClick = { modell.lage.setzen(Art.Ziel, id, Zieleditor.fertig(z)); zurueck() },
                     enabled = geaendert && fehlt == null,
                     modifier = Modifier.padding(end = 8.dp).testTag("Sichern"),
                 ) { Text("Sichern") }

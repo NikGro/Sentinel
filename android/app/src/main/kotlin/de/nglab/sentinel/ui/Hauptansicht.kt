@@ -113,6 +113,8 @@ fun Hauptansicht(modell: AppModell) {
     var tab by rememberSaveable { mutableStateOf(Tab.Lage) }
     // Objekt, das die Karte beim Wechsel zum Lage-Tab zeigen soll (z. B. aus der Zielansicht)
     var fokus by remember { mutableStateOf<KartenObjekt?>(null) }
+    // Auftrag aus einem anderen Tab: auf der Karte anlegen bzw. hinführen
+    var auftrag by remember { mutableStateOf<Anlegeauftrag?>(null) }
     Scaffold(
         bottomBar = {
             NavigationBar {
@@ -125,8 +127,12 @@ fun Hauptansicht(modell: AppModell) {
     ) { innen ->
         Box(Modifier.fillMaxSize().padding(innen)) {
             when (tab) {
-                Tab.Lage -> Lagebildschirm(modell, stand, fokus) { fokus = null }
-                Tab.Ziele -> Zielliste(modell, stand) { fokus = it; tab = Tab.Lage }
+                Tab.Lage -> Lagebildschirm(modell, stand, fokus, auftrag, auftragErledigt = { auftrag = null }) { fokus = null }
+                Tab.Ziele -> Zielliste(
+                    modell, stand, aufKarte = { fokus = it; tab = Tab.Lage },
+                    anlegen = { auftrag = Anlegeauftrag(was = it); tab = Tab.Lage },
+                    hinfuehren = { id -> auftrag = Anlegeauftrag(ziel = Naviziel.Objekt(KartenObjekt(Objektart.Ziel, id))); tab = Tab.Lage },
+                )
                 Tab.Kraefte -> Kraefteliste(modell, stand) { fokus = it; tab = Tab.Lage }
                 Tab.Mehr -> Mehr(modell, stand) { hauptmenue = true }
             }
@@ -136,7 +142,7 @@ fun Hauptansicht(modell: AppModell) {
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObjekt?, fokusErledigt: () -> Unit) {
+private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObjekt?, auftrag: Anlegeauftrag?, auftragErledigt: () -> Unit, fokusErledigt: () -> Unit) {
     val steuerung = remember { KartenSteuerung() }
     var auswahl by remember { mutableStateOf<KartenObjekt?>(null) }
     // Zuschaltbare Ebenen (Verkehr, ÖPNV live, Bestreifung, Weg-Zeit)
@@ -554,6 +560,14 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
         }
     }
 
+    // Aus einem anderen Tab: anlegen bzw. hinführen
+    androidx.compose.runtime.LaunchedEffect(auftrag) {
+        val a = auftrag ?: return@LaunchedEffect
+        a.was?.let { anlegen(it) }
+        a.ziel?.let { hinfuehren(it) }
+        auftragErledigt()
+    }
+
     // Aus einem anderen Tab: Objekt zeigen und Kurzübersicht öffnen
     androidx.compose.runtime.LaunchedEffect(fokus) {
         val f = fokus ?: return@LaunchedEffect
@@ -582,6 +596,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
                 },
                 standortSetzen = { zielansicht = null; platzierung = Platzierung(Platzierung.Zweck.ZielOrt(id)) },
                 oeffnen = { zielansicht = it },
+                hinfuehren = { zielansicht = null; hinfuehren(Naviziel.Objekt(KartenObjekt(Objektart.Ziel, id))) },
             )
         }
     }
@@ -646,6 +661,9 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
         }
     }
 }
+
+/** Auftrag aus einem anderen Tab an die Karte: anlegen oder hinführen. */
+private class Anlegeauftrag(val was: Anlegbar? = null, val ziel: Naviziel? = null)
 
 /** Offener Markierungseditor: Kennung, Ausgangsstand, neu angelegt oder bestehend. */
 private data class Markierungsbearbeitung(val id: String, val markierung: Markierung, val neu: Boolean)

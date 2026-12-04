@@ -1,5 +1,10 @@
 package de.nglab.sentinel.ui
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.alpha
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -94,59 +99,65 @@ fun Kraefteliste(modell: AppModell, stand: LageStand, aufKarte: (KartenObjekt) -
     val kraefte = Kraeftesuche.kraefte(stand, suche)
     val fahrzeuge = Kraeftesuche.fahrzeuge(stand, suche)
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text("Kräfte") }, actions = { TextButton(onClick = { fahrzeug = NEU }) { Text("Neues Fahrzeug") } })
+        TopAppBar(title = { Text("Kräfte") }, actions = { IconButton(onClick = { fahrzeug = NEU }) { Icon(Icons.Filled.Add, "Neues Fahrzeug") } })
         OutlinedTextField(
             value = suche, onValueChange = { suche = it },
-            placeholder = { Text("Kräfte und Fahrzeuge durchsuchen") },
+            placeholder = { Text("Spitzname, Funkrufname, Kennzeichen") },
             leadingIcon = { Icon(Icons.Filled.Search, null) },
             trailingIcon = { if (suche.isNotEmpty()) IconButton(onClick = { suche = "" }) { Icon(Icons.Filled.Close, "Leeren") } },
             singleLine = true,
+            shape = RoundedCornerShape(28.dp),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         )
         LazyColumn {
-            if (suche.isNotBlank() && kraefte.isEmpty() && fahrzeuge.isEmpty()) item { Text("Nichts passt zu „$suche“.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp)) }
-            if (kraefte.isNotEmpty()) item { Kopf("Kräfte") }
-            items(kraefte, key = { it.id }) { f ->
-                val info = Kurzinfo.fuer(stand, KartenObjekt(Objektart.Kraft, f.id), jetzt, null)
-                ListItem(
-                    headlineContent = { Text(f.data.spitzname + if (f.id == stand.ichId) " (ich)" else "") },
-                    supportingContent = { Text(Kraefteansicht.status(stand, f, jetzt), maxLines = 1) },
-                    leadingContent = {
-                        Box(Modifier.size(36.dp).background(hexFarbe(info?.farbe ?: "#5E5CE6").copy(alpha = if (f.data.aktiv) 1f else 0.35f), CircleShape), contentAlignment = Alignment.Center) {
-                            info?.let { Icon(it.symbol.bild(), null, tint = Color.White, modifier = Modifier.size(20.dp)) }
-                        }
-                    },
-                    trailingContent = { if (stand.istOnline(f.id)) Box(Modifier.size(10.dp).background(Color(0xFF34C759), CircleShape)) },
-                    modifier = Modifier.clickable { offen = f.id }.testTag("Kraft ${f.data.spitzname}"),
-                )
-            }
-
-            // Eigenes Fahrzeug: Einsteigen setzt die Fortbewegung auf „Fahrzeug“.
-            val ich = stand.ich
-            val waehlbar = Kraefteansicht.waehlbareFahrzeuge(stand)
-            if (ich != null && waehlbar.isNotEmpty() && suche.isBlank()) {
-                item { Kopf("Mein Fahrzeug") }
-                item {
-                    val aktuell = if (ich.data.fortbewegung == Fortbewegung.Fahrzeug) ich.data.fahrzeugId else null
-                    Box(Modifier.padding(horizontal = 16.dp)) {
-                        Auswahl("Fahrzeug", listOf<Pair<String?, String>>(null to "Kein Fahrzeug") + waehlbar.map { it.id to it.data.funkrufname }, aktuell) { id ->
-                            if (id == null) modell.lage.fortbewegungSetzen(Fortbewegung.Fuss) else modell.lage.fortbewegungSetzen(Fortbewegung.Fahrzeug, id)
-                        }
-                    }
+            if (suche.isNotBlank() && kraefte.isEmpty() && fahrzeuge.isEmpty()) item { Text("Keine Ergebnisse für „$suche“.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp)) }
+            if (kraefte.isNotEmpty()) {
+                item { Abschnittstitel("Fahnder") }
+                items(kraefte, key = { it.id }) { f ->
+                    val name = listOf(f.data.name, f.data.dienststelle).filter { it.isNotBlank() }.joinToString(", ")
+                    ListItem(
+                        leadingContent = { Box(Modifier.alpha(if (f.data.aktiv) 1f else 0.4f)) { Kraftbild(modell, f.data.spitzname, f.data.fotoBlob) } },
+                        headlineContent = {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(f.data.spitzname, fontWeight = FontWeight.SemiBold)
+                                if (stand.einsatz.a?.memberId == f.id) ASymbol(16)
+                                if (f.id == stand.ichId) Text("Sie", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        },
+                        supportingContent = {
+                            Column {
+                                if (name.isNotEmpty()) Text(name)
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(fortbewegungBild(f.data.fortbewegung), null, Modifier.size(14.dp))
+                                    Text(stand.fortbewegungText(f.data), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                }
+                            }
+                        },
+                        trailingContent = { if (stand.istOnline(f.id)) Box(Modifier.size(10.dp).background(Color(0xFF34C759), CircleShape)) },
+                        modifier = Modifier.clickable { offen = f.id }.testTag("Kraft ${f.data.spitzname}"),
+                    )
                 }
+                item { Fusszeile("Jeder Fahnder legt sich beim ersten Start selbst an und schaltet unter Mehr den Ruhemodus.") }
             }
 
             if (fahrzeuge.isNotEmpty()) {
-                item { Kopf("Fahrzeuge") }
+                item { Abschnittstitel("Fahrzeuge") }
                 items(fahrzeuge, key = { "v-${it.id}" }) { v ->
                     ListItem(
-                        headlineContent = { Text(v.data.funkrufname) },
-                        supportingContent = { Text(listOf(v.data.kennzeichen, Kraefteansicht.fahrzeugStatus(stand, v)).filter { it.isNotBlank() }.joinToString(" · "), maxLines = 2) },
+                        headlineContent = { Text(v.data.funkrufname, fontWeight = FontWeight.SemiBold) },
+                        supportingContent = { Text(Kraefteansicht.fahrzeugStatus(stand, v), maxLines = 2) },
                         trailingContent = { Switch(checked = stand.imEinsatz(v), onCheckedChange = { modell.lage.fahrzeugImEinsatz(v.id, it) }) },
-                        leadingContent = { v.data.fotoBlob?.let { ServerBild(modell, it, Modifier.size(36.dp), rund = 18.dp) } },
+                        leadingContent = {
+                            val foto = v.data.fotoBlob
+                            if (foto != null) ServerBild(modell, foto, Modifier.size(40.dp), rund = 10.dp)
+                            else Box(Modifier.size(40.dp).background(SentinelFarben.kraefte.copy(alpha = 0.15f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.DirectionsCar, null, tint = SentinelFarben.kraefte)
+                            }
+                        },
                         modifier = Modifier.clickable { fahrzeug = v.id }.testTag("Fahrzeug ${v.data.funkrufname}"),
                     )
                 }
+                item { Fusszeile("Fahrzeuge bleiben dauerhaft angelegt; mit dem Schalter kommen sie in den heutigen Einsatz. Steigt der letzte Insasse aus, bleibt das Fahrzeug an Ort und Stelle.") }
             }
         }
     }
