@@ -367,7 +367,11 @@ struct Lagebildschirm: View {
         } else if let v = verlauf {
             verlaufLeiste(v)
         } else if let n = modell.navigator.stand {
-            naviLeiste(n)
+            // Wie bisher: unter der Navi-Leiste bleibt die Lageleiste.
+            VStack(spacing: Mass.abstand) {
+                naviLeiste(n)
+                if modell.einsatzbetrieb { Lageleiste { lageUebersicht = true } }
+            }
         } else {
             VStack(spacing: Mass.abstand) {
                 if modell.einsatzbetrieb, platzierung == nil {
@@ -377,7 +381,8 @@ struct Lagebildschirm: View {
                         ZurAKnopf { hinfuehren(NavizielAPosition.shared) }
                     }
                 }
-                if modell.einsatzbetrieb { Lageleiste { lageUebersicht = true } }
+                // Beim Platzieren wie bisher nur Karte und gelbe Leiste.
+                if modell.einsatzbetrieb, platzierung == nil { Lageleiste { lageUebersicht = true } }
             }
         }
     }
@@ -427,18 +432,20 @@ struct Lagebildschirm: View {
 
     /// Knöpfe am rechten Rand: SOS, Standort/Kompass, Kartenstil, Ebenen, A-Position zeigen, Hinzufügen.
     private var knopfspalte: some View {
-        VStack(spacing: Mass.abstand) {
+        // Beim Platzieren und auf der ÖPNV-Karte nur SOS und Kompass, sonst (auch in der Navigation) alle Knöpfe.
+        let voll = oepnvZweck == nil && platzierung == nil
+        return VStack(spacing: Mass.abstand) {
             if modell.einsatzbetrieb { SosKnopf() }
             GlassEffectContainer(spacing: Mass.abstand) {
                 VStack(spacing: Mass.abstand) {
                     KompassKnopf(angeheftet: steuerung.anheftung != .frei, richtung: steuerung.richtung) {
                         steuerung.anheftenUmschalten(ort: modell.standort.aktuell)
                     }
-                    if oepnvZweck == nil {
+                    if voll {
                     KartenstilKnopf(ebenen: $ebenen)
                     Rundknopf(titel: "Ebenen", symbol: "square.3.layers.3d") { ebenenWahl = true }
                     }
-                    if oepnvZweck == nil, modell.einsatzbetrieb, let a = modell.stand.aPosition, !modell.stand.haeltA {
+                    if voll, modell.einsatzbetrieb, let a = modell.stand.aPosition, !modell.stand.haeltA {
                         Button { steuerung.zeigen(a.punkt, zoom: 17) } label: {
                             ASymbol(groesse: 26).frame(width: Mass.knopf, height: Mass.knopf).contentShape(.circle)
                         }
@@ -446,7 +453,7 @@ struct Lagebildschirm: View {
                         .glassEffect(.regular.interactive(), in: .circle)
                         .accessibilityLabel("A-Position zeigen")
                     }
-                    if oepnvZweck == nil {
+                    if voll {
                         Rundknopf(titel: "Hinzufügen", symbol: "plus", hervorgehoben: true) {
                             plusOrt = nil
                             plus = true
@@ -484,7 +491,11 @@ struct Lagebildschirm: View {
             .safeAreaInset(edge: .top) {
               VStack(spacing: 8) {
                 if let n = modell.navigator.stand, platzierung == nil {
-                    NaviLeisteOben(n: n)
+                    NaviLeisteOben(n: n, luftlinie: { () -> Double? in
+                        guard let o = modell.standort.aktuell,
+                              let z = Navizielaufloesung.shared.aufloesen(ziel: n.ziel, stand: modell.stand, jetztMs: jetztMs) else { return nil }
+                        return GeoPunkt(lat: o.coordinate.latitude, lon: o.coordinate.longitude).distanz(zu: z.punkt)
+                    }())
                 } else if oepnvZweck != nil {
                     Suchleiste(titel: "Linie oder Haltestelle suchen", suchen: { sucht = true }, objekte: nil)
                         .padding(.horizontal, Mass.rand)
@@ -565,7 +576,7 @@ struct Lagebildschirm: View {
             }
             .sheet(isPresented: $lageUebersicht) { LageUebersicht().presentationDetents([.medium, .large]) }
             .overlay(alignment: .topTrailing) {
-                if modell.navigator.stand == nil { knopfspalte }
+                knopfspalte
             }
             .safeAreaInset(edge: .bottom) {
                 untereLeiste
@@ -601,6 +612,7 @@ struct Lagebildschirm: View {
                 MarkierungsEditor(bearbeitung: b) { id in
                     platzierung = Platzierung(zweck: PlatzierungZweckVerschieben(markierungId: id), punkte: [])
                 }
+                .presentationDetents([.medium, .large])
             }
             .sheet(item: $strecke) { a in StreckenEditor(auswahl: a) }
             .sheet(isPresented: $verlaufWahl) {

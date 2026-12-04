@@ -383,6 +383,40 @@ export function lageEbenen(variante: Variante): Ebene[] {
         'circle-stroke-width': 2,
       },
     },
+    // Einpunktformen und neue Ziele: gleich als ihr Symbol mit Titel (wie bisher), noch nicht gespeichert.
+    {
+      id: 'lage-entwurf-symbol',
+      type: 'symbol',
+      source: 's-entwurf',
+      filter: ['==', ['get', 'art'], 'symbol'],
+      layout: { 'icon-image': ['concat', 'grund-', ['get', 'farbe']], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
+    },
+    {
+      id: 'lage-entwurf-symbol-zeichen',
+      type: 'symbol',
+      source: 's-entwurf',
+      filter: ['==', ['get', 'art'], 'symbol'],
+      layout: { 'icon-image': ['get', 'bild'], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
+    },
+    {
+      id: 'lage-entwurf-symbol-name',
+      type: 'symbol',
+      source: 's-entwurf',
+      filter: ['==', ['get', 'art'], 'symbol'],
+      layout: {
+        'icon-image': etikett,
+        'icon-text-fit': 'both',
+        'icon-text-fit-padding': [1, 6, 1, 6],
+        'icon-allow-overlap': true,
+        'text-allow-overlap': true,
+        'text-field': ['get', 'titel'],
+        'text-font': SCHRIFT_FETT,
+        'text-size': 11,
+        'text-anchor': 'top',
+        'text-offset': [0, 1.75],
+      },
+      paint: { 'text-color': text },
+    },
     // Eigener Standort: blauer Punkt mit weißem Rand, im Fahrzeug bzw. in der Navigation als Pfeil (Bild der Plattform)
     {
       id: 'lage-ich-genauigkeit',

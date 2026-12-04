@@ -140,24 +140,30 @@ final class RundgangTest: XCTestCase {
             let feld = app.searchFields.firstMatch
             guard feld.waitForExistence(timeout: 3) else { XCTFail("Fehlt: Suchfeld"); break }
             feld.tap()
+            sleep(1)
             feld.typeText(suche)
-            let treffer = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", suche)).element(boundBy: 0)
-            if treffer.waitForExistence(timeout: 4) {
+            sleep(1)
+            // Treffer als Knopf oder Zelle (Label enthält den Suchtext)
+            let p = NSPredicate(format: "label CONTAINS[c] %@", suche)
+            let treffer = app.buttons.matching(p).allElementsBoundByIndex.first { $0.isHittable && !$0.label.contains("Suchen") }
+                ?? app.cells.containing(p).allElementsBoundByIndex.first { $0.isHittable }
+                ?? app.staticTexts.matching(p).allElementsBoundByIndex.first { $0.isHittable && $0.frame.minY > 150 }
+            if let treffer {
                 treffer.tap()
                 sleep(2)
                 bild(name)
-                app.swipeDown()
-                sleep(1)
-                if app.sheets.count > 0 || knopf("Schließen").exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap() }
-                sleep(1)
             } else {
                 XCTFail("Fehlt: Suchtreffer „\(suche)“")
-                if knopf("Schließen").exists { knopf("Schließen").tap() }
+                for z in app.debugDescription.split(separator: "\n") where z.contains("Button") || z.contains("Cell") || z.contains("SearchField") { print("KNOPFBAUM \(z)") }
+            }
+            // Fenster schließen (Kurzübersicht bzw. Suche), bis die Suchleiste wieder da ist
+            for _ in 0..<3 where !knopf("Suchen oder navigieren").isHittable {
+                if knopf("Schließen").exists { knopf("Schließen").tap() } else { app.swipeDown(velocity: .fast) }
                 sleep(1)
             }
         }
 
-        app.tabBars.buttons["Ziele"].tap()
+        tippe(app.tabBars.buttons["Ziele"], "Tab „Ziele“")
         XCTAssertTrue(text("Max Mustermann").waitForExistence(timeout: 5), "Zielperson in der Liste")
         bild("05-ziele")
         if tippe(text("Max Mustermann"), "Max Mustermann"), tippe(knopf("Bearbeiten"), "Bearbeiten in der Zielansicht") {
@@ -171,12 +177,12 @@ final class RundgangTest: XCTestCase {
             if app.navigationBars.buttons["Ziele"].exists { app.navigationBars.buttons["Ziele"].tap() }
         }
 
-        app.tabBars.buttons["Kräfte"].tap()
+        tippe(app.tabBars.buttons["Kräfte"], "Tab „Kräfte“")
         XCTAssertTrue(text("P 35/24").waitForExistence(timeout: 5), "Fahrzeug mit Funkrufname")
         XCTAssertTrue(text("Adler").exists, "Fahnder mit Spitzname")
         bild("06-kraefte")
 
-        app.tabBars.buttons["Mehr"].tap()
+        tippe(app.tabBars.buttons["Mehr"], "Tab „Mehr“")
         XCTAssertTrue(text("Mehr").waitForExistence(timeout: 5), "Mehr-Ansicht erscheint")
         bild("08-mehr")
         if tippe(beginnt("Hauptmenü"), "Weg ins Hauptmenü") {

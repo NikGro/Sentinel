@@ -361,7 +361,7 @@ struct LageKarte: UIViewRepresentable {
         func entwurf(_ p: Platzierung?) {
             platzierung = p
             guard let stil else { return }
-            let json = p?.vorschau(radius: nil) ?? #"{"type":"FeatureCollection","features":[]}"#
+            let json = p?.vorschau(radius: nil, jetztMs: KotlinLong(value: Int64(Date.now.timeIntervalSince1970 * 1000))) ?? #"{"type":"FeatureCollection","features":[]}"#
             guard json != letzteVorschau else { return }
             letzteVorschau = json
             setzen(stil, Quellen.shared.ENTWURF, json)

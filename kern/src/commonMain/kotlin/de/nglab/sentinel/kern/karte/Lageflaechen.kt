@@ -14,11 +14,11 @@ import kotlinx.serialization.json.put
 
 /** Ebenen der Karte, die man zuschalten kann (gleich auf allen Plattformen). */
 data class Kartenebenen(
-    val verkehr: Boolean = false,
+    val verkehr: Boolean = true,
     val oepnvLive: Boolean = false,
     val wegZeitFuss: Boolean = true,
     val wegZeitKfz: Boolean = true,
-    val wegZeitOepnv: Boolean = false,
+    val wegZeitOepnv: Boolean = true,
     val bestreifung: Boolean = false,
     /** Grundkarte: „standard“ (eigene Karte) oder „satellit“ (Luftbild mit Straßen und Beschriftung). */
     val grundkarte: String = STANDARD,

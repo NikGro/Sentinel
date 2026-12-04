@@ -4,19 +4,33 @@ import SwiftUI
 /// Navi-Leiste oben: nächstes Manöver groß, darunter Fahrspuren und das übernächste Manöver (gleich wie auf Android).
 struct NaviLeisteOben: View {
     let n: Navistand
+    /// Luftlinie zum Ziel, solange keine Route da ist (wie bisher statt der Entfernung zum Manöver).
+    var luftlinie: Double? = nil
 
     var body: some View {
-        let farbe: Color = n.info.sonderrechte ? .red : Color(hex: "#1C6E3D")
-        VStack(alignment: .leading, spacing: 8) {
-            if let f = n.fortschritt {
-                HStack(spacing: 14) {
-                    Image(systemName: f.manoever.sf).font(.system(size: 34, weight: .bold)).frame(width: 48)
-                    VStack(alignment: .leading, spacing: 2) {
-                        if !f.angekommen { Text(Format.shared.entfernung(meter: f.bisManoever)).font(.system(size: 28, weight: .bold)).monospacedDigit() }
-                        Text(f.anweisung).font(.headline).lineLimit(2)
+        // Wie bisher: dunkle Leiste (mit Sonderrechten dunkelrot), Pfeil und Entfernung immer sichtbar.
+        let farbe: Color = n.info.sonderrechte ? Color(hex: "#6E1A1A") : Color(hex: "#1C1C1E")
+        let f = n.fortschritt
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 14) {
+                Image(systemName: f?.manoever.sf ?? "arrow.up").font(.system(size: 38, weight: .bold)).frame(width: 52)
+                VStack(alignment: .leading, spacing: 2) {
+                    if !(f?.angekommen ?? false) {
+                        Text(f.map { Format.shared.entfernung(meter: $0.bisManoever) } ?? luftlinie.map { Format.shared.entfernung(meter: $0) } ?? "–")
+                            .font(.title2.weight(.bold)).monospacedDigit()
                     }
-                    Spacer(minLength: 0)
+                    Text(f?.anweisung ?? n.fehler ?? "Route wird berechnet …").font(.headline).lineLimit(2)
                 }
+                Spacer(minLength: 0)
+            }
+            if f == nil, n.fehler == nil {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small).tint(.white)
+                    Text("Route wird berechnet …").font(.footnote.weight(.semibold))
+                }
+                .foregroundStyle(.white.opacity(0.85))
+            }
+            if let f {
                 if f.spuren.count > 1 {
                     HStack(spacing: 4) {
                         ForEach(f.spuren.indices, id: \.self) { i in
@@ -30,24 +44,19 @@ struct NaviLeisteOben: View {
                     }
                 }
                 if let d = f.danach {
-                    HStack(spacing: 8) {
-                        Text("Dann").foregroundStyle(.white.opacity(0.8))
-                        if let m = f.danachManoever { Image(systemName: m.sf).font(.subheadline.weight(.semibold)) }
-                        Text(d).lineLimit(1).foregroundStyle(.white.opacity(0.9))
-                    }
-                    .font(.subheadline)
+                    Label("Dann: \(d)", systemImage: f.danachManoever?.sf ?? "arrow.up")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .lineLimit(1)
                 }
-            } else if let fehler = n.fehler {
-                Text(fehler).font(.headline)
-            } else {
-                Text("Route wird berechnet …").font(.headline)
-                ProgressView().tint(.white)
             }
         }
         .foregroundStyle(.white)
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular.tint(farbe), in: .rect(cornerRadius: 24))
+        .background(farbe, in: .rect(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.08)))
+        .environment(\.colorScheme, .dark)
         .padding(.horizontal, 12)
         .accessibilityIdentifier("Navileiste")
     }

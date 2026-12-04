@@ -368,17 +368,26 @@ struct ObjektlisteAnsicht: View {
         HStack(spacing: 12) {
             if a {
                 ASymbol(groesse: 44)
+            } else if e.ziel is NavizielUeberschlagend {
+                // Wie bisher: blauer Kreis mit Pfeil zur Linie
+                Image(systemName: "arrow.right.to.line")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 30, height: 30)
+                    .background(Color.accentColor, in: .circle)
             } else {
                 Image(systemName: e.symbol.sf).foregroundStyle(.tint).frame(width: 28)
             }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(e.titel).font(a || e.ziel is NavizielUeberschlagend ? .headline : .body)
-                    if e.live { LiveKennzeichen() }
+                    if e.live, a { LiveKennzeichen() }
                 }
                 if !e.untertitel.isEmpty { Text(e.untertitel).font(.caption).foregroundStyle(.secondary) }
             }
             Spacer()
+            // Wie bisher: „live“ rechts vor der Entfernung (bei der A direkt am Titel).
+            if e.live, !a { LiveKennzeichen() }
             if let m = e.meter { Text(Format.shared.entfernung(meter: m.doubleValue)).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
         }
     }

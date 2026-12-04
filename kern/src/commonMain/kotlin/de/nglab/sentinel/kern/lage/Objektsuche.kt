@@ -85,7 +85,7 @@ object Objektliste {
         val ergebnis = ArrayList<Objektabschnitt>()
         val a = stand.aHalter
         if (a != null && !stand.haeltA && passt(ZUR_A, a.data.spitzname)) {
-            val eintraege = arrayListOf(Objekteintrag(Naviziel.APosition, ZUR_A, "${a.data.spitzname}, ${stand.fortbewegungText(a.data)}",
+            val eintraege = arrayListOf(Objekteintrag(Naviziel.APosition, ZUR_A, "${stand.beschriftung(a.data)}, ${stand.fortbewegungText(a.data)}",
                 Symbol.Mensch, true, meter(stand.aPosition?.punkt)))
             if (stand.aImOepnv) {
                 val linie = a.data.oepnv
@@ -108,7 +108,7 @@ object Objektliste {
             val o = stand.ortung(v) ?: continue
             val besatzung = stand.insassen(v.id).joinToString(", ") { it.data.spitzname }
             if (!passt(v.data.funkrufname, besatzung)) continue
-            kraefte += Objekteintrag(ziel(Objektart.Fahrzeug, v.id), v.data.funkrufname, besatzung.ifEmpty { v.data.bezeichnung },
+            kraefte += Objekteintrag(ziel(Objektart.Fahrzeug, v.id), v.data.funkrufname, besatzung.ifEmpty { if (o.herkunft == Herkunft.Abgestellt) "Abgestellt" else v.data.bezeichnung },
                 Symbol.Fahrzeug, o.herkunft != Herkunft.Abgestellt && frisch(o.zeitMs), meter(o.punkt))
         }
         val ziele = ArrayList<Objekteintrag>()

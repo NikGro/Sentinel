@@ -91,11 +91,15 @@ final class Spracheingabe {
 /// Kennzeichen „live“ für bewegte Treffer (Position wird laufend nachgeführt).
 struct LiveKennzeichen: View {
     var body: some View {
-        Text("live")
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(Color.green, in: RoundedRectangle(cornerRadius: 6))
+        // Wie bisher: grüner Punkt mit „live“ auf zartem grünem Grund.
+        HStack(spacing: 3) {
+            Circle().fill(.green).frame(width: 5, height: 5)
+            Text("live")
+        }
+        .font(.caption2.weight(.semibold))
+        .foregroundStyle(.green)
+        .padding(.horizontal, 5)
+        .padding(.vertical, 1)
+        .background(Color.green.opacity(0.12), in: .capsule)
     }
 }

@@ -277,11 +277,11 @@ class Companion {
 class Kartenebenen {
   constructor(verkehr, oepnvLive, wegZeitFuss, wegZeitKfz, wegZeitOepnv, bestreifung, grundkarte, dreiD, ausgeblendeteZielarten, ausgeblendeteGruppen) {
     Companion_getInstance_1();
-    verkehr = verkehr === VOID ? false : verkehr;
+    verkehr = verkehr === VOID ? true : verkehr;
     oepnvLive = oepnvLive === VOID ? false : oepnvLive;
     wegZeitFuss = wegZeitFuss === VOID ? true : wegZeitFuss;
     wegZeitKfz = wegZeitKfz === VOID ? true : wegZeitKfz;
-    wegZeitOepnv = wegZeitOepnv === VOID ? false : wegZeitOepnv;
+    wegZeitOepnv = wegZeitOepnv === VOID ? true : wegZeitOepnv;
     bestreifung = bestreifung === VOID ? false : bestreifung;
     grundkarte = grundkarte === VOID ? 'standard' : grundkarte;
     dreiD = dreiD === VOID ? true : dreiD;
@@ -15009,10 +15009,10 @@ function Szene$aufbauen$lambda_2($v) {
   return ($this$putJsonArray) => {
     var tmp0_safe_receiver = $v;
     var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.fh_1;
-    $this$putJsonArray.h19(JsonPrimitive((tmp1_elvis_lhs == null ? 0.0 : tmp1_elvis_lhs) / 12));
+    $this$putJsonArray.h19(JsonPrimitive((tmp1_elvis_lhs == null ? 0.0 : tmp1_elvis_lhs) / 11));
     var tmp2_safe_receiver = $v;
     var tmp3_elvis_lhs = tmp2_safe_receiver == null ? null : tmp2_safe_receiver.gh_1;
-    $this$putJsonArray.h19(JsonPrimitive(1.6 + (tmp3_elvis_lhs == null ? 0.0 : tmp3_elvis_lhs) / 12));
+    $this$putJsonArray.h19(JsonPrimitive(1.75 + (tmp3_elvis_lhs == null ? 0.0 : tmp3_elvis_lhs) / 11));
     return Unit_instance;
   };
 }

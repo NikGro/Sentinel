@@ -318,7 +318,7 @@ fun LageKarte(
     // Entwurf im Platzierungsmodus (gelbe Vorschau)
     LaunchedEffect(style, platzierung, entwurfRadius) {
         val s = style ?: return@LaunchedEffect
-        s.getSourceAs<GeoJsonSource>(Quellen.ENTWURF)?.setGeoJson(platzierung?.vorschau(entwurfRadius) ?: LEER)
+        s.getSourceAs<GeoJsonSource>(Quellen.ENTWURF)?.setGeoJson(platzierung?.vorschau(entwurfRadius, System.currentTimeMillis()) ?: LEER)
     }
 
     // ÖPNV-Fahrzeuge flüssig (zehnmal je Sekunde), nur diese Quelle.

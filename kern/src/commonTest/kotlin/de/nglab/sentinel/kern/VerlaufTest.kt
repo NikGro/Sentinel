@@ -9,6 +9,7 @@ import de.nglab.sentinel.kern.spur.Verlauf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class VerlaufTest {
@@ -37,10 +38,12 @@ class KartenebenenTest {
     @Test
     fun umschaltenUndModi() {
         val e = de.nglab.sentinel.kern.karte.Kartenebenen()
-        assertEquals(listOf("fuss", "kfz"), e.wegZeitModi)
-        val f = e.mit("wegZeitOepnv", true).mit("wegZeitFuss", false)
-        assertEquals(listOf("kfz", "oepnv"), f.wegZeitModi)
-        assertTrue(f.mit("verkehr", true).an("verkehr"))
+        // Wie bisher: alle drei Wegzeiten und die Verkehrslage sind anfangs an.
+        assertEquals(listOf("fuss", "kfz", "oepnv"), e.wegZeitModi)
+        assertTrue(e.an("verkehr"))
+        val f = e.mit("wegZeitOepnv", false).mit("wegZeitFuss", false)
+        assertEquals(listOf("kfz"), f.wegZeitModi)
+        assertFalse(f.mit("verkehr", false).an("verkehr"))
     }
 }
 

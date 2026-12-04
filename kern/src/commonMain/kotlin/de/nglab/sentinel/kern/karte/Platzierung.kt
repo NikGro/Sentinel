@@ -1,5 +1,7 @@
 package de.nglab.sentinel.kern.karte
 
+import de.nglab.sentinel.kern.format.Format
+
 import de.nglab.sentinel.kern.modell.Ausloeser
 import de.nglab.sentinel.kern.modell.Ebene
 import de.nglab.sentinel.kern.modell.Form
@@ -182,9 +184,16 @@ data class Platzierung(val zweck: Zweck, val punkte: List<GeoPunkt> = emptyList(
     fun zuruecknehmen(): Platzierung = copy(punkte = punkte.dropLast(1))
 
     /** Vorschau für die Quelle `s-entwurf`: Punkte, Linie bzw. Fläche, Umkreis. */
-    fun vorschau(radius: Double? = null): String {
+    fun vorschau(radius: Double? = null): String = vorschau(radius, null)
+
+    /**
+     * Vorschau als GeoJSON. Einpunktformen und neue Ziele erscheinen wie bisher gleich als ihr Symbol mit Titel
+     * (`art` = „symbol“; beim Fahndungsraum „seit HH:mm“, dafür `jetztMs`), sonst gelbe Punkte, Linie und Fläche.
+     */
+    fun vorschau(radius: Double?, jetztMs: Long?): String {
         val s = Szene()
-        val form = ((zweck as? Zweck.Anlegen)?.was as? Anlegbar.NeueForm)?.form
+        val was = (zweck as? Zweck.Anlegen)?.was
+        val form = (was as? Anlegbar.NeueForm)?.form
         val m = ArrayList<JsonObject>()
         fun art(a: String) = buildJsonObject { put("art", a) }
         if (form != null) {
@@ -193,7 +202,18 @@ data class Platzierung(val zweck: Zweck, val punkte: List<GeoPunkt> = emptyList(
             if (form == Form.Flaeche && punkte.size >= 3) m += s.merkmal(s.flaeche(punkte), art("flaeche"))
             if (punkte.size >= 2) m += s.merkmal(s.linie(if (form == Form.Flaeche && punkte.size >= 3) punkte + punkte.first() else punkte), art("linie"))
         }
-        punkte.forEachIndexed { i, p -> m += s.merkmal(s.punkt(p), buildJsonObject { put("art", "punkt"); put("letzter", i == punkte.lastIndex) }) }
+        val symbol = was != null && !mehrpunkt && punkte.size == 1
+        if (symbol && was != null) {
+            val titel = if (form == Form.Fahndungsraum && jetztMs != null) "${was.titel}, seit ${Format.uhrzeit(jetztMs)}" else was.titel
+            m += s.merkmal(s.punkt(punkte[0]), buildJsonObject {
+                put("art", "symbol")
+                put("bild", was.symbol.bildname)
+                put("farbe", Formen.farbe(was) ?: Farben.ZIELE)
+                put("titel", titel)
+            })
+        } else {
+            punkte.forEachIndexed { i, p -> m += s.merkmal(s.punkt(p), buildJsonObject { put("art", "punkt"); put("letzter", i == punkte.lastIndex) }) }
+        }
         return s.sammlung(m)
     }
 

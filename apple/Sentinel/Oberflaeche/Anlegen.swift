@@ -59,6 +59,15 @@ struct PlusMenue: View {
                                 .minimumScaleFactor(0.85)
                         }
                         .frame(maxWidth: .infinity, minHeight: 86)
+                        .overlay(alignment: .topTrailing) {
+                            // Wie bisher: Ziele mit dynamischer Standortquelle (Person, Fahrzeug) tragen das Funksymbol.
+                            if let z = e as? AnlegbarNeuesZiel, z.art != .objekt {
+                                Image(systemName: "dot.radiowaves.left.and.right")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                    .padding(10)
+                            }
+                        }
                         .contentShape(.rect(cornerRadius: 18))
                     }
                     .buttonStyle(.plain)

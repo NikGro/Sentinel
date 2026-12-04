@@ -254,8 +254,8 @@ class Szene {
                 put("titel", e.titel)
                 put("rang", e.rang)
                 putJsonArray("versatz") { add(JsonPrimitive(v?.first ?: 0.0)); add(JsonPrimitive(v?.second ?: 0.0)) }
-                // Name unter dem Symbol, in Schrifthöhen (12 pt), mit dem Symbol versetzt.
-                putJsonArray("textversatz") { add(JsonPrimitive((v?.first ?: 0.0) / 12)); add(JsonPrimitive(1.6 + (v?.second ?: 0.0) / 12)) }
+                // Name unter dem Symbol, in Schrifthöhen (11 pt, Kapsel wie bisher), mit dem Symbol versetzt.
+                putJsonArray("textversatz") { add(JsonPrimitive((v?.first ?: 0.0) / 11)); add(JsonPrimitive(1.75 + (v?.second ?: 0.0) / 11)) }
                 put("versetzt", v != null)
                 put("veraltet", e.veraltet)
                 put("a", e.a)
