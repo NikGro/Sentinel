@@ -71,6 +71,14 @@ Kotlin-Kern) wird nicht weitergeführt. Sicherung des Neubau-Stands auf dem NAS:
   Schalter im Ebenen-Menü entfallen dann.
 - **GPS-Tracker, SinoTrack:** Die Knöpfe „Alarm scharf“ und „Alarm unscharf“ (Geofence- bzw. Bewegungsalarm des
   Geräts) aus dem Tracker-Menü entfernen. Die Funktion wird nicht genutzt.
+- **Schalter Fortbewegung (Fuß/Fahrzeug/ÖPNV) neben „A übernehmen“:** Er ist etwas höher als der A-Knopf.
+  - Ursache: `GlassSegmentedControl` (`MapCameraControls.swift`) nutzt das native Segment mit
+    `.controlSize(.extraLarge)`. Das System zeichnet es in seiner eigenen, festen Höhe. Das umgebende
+    `.frame(height: 44)` verkleinert es nicht.
+  - Lösung ohne Stilwechsel: dasselbe native Segment eine Stufe kleiner (`.large`). Die Größen sind feste Stufen
+    (klein, normal, groß, extragroß).
+  - Auf dem Gerät prüfen, welche Stufe den 44 pt des A-Knopfs am nächsten kommt. Passt keine genau, lieber den A-Knopf
+    angleichen, als den Schalter-Stil zu wechseln.
 - **Live-Aktivität auf dem Sperrbildschirm:**
   - Einsatzinformationen wie in der Lageleiste anzeigen: wie viele online, Funkkanal, Modus bzw. A-Position.
   - Einen Knopf „Sitzung verlassen“, der die Instanz direkt verlässt. Danach endet die Live-Aktivität.
