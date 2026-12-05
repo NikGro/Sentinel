@@ -96,3 +96,11 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | T3 | Einsteigen lassen | Knopf „Einsteigen“ | „Einsteigen lassen“ | iOS behoben |
 | T4 | Zu großer Ausschnitt | Karte unten „Zum Anzeigen der Fahrzeuge näher heranzoomen.“ mit Quelle | nur Quelle | iOS behoben |
 | T5 | Fahrzeug-/Haltkarte | Schild, Richtung, Echtzeitstand, Schließen 36, Abfahrten (8), „Übernehmen“/„Haltestelle übernehmen“ | gleich | gleich |
+
+## Übersicht einer Markierung (MapObjectInfo)
+
+| # | Element | Soll (alt) | Neu vorher | Stand |
+|---|---|---|---|---|
+| I1 | Standortverlauf | Abschnitt „Standortverlauf“: Von, Bis bzw. „jetzt (läuft mit)“, Spuren, „Im Verlauf öffnen“ | fehlte | iOS behoben (Kern: `Kurzinfo.verlauf`, `Verlaufsfenster.ausMarkierung`) |
+| I2 | Fotos und Dateien | zum Ansehen unter dem Inhalt | fehlte | iOS behoben |
+| I3 | Kopf, Sichtung, Umkreis, Tracker, Löscht sich, Alarm, Fahrt, Notiz, Gesperrt, Zuletzt geändert | wie bisher | gleich | gleich |

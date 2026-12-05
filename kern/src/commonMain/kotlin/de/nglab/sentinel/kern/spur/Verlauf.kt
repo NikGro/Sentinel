@@ -277,6 +277,23 @@ class Verlaufsfenster(erster: Verlauf? = null, var zeitraum: Zeitraum) {
     }
 
     companion object {
+        /** Verlauf zu einem Verweis einer Spur-Markierung, mit Namen aus der Lage. */
+        fun verlaufFuer(stand: LageStand, r: SpurVerweis): Verlauf = when (r.art) {
+            "member" -> Verlauf(KartenObjekt(Objektart.Kraft, r.id), stand.fahnder[r.id]?.data?.let { stand.beschriftung(it) } ?: "Fahnder")
+            "vehicle" -> Verlauf(KartenObjekt(Objektart.Fahrzeug, r.id), stand.fahrzeuge[r.id]?.data?.funkrufname ?: "Fahrzeug")
+            "target" -> Verlauf(KartenObjekt(Objektart.Ziel, r.id), stand.ziele[r.id]?.data?.anzeigename ?: "Gelöschtes Ziel")
+            else -> Verlauf(KartenObjekt(Objektart.Markierung, r.id), stand.tracker[r.id]?.data?.name ?: "Tracker", "tracker", r.id)
+        }
+
+        /** „Im Verlauf öffnen“ wie bisher: Fenster mit allen Spuren und dem Zeitraum eines Objekts „Verlauf …“. */
+        fun ausMarkierung(stand: LageStand, m: Markierung, jetztMs: Long): Verlaufsfenster {
+            val von = m.zeitVon ?: (jetztMs - 6 * 3_600_000)
+            val f = Verlaufsfenster(null, Zeitraum("Seit ${Format.uhrzeit(von)}", von, m.zeitBis ?: jetztMs))
+            if (m.zeitBis != null) f.eigenerZeitraum(von, m.zeitBis)
+            m.spuren.forEach { f.hinzufuegen(verlaufFuer(stand, it)) }
+            return f
+        }
+
         const val TITEL = "Standortverlauf"
         const val UEBERNOMMEN = "Standortverlauf auf der Karte"
         const val UEBERNOMMEN_TEXT = "Für alle in der Instanz sichtbar; löschen über das Objekt."

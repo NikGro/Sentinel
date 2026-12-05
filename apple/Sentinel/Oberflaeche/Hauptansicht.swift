@@ -101,7 +101,7 @@ struct Lagebildschirm: View {
             if einpassen, let r = f.rahmen() { steuerung.einpassen(r) }
         }
     }
-    }
+
     @State private var steuerung = KartenSteuerung()
     @State private var auswahl: KartenObjektAuswahl?
     @State private var sucht = false
@@ -307,6 +307,13 @@ struct Lagebildschirm: View {
             default: nachSchliessen { zielansicht = ZielansichtAuswahl(id: id) }
             }
         case "Verlauf":
+            if let m = modell.stand.markierungen[a.objekt.id]?.data, m.typ == .verlauf {
+                auswahl = nil
+                verlauf = Verlaufsfenster.companion.ausMarkierung(stand: modell.stand, m: m, jetztMs: jetztMs)
+                verlaufPunkt = nil
+                verlaufLaden(einpassen: true)
+                break
+            }
             guard let v = Verlauf.companion.fuer(stand: modell.stand, o: a.objekt, titel: info.titel) else { break }
             auswahl = nil
             verlaufOeffnen(v)
@@ -895,6 +902,9 @@ struct KurzInhalt: View {
             Section {
                 ForEach(a.zeilen.indices, id: \.self) { j in zeile(a.zeilen[j]) }
                 if a.titel.isEmpty, i == 0 { sichtungKnoepfe(stand) }
+                if a.titel == Kurzinfo.companion.VERLAUF, let v = verlaufKnopf {
+                    Button(Kurzinfo.companion.IM_VERLAUF_OEFFNEN, systemImage: "point.bottomleft.forward.to.point.topright.scurvepath") { aktion(v, info) }
+                }
             } header: {
                 if !a.titel.isEmpty { Text(a.titel) }
             } footer: {
@@ -902,7 +912,13 @@ struct KurzInhalt: View {
             }
         }
         fahrzeugDerKraft(stand)
-        let weitere = knoepfe.filter { !Self.oben.contains($0.name) }
+        // Fotos und Dateien der Markierung zum Ansehen (wie bisher).
+        if objekt.art == .markierung, let m = stand.markierungen[objekt.id]?.data, !m.anhaenge.isEmpty {
+            Section("Fotos und Dateien") {
+                AnhangListe(anhaenge: m.anhaenge, nurAnsehen: true, hinzufuegen: { _ in }, entfernen: { _ in })
+            }
+        }
+        let weitere = knoepfe.filter { !Self.oben.contains($0.name) && !(verlaufKnopf != nil && $0.name == "Verlauf") }
         if !weitere.isEmpty {
             Section {
                 ForEach(weitere.indices, id: \.self) { i in
@@ -917,6 +933,12 @@ struct KurzInhalt: View {
                 if let f = info.fusszeile { Text(f).font(.caption).foregroundStyle(.secondary) }
             }
         }
+    }
+
+    /// Objekt „Verlauf …“: „Im Verlauf öffnen“ steht im Abschnitt Standortverlauf statt unten.
+    private var verlaufKnopf: Kurzaktion? {
+        guard objekt.art == .markierung, modell.stand.markierungen[objekt.id]?.data.typ == .verlauf else { return nil }
+        return knoepfe.first { $0.name == "Verlauf" }
     }
 
     private struct Abschnitt { let titel: String; var zeilen: [Kurzzeile] }
@@ -1307,7 +1329,7 @@ struct LageUebersicht: View {
                                     Text("\(i + 1).").monospacedDigit().foregroundStyle(.secondary)
                                     Text(halt.name)
                                     Spacer()
-                                    let zugewiesen = e.ueberschlagen.zuweisungen.filter { $0.value == halt }.compactMap { stand.kraefte.first(where: { k in k.id == $0.key })?.data.spitzname }
+                                    let zugewiesen = e.ueberschlagen.zuweisungen.filter { $0.value == halt }.compactMap { z in stand.kraefte.first(where: { k in k.id == z.key })?.data.spitzname }
                                     if !zugewiesen.isEmpty {
                                         Text(zugewiesen.joined(separator: ", ")).font(.caption).foregroundStyle(.green)
                                     }

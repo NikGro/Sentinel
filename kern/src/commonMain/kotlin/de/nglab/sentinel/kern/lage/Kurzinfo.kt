@@ -89,6 +89,19 @@ data class Kurzinfo(
             return z
         }
 
+        const val VERLAUF = "Standortverlauf"
+        const val IM_VERLAUF_OEFFNEN = "Im Verlauf öffnen"
+
+        /** Abschnitt „Standortverlauf“ eines Objekts „Verlauf …“ wie bisher: Von, Bis (oder „jetzt (läuft mit)“), Spuren. */
+        fun verlauf(stand: LageStand, d: Markierung, jetztMs: Long): List<Kurzzeile> {
+            if (d.typ != Form.Verlauf || d.istStandortspur) return emptyList()
+            val von = d.zeitVon ?: return emptyList()
+            return listOf(
+                Kurzzeile("Von", Format.datumUhrzeit(von), VERLAUF),
+                Kurzzeile("Bis", d.zeitBis?.let { Format.datumUhrzeit(it) } ?: "jetzt (läuft mit)", VERLAUF),
+            ) + d.spuren.map { Kurzzeile("", de.nglab.sentinel.kern.spur.Verlaufsfenster.verlaufFuer(stand, it).titel, VERLAUF) }
+        }
+
         /** `null`, wenn das Objekt nicht (mehr) in der Lage ist. `ich`: eigener Standort für die Entfernung. */
         fun fuer(stand: LageStand, objekt: KartenObjekt, jetztMs: Long, ich: GeoPunkt?): Kurzinfo? {
             // Inhalt und Abschnitte wie die Kurzübersichten der bisherigen App.
@@ -190,14 +203,15 @@ data class Kurzinfo(
                             Kurzzeile("Auslöser", if (d.ausloeser == Ausloeser.Betreten) "Betreten" else "Verlassen", "Alarm"),
                             d.radius?.let { Kurzzeile("Radius", Format.entfernung(it), "Alarm") },
                         ) + d.ziele.map { Kurzzeile(stand.ziele[it]?.data?.anzeigename ?: "Gelöschtes Ziel", "", "Alarm") } else emptyList()) +
-                            fahrt +
+                            fahrt + verlauf(stand, d, jetztMs) +
                             listOfNotNull(d.notiz.takeIf { it.isNotBlank() }?.let { Kurzzeile("", it, "Notiz") }),
                         ort = p,
                         aktionen = listOfNotNull(
                             Kurzaktion.Hinfuehren.takeIf { d.typ != Form.OepnvLinie || d.hatEchtesFahrzeug },
                             Kurzaktion.Bearbeiten,
                             // Verschieben steht wie früher im Bearbeiten-Fenster, nicht in der Übersicht.
-                            Kurzaktion.Verlauf.takeIf { d.trackerId != null },
+                            // Tracker: dessen Verlauf; Objekt „Verlauf …“: „Im Verlauf öffnen“ im Abschnitt Standortverlauf.
+                            Kurzaktion.Verlauf.takeIf { d.trackerId != null || d.typ == Form.Verlauf },
                         ),
                         fusszeile = "Zuletzt geändert von ${stand.name(m.updatedBy)}, ${Format.vor(m.updatedAt, jetztMs)}",
                         fussnoten = if (fahrt.isEmpty()) emptyMap() else mapOf(FAHRT to
