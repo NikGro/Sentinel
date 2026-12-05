@@ -84,6 +84,7 @@ import de.nglab.sentinel.kern.karte.Anheftung
 import de.nglab.sentinel.kern.karte.KartenObjekt
 import de.nglab.sentinel.kern.modell.GeoPunkt
 import de.nglab.sentinel.kern.karte.Objektart
+import androidx.compose.material.icons.filled.QuestionMark
 import de.nglab.sentinel.kern.lage.LageStand
 import de.nglab.sentinel.kern.modell.Fortbewegung
 import de.nglab.sentinel.kern.karte.Anlegbar
@@ -602,7 +603,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
         ModalBottomSheet(onDismissRequest = { auswahl = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)) {
             val ort by modell.ort.collectAsStateWithLifecycle()
             val kontext = androidx.compose.ui.platform.LocalContext.current
-            Kurzuebersicht(modell, stand, a, ort?.let { GeoPunkt(it.lat, it.lon) }, tippPunkt, live, sonderbereich) { k, info ->
+            Kurzuebersicht(modell, stand, a, ort?.let { GeoPunkt(it.lat, it.lon) }, tippPunkt, live, sonderbereich, schliessen = { auswahl = null }) { k, info ->
                 auswahl = null
                 when (k) {
                     Kurzaktion.Hinfuehren -> when (a.art) {
@@ -831,7 +832,7 @@ private fun SosKnopf(eigenerNotruf: Boolean, ausloesen: () -> Unit, beenden: () 
 
 /** Kurzübersicht eines angetippten Objekts: Inhalt aus dem Kern (gleich wie auf iOS), Aktionen als Knöpfe. */
 @Composable
-private fun Kurzuebersicht(modell: AppModell, stand: LageStand, a: KartenObjekt, ich: GeoPunkt?, tipp: GeoPunkt?, live: de.nglab.sentinel.kern.oepnv.OepnvLive, bereich: de.nglab.sentinel.kern.lage.Bereich, aktion: (Kurzaktion, Kurzinfo) -> Unit) {
+private fun Kurzuebersicht(modell: AppModell, stand: LageStand, a: KartenObjekt, ich: GeoPunkt?, tipp: GeoPunkt?, live: de.nglab.sentinel.kern.oepnv.OepnvLive, bereich: de.nglab.sentinel.kern.lage.Bereich, schliessen: () -> Unit = {}, aktion: (Kurzaktion, Kurzinfo) -> Unit) {
     val jetzt = System.currentTimeMillis()
     val info = (live.kurzinfo(a, jetzt) ?: Kurzinfo.fuer(stand, a, jetzt, ich)) ?: run {
         Text("Nicht mehr in der Lage", modifier = Modifier.padding(20.dp))
@@ -875,7 +876,8 @@ private fun Kurzuebersicht(modell: AppModell, stand: LageStand, a: KartenObjekt,
         // Fahrzeug: Bild und Einsatzschalter wie auf iOS
         if (a.art == Objektart.Fahrzeug) stand.fahrzeuge[a.id]?.let { FahrzeugKopf(modell, stand, it) }
         // Abschnitte wie auf iOS (Status, Fahrzeug, Standort, Fahrt, Alarm, Notiz …), darunter „Zuletzt geändert“.
-        Kurzabschnitte(infoMitStelle)
+        // „A abgeben“ direkt unter „Hält die A-Position“, nur bei der eigenen Kraft (wie auf iOS); schließt danach.
+        Kurzabschnitte(infoMitStelle, aAbgeben = if (a.art == Objektart.Kraft && a.id == stand.ichId) ({ modell.lage.aFreigeben(); schliessen() }) else null)
         // Fotos und Dateien der Markierung zum Ansehen (wie auf iOS)
         if (a.art == Objektart.Markierung) stand.markierungen[a.id]?.data?.takeIf { it.anhaenge.isNotEmpty() }?.let { m ->
             AnhangListe(modell, m.anhaenge, nurAnsehen = true, hinzufuegen = {}, entfernen = {})
@@ -886,7 +888,7 @@ private fun Kurzuebersicht(modell: AppModell, stand: LageStand, a: KartenObjekt,
 
 /** Abschnitte einer Kurzinfo wie auf iOS: Titel, Zeilen in einer Fläche, Fußnote; Sonderzeilen (Echtzeit, Countdown). */
 @Composable
-fun Kurzabschnitte(info: Kurzinfo) {
+fun Kurzabschnitte(info: Kurzinfo, aAbgeben: (() -> Unit)? = null) {
     for ((titel, zeilen) in info.zeilen.groupBy { it.abschnitt }) {
         if (titel.isNotEmpty() && titel !in Kurzinfo.OHNE_UEBERSCHRIFT) Text(titel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
@@ -894,6 +896,10 @@ fun Kurzabschnitte(info: Kurzinfo) {
                 zeilen.forEachIndexed { i, z ->
                     if (i > 0) androidx.compose.material3.HorizontalDivider()
                     Kurzzeilenansicht(z)
+                    if (z.titel == Kurzinfo.HAELT_A && aAbgeben != null) {
+                        androidx.compose.material3.HorizontalDivider()
+                        androidx.compose.material3.TextButton(onClick = aAbgeben, colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("A abgeben") }
+                    }
                 }
             }
         }
@@ -920,6 +926,11 @@ private fun Kurzzeilenansicht(z: de.nglab.sentinel.kern.lage.Kurzzeile) {
                 Text(z.titel, color = grau, modifier = Modifier.width(110.dp))
                 Text(de.nglab.sentinel.kern.format.Format.countdown(z.wert.toLong(), jetzt), modifier = Modifier.weight(1f), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
             }
+        }
+        // Alarmziele mit Symbol (wie auf iOS); gelöschtes Ziel mit Fragezeichen
+        z.symbol != null || (z.abschnitt == "Alarm" && z.wert.isEmpty() && z.titel.isNotEmpty()) -> Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(z.symbol?.bild() ?: Icons.Filled.QuestionMark, null, tint = MaterialTheme.colorScheme.primary)
+            Text(z.titel, modifier = Modifier.weight(1f))
         }
         else -> Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (z.titel.isNotEmpty()) Text(z.titel, color = if (z.wert.isEmpty()) MaterialTheme.colorScheme.onSurface else grau, modifier = if (z.wert.isEmpty()) Modifier.weight(1f) else Modifier.width(110.dp))

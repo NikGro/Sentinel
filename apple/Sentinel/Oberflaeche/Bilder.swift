@@ -99,7 +99,7 @@ struct AnhangListe: View {
     @State private var auswahl: [PhotosPickerItem] = []
     @State private var laufend = 0
     @State private var fehler: String?
-    @State private var foto: Anhang?
+    @State private var foto: OffenesFoto?
     @State private var vorschau: URL?
 
     private enum Blatt: Identifiable {
@@ -112,6 +112,8 @@ struct AnhangListe: View {
             }
         }
     }
+
+    struct OffenesFoto: Identifiable { let id: String; let titel: String }
 
     private enum Danach { case kamera, mediathek, dateien, ansehen(Anhang), ersetzen(String) }
 
@@ -138,7 +140,7 @@ struct AnhangListe: View {
                 }
                 .padding(.vertical, 4)
                 .sheet(item: $blatt, onDismiss: weiter) { inhalt($0) }
-                .fullScreenCover(item: $foto) { a in Fotoansicht(blobId: a.blobId, titel: a.name.isEmpty ? "Foto" : a.name) }
+                .fullScreenCover(item: $foto) { f in Fotoansicht(blobId: f.id, titel: f.titel) }
                 .photosPicker(isPresented: $mediathek, selection: $auswahl, maxSelectionCount: ersetzt == nil ? Int(A.MEDIATHEK_AUF_EINMAL) : 1, matching: .images)
                 .onChange(of: auswahl) { _, neu in
                     guard !neu.isEmpty else { return }
@@ -273,7 +275,7 @@ struct AnhangListe: View {
     }
 
     private func ansehen(_ a: Anhang) {
-        if Anhaenge.shared.istBild(a: a) { foto = a } else { Task { await oeffnen(a) } }
+        if Anhaenge.shared.istBild(a: a) { foto = OffenesFoto(id: a.blobId, titel: a.name.isEmpty ? "Foto" : a.name) } else { Task { await oeffnen(a) } }
     }
 
     private func datei(_ url: URL) async {
