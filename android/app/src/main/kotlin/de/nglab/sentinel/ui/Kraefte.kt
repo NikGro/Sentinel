@@ -3,6 +3,7 @@ package de.nglab.sentinel.ui
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -114,38 +115,44 @@ fun Kraefteliste(modell: AppModell, stand: LageStand, hinfuehren: (KartenObjekt)
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         )
         LazyColumn {
-            if (suche.isNotBlank() && kraefte.isEmpty() && fahrzeuge.isEmpty()) item { Text("Keine Ergebnisse für „$suche“.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp)) }
-            if (kraefte.isNotEmpty()) {
-                item { Abschnittstitel("Fahnder") }
-                items(kraefte, key = { it.id }) { f ->
-                    val name = listOf(f.data.name, f.data.dienststelle).filter { it.isNotBlank() }.joinToString(", ")
-                    ListItem(
-                        leadingContent = { Box(Modifier.alpha(if (f.data.aktiv) 1f else 0.4f)) { Kraftbild(modell, f.data.spitzname, f.data.fotoBlob) } },
-                        headlineContent = {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(f.data.spitzname, fontWeight = FontWeight.SemiBold)
-                                if (stand.einsatz.a?.memberId == f.id) ASymbol(16)
-                                if (f.id == stand.ichId) Text("Sie", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Wie auf iOS: beide Abschnitte immer sichtbar, Leertext aus dem Kern.
+            item { Abschnittstitel("Fahnder") }
+            if (kraefte.isEmpty()) item { Text(Kraefteansicht.fahnderLeer(suche), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) }
+            items(kraefte, key = { it.id }) { f ->
+                val name = Kraefteansicht.nameZeile(f.data)
+                ListItem(
+                    leadingContent = {
+                        Kraftbild(modell, f.data.spitzname, f.data.fotoBlob, farbe = if (f.data.aktiv && stand.istOnline(f.id)) Color(0xFF34C759) else Color.Gray)
+                    },
+                    headlineContent = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(f.data.spitzname, fontWeight = FontWeight.SemiBold)
+                            if (stand.einsatz.a?.memberId == f.id) {
+                                Text("A", color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.background(SentinelFarben.aPosition, RoundedCornerShape(50)).padding(horizontal = 6.dp))
                             }
-                        },
-                        supportingContent = {
-                            Column {
-                                if (name.isNotEmpty()) Text(name)
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(fortbewegungBild(f.data.fortbewegung), null, Modifier.size(14.dp))
-                                    Text(stand.fortbewegungText(f.data), style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                                }
+                            if (f.id == stand.ichId) Text("Sie", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    },
+                    supportingContent = {
+                        Column {
+                            if (name.isNotEmpty()) Text(name, maxLines = 1)
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(if (f.data.aktiv) fortbewegungBild(f.data.fortbewegung) else Icons.Filled.Bedtime, null, Modifier.size(14.dp))
+                                Text(Kraefteansicht.unterwegsZeile(stand, f.data), style = MaterialTheme.typography.labelMedium, maxLines = 1)
                             }
-                        },
-                        trailingContent = { if (stand.istOnline(f.id)) Box(Modifier.size(10.dp).background(Color(0xFF34C759), CircleShape)) },
-                        modifier = Modifier.clickable { offen = f.id }.testTag("Kraft ${f.data.spitzname}"),
-                    )
-                }
-                item { Fusszeile("Jeder Fahnder legt sich beim ersten Start selbst an und schaltet unter Mehr den Ruhemodus.") }
+                        }
+                    },
+                    modifier = Modifier.alpha(if (f.data.aktiv) 1f else 0.6f).clickable { offen = f.id }.testTag("Kraft ${f.data.spitzname}"),
+                )
             }
+            item { Fusszeile("Jeder Fahnder legt sich beim ersten Start selbst an und schaltet unter Mehr den Ruhemodus.") }
 
-            if (fahrzeuge.isNotEmpty()) {
+            run {
                 item { Abschnittstitel("Fahrzeuge") }
+                Kraefteansicht.fahrzeugeLeer(suche)?.takeIf { fahrzeuge.isEmpty() }?.let { leer ->
+                    item { Text(leer, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) }
+                }
                 items(fahrzeuge, key = { "v-${it.id}" }) { v ->
                     WischAktion("Löschen", Icons.Filled.Delete, { modell.lage.loeschen(Art.Fahrzeug, v.id) }) {
                     ListItem(
@@ -154,12 +161,12 @@ fun Kraefteliste(modell: AppModell, stand: LageStand, hinfuehren: (KartenObjekt)
                         trailingContent = { Switch(checked = stand.imEinsatz(v), onCheckedChange = { modell.lage.fahrzeugImEinsatz(v.id, it) }) },
                         leadingContent = {
                             val foto = v.data.fotoBlob
-                            if (foto != null) ServerBild(modell, foto, Modifier.size(40.dp), rund = 10.dp)
-                            else Box(Modifier.size(40.dp).background(SentinelFarben.kraefte.copy(alpha = 0.15f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                            if (foto != null) ServerBild(modell, foto, Modifier.size(44.dp), rund = 10.dp)
+                            else Box(Modifier.size(44.dp).background(SentinelFarben.kraefte.copy(alpha = 0.2f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Filled.DirectionsCar, null, tint = SentinelFarben.kraefte)
                             }
                         },
-                        modifier = Modifier.clickable { fahrzeug = v.id }.testTag("Fahrzeug ${v.data.funkrufname}"),
+                        modifier = Modifier.alpha(if (stand.imEinsatz(v)) 1f else 0.55f).clickable { fahrzeug = v.id }.testTag("Fahrzeug ${v.data.funkrufname}"),
                     )
                     }
                 }

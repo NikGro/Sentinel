@@ -101,10 +101,11 @@ private fun Menuezeile(titel: String, bild: androidx.compose.ui.graphics.vector.
 
 /** Rundes Bild einer Kraft: Foto oder der Spitzname auf farbigem Grund. */
 @Composable
-fun Kraftbild(modell: AppModell, spitzname: String, foto: String?, groesse: Dp = 44.dp) {
+fun Kraftbild(modell: AppModell, spitzname: String, foto: String?, groesse: Dp = 44.dp, farbe: Color? = null) {
+    val f = farbe ?: MaterialTheme.colorScheme.primary
     if (foto != null) ServerBild(modell, foto, Modifier.size(groesse), rund = groesse / 2)
-    else Box(Modifier.size(groesse).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f), CircleShape), contentAlignment = Alignment.Center) {
-        Text(spitzname, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = (groesse.value * 0.27f).sp, maxLines = 1, overflow = TextOverflow.Clip)
+    else Box(Modifier.size(groesse).background(f.copy(alpha = 0.25f), CircleShape), contentAlignment = Alignment.Center) {
+        Text(spitzname, color = f, fontWeight = FontWeight.SemiBold, fontSize = (groesse.value * 0.27f).sp, maxLines = 1, overflow = TextOverflow.Clip)
     }
 }
 
