@@ -118,76 +118,17 @@ fun ServerBild(modell: AppModell, blobId: String, modifier: Modifier, rund: Dp =
     }
 }
 
-/**
- * Fotos und Dateien eines Ziels: Vorschaubilder, Antippen zeigt das Bild groß, langes Drücken bietet Titelfoto und
- * Entfernen. Änderungen wirken sofort (`aendern` erhält den neuen Stand).
- */
-@OptIn(ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
+/** Fotos und Dateien eines Ziels wie auf iOS: das Titelbild steht vorn. Änderungen wirken sofort. */
 @Composable
-fun AnhaengeAbschnitt(modell: AppModell, z: Ziel, aendern: ((Ziel) -> Ziel) -> Unit) {
-    val kontext = LocalContext.current
-    val bereich = rememberCoroutineScope()
-    var laedt by remember { mutableStateOf(false) }
-    var fehler by remember { mutableStateOf<String?>(null) }
-    var gross by remember { mutableStateOf<String?>(null) }
-    var menue by remember { mutableStateOf<String?>(null) }
-    val waehlen = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val api = modell.api ?: return@rememberLauncherForActivityResult
-        laedt = true
-        fehler = null
-        bereich.launch {
-            runCatching {
-                val daten = withContext(Dispatchers.IO) { Bildspeicher.verkleinern(kontext, uri) } ?: error("Foto konnte nicht gelesen werden.")
-                val d = api.hochladen(daten, "image/jpeg")
-                Anhaenge.aus(d, Bildspeicher.dateiname(kontext, uri))
-            }.onSuccess { a -> aendern { Anhaenge.hinzufuegen(it, a) } }
-                .onFailure { fehler = it.message ?: "Hochladen fehlgeschlagen." }
-            laedt = false
-        }
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val bilder = Anhaenge.bilder(z)
-        if (bilder.isNotEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (a in bilder) {
-                    Box {
-                        ServerBild(
-                            modell, a.blobId,
-                            Modifier.size(96.dp).combinedClickable(onClick = { gross = a.blobId }, onLongClick = { menue = a.blobId }),
-                        )
-                        if (Anhaenge.titelfoto(z) == a.blobId) Icon(Icons.Filled.Star, "Titelfoto", tint = Color(0xFFFFD60A), modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(18.dp))
-                        DropdownMenu(expanded = menue == a.blobId, onDismissRequest = { menue = null }) {
-                            DropdownMenuItem(text = { Text("Als Titelfoto") }, onClick = { menue = null; aendern { Anhaenge.alsTitelfoto(it, a.blobId) } })
-                            DropdownMenuItem(text = { Text("Entfernen", color = MaterialTheme.colorScheme.error) }, onClick = { menue = null; aendern { Anhaenge.entfernen(it, a.blobId) } })
-                        }
-                    }
-                }
-            }
-        }
-        for (a in Anhaenge.dateien(z)) {
-            ListItem(
-                headlineContent = { Text(a.name.ifBlank { "Datei" }) },
-                supportingContent = { Text(Anhaenge.groesseText(a.groesse)) },
-                leadingContent = { Icon(Icons.Filled.Description, null) },
-                trailingContent = { androidx.compose.material3.TextButton(onClick = { aendern { Anhaenge.entfernen(it, a.blobId) } }) { Text("Entfernen") } },
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { waehlen.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !laedt) { Text("Foto hinzufügen") }
-            if (laedt) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-        }
-        fehler?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    }
-
-    gross?.let { id ->
-        Dialog(onDismissRequest = { gross = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Box(Modifier.fillMaxSize().background(Color.Black).clickable { gross = null }) {
-                ServerBild(modell, id, Modifier.fillMaxSize(), rund = 0.dp, inhalt = ContentScale.Fit)
-            }
-        }
-    }
+fun AnhaengeAbschnitt(modell: AppModell, z: Ziel, nurAnsehen: Boolean = false, aendern: ((Ziel) -> Ziel) -> Unit) {
+    val titel = Anhaenge.titelfoto(z)
+    AnhangListe(
+        modell, Anhaenge.geordnet(z.anhaenge, titel), titelfoto = titel, nurAnsehen = nurAnsehen,
+        hinzufuegen = { a -> aendern { Anhaenge.hinzufuegen(it, a) } },
+        ersetzen = { id, a -> aendern { Anhaenge.ersetzen(it, id, a) } },
+        entfernen = { id -> aendern { Anhaenge.entfernen(it, id) } },
+        alsTitelfoto = { id -> aendern { Anhaenge.alsTitelfoto(it, id) } },
+    )
 }
 
 /**

@@ -221,6 +221,8 @@ fun MarkierungsEditor(
     loeschen: () -> Unit,
     /** Beim neuen Fahndungsraum: zusätzlich angelegte Haltestellen im Umkreis. */
     dazu: (Markierung) -> Unit = {},
+    /** Für Fotos und Dateien (Hochladen zum eigenen Server). */
+    modell: de.nglab.sentinel.AppModell? = null,
 ) {
     var m by remember { mutableStateOf(start) }
     var lebensdauer by remember { mutableStateOf<Int?>(if (neu) 0 else null) }
@@ -271,6 +273,16 @@ fun MarkierungsEditor(
 
         OutlinedTextField(m.titel, { m = m.copy(titel = it) }, label = { Text(if (m.typ == Form.Text) "Text" else "Bezeichnung") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(m.notiz, { m = m.copy(notiz = it) }, label = { Text("Notiz") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+
+        // Fotos und Dateien wie auf iOS (alles außer Text, Haltestellen, Fahndungsraum, Geofence, Verlauf)
+        if (modell != null && Markierungseditor.zeigtAnhaenge(m)) {
+            AnhangListe(
+                modell, m.anhaenge,
+                hinzufuegen = { a -> m = Markierungseditor.mitAnhaengen(m, de.nglab.sentinel.kern.lage.Anhaenge.mit(m.anhaenge, a)) },
+                ersetzen = { id, a -> m = Markierungseditor.mitAnhaengen(m, de.nglab.sentinel.kern.lage.Anhaenge.ersetzen(m.anhaenge, id, a)) },
+                entfernen = { id -> m = Markierungseditor.mitAnhaengen(m, de.nglab.sentinel.kern.lage.Anhaenge.ohne(m.anhaenge, id)) },
+            )
+        }
 
         if (Markierungseditor.zeigtFarbe(m)) {
             Abschnitt("Farbe")

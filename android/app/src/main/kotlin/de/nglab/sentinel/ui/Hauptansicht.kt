@@ -758,6 +758,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
                 verschieben = { editor = null; platzierung = Platzierung(Platzierung.Zweck.Verschieben(b.id)) },
                 loeschen = { modell.lage.loeschen(Art.Markierung, b.id); editor = null },
                 dazu = { modell.lage.markierungSichern(it, Lage.neueId()) },
+                modell = modell,
             )
         }
     }
@@ -874,6 +875,10 @@ private fun Kurzuebersicht(modell: AppModell, stand: LageStand, a: KartenObjekt,
         if (a.art == Objektart.Fahrzeug) stand.fahrzeuge[a.id]?.let { FahrzeugKopf(modell, stand, it) }
         // Abschnitte wie auf iOS (Status, Fahrzeug, Standort, Fahrt, Alarm, Notiz …), darunter „Zuletzt geändert“.
         Kurzabschnitte(infoMitStelle)
+        // Fotos und Dateien der Markierung zum Ansehen (wie auf iOS)
+        if (a.art == Objektart.Markierung) stand.markierungen[a.id]?.data?.takeIf { it.anhaenge.isNotEmpty() }?.let { m ->
+            AnhangListe(modell, m.anhaenge, nurAnsehen = true, hinzufuegen = {}, entfernen = {})
+        }
         info.fusszeile?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }

@@ -423,6 +423,9 @@ fun Zielansicht(modell: AppModell, stand: LageStand, id: String, zurueck: () -> 
                 )
             }
 
+            // Fotos und Dateien zum Ansehen (wie auf iOS)
+            if (z.anhaenge.isNotEmpty()) AnhaengeAbschnitt(modell, z, nurAnsehen = true) { }
+
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Auf der Karte zeigen", modifier = Modifier.weight(1f))
                 Switch(checked = stand.zielEingeblendet(id), onCheckedChange = { modell.lage.zielEinblenden(id, it) })
@@ -591,7 +594,6 @@ private fun ZielEditor(modell: AppModell, stand: LageStand, id: String, zurueck:
             }
 
             // Fotos und Dateien: sofort wirksam
-            Feldtitel("Fotos und Dateien")
             AnhaengeAbschnitt(modell, z) { aenderung ->
                 stand.ziele[id]?.data?.let { modell.lage.setzen(Art.Ziel, id, aenderung(it)) }
                 z = aenderung(z)
