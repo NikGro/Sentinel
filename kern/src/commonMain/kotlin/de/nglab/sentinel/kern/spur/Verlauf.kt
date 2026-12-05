@@ -141,11 +141,13 @@ class Verlauf(val objekt: KartenObjekt, val titel: String, private val quelleArt
             return Zeitraum("${Format.datumUhrzeit(a)} – ${Format.datumUhrzeit(b)}", a, b)
         }
 
-        /** Wählbare Verläufe für „Standortverlauf“ im Plus-Menü, gruppiert: Kräfte, Fahrzeuge, Ziele. */
+        /** Wählbare Verläufe für „Standortverlauf“ (Plus-Menü wie bisher): Fahnder, Ziele, Fahrzeuge, Tracker. */
         fun auswahl(stand: LageStand): List<Pair<String, List<Verlauf>>> = listOf(
-            "Kräfte" to stand.kraefte.map { Verlauf(KartenObjekt(Objektart.Kraft, it.id), it.data.spitzname) },
-            "Fahrzeuge" to stand.fahrzeugeSortiert.map { Verlauf(KartenObjekt(Objektart.Fahrzeug, it.id), it.data.funkrufname) },
+            "Fahnder" to stand.kraefte.map { Verlauf(KartenObjekt(Objektart.Kraft, it.id), stand.beschriftung(it.data)) },
             "Ziele" to stand.zieleSortiert.map { Verlauf(KartenObjekt(Objektart.Ziel, it.id), it.data.anzeigename) },
+            "Fahrzeuge" to stand.fahrzeugeSortiert.map { Verlauf(KartenObjekt(Objektart.Fahrzeug, it.id), it.data.funkrufname) },
+            "Tracker" to stand.tracker.values.sortedBy { it.data.name.lowercase() }
+                .map { Verlauf(KartenObjekt(Objektart.Markierung, it.id), it.data.name, "tracker", it.id) },
         ).filter { it.second.isNotEmpty() }
 
         fun artFuer(o: KartenObjekt): String? = when (o.art) {
@@ -155,13 +157,16 @@ class Verlauf(val objekt: KartenObjekt, val titel: String, private val quelleArt
             else -> null
         }
 
-        /** Vorgaben für den Zeitraum (bis jetzt); „Heute“ ab Mitternacht (`mitternachtMs` von der Plattform). */
+        /**
+         * Vorgaben für den Zeitraum wie bisher; „Heute“ ab Mitternacht, „Letzte Nacht“ gestern 18 Uhr bis heute 8 Uhr
+         * (vor 8 Uhr bis jetzt). `mitternachtMs` kommt von der Plattform (Ortszeit). Index 1 ist die Vorgabe.
+         */
         fun zeitraeume(jetztMs: Long, mitternachtMs: Long): List<Zeitraum> = listOf(
-            Zeitraum("1 Std.", jetztMs - 3_600_000, jetztMs),
-            Zeitraum("4 Std.", jetztMs - 4 * 3_600_000, jetztMs),
+            Zeitraum("Letzte Stunde", jetztMs - 3_600_000, jetztMs),
+            Zeitraum("Letzte 6 Stunden", jetztMs - 6 * 3_600_000, jetztMs),
+            Zeitraum("Letzte 24 Stunden", jetztMs - 24 * 3_600_000, jetztMs),
             Zeitraum("Heute", mitternachtMs, jetztMs),
-            Zeitraum("24 Std.", jetztMs - 24 * 3_600_000, jetztMs),
-            Zeitraum("7 Tage", jetztMs - 7 * 24 * 3_600_000, jetztMs),
+            Zeitraum("Letzte Nacht (18–8 Uhr)", mitternachtMs - 6 * 3_600_000, minOf(jetztMs, mitternachtMs + 8 * 3_600_000)),
         )
 
         /**
@@ -180,11 +185,110 @@ class Verlauf(val objekt: KartenObjekt, val titel: String, private val quelleArt
 }
 
 /**
+ * Standortverlauf wie bisher: mehrere Spuren (Fahnder, Ziele, Fahrzeuge, Tracker) im selben Zeitraum, darüber Kopf
+ * „Standortverlauf“, „1 Spur · Letzte 6 Stunden“, Von/Bis, Legende der Quellen; „Auf die Karte legen“ speichert alles
+ * als ein Objekt. Gleich für iOS und Android.
+ */
+class Verlaufsfenster(erster: Verlauf? = null, var zeitraum: Zeitraum) {
+    val verlaeufe: MutableList<Verlauf> = erster?.let { mutableListOf(it) } ?: mutableListOf()
+    /** Eigener Zeitraum (aus den Datumsfeldern) statt einer Vorgabe. */
+    var eigener: Boolean = false
+        private set
+    var laedt: Boolean = false
+        private set
+
+    val titel: String get() = TITEL
+    val leer: Boolean get() = verlaeufe.all { (it.spur?.punkte?.size ?: 0) < 2 }
+
+    /** „Spur über das Plus wählen“ bzw. „2 Spuren · Letzte 6 Stunden“. */
+    val untertitel: String get() {
+        val n = verlaeufe.size
+        if (n == 0) return "Spur über das Plus wählen"
+        return "${if (n == 1) "1 Spur" else "$n Spuren"} · ${if (eigener) "Eigener Zeitraum" else zeitraum.titel}"
+    }
+
+    /** Hinweis ohne Daten (`null`, wenn es etwas zu zeigen gibt oder noch geladen wird). */
+    val hinweis: String? get() = if (verlaeufe.isEmpty() || laedt || !leer) null
+        else verlaeufe.firstNotNullOfOrNull { it.fehler } ?: "Keine Aufzeichnung in diesem Zeitraum."
+
+    /** Legende: Quellen, die in den gezeigten Spuren vorkommen (Titel, Farbe). */
+    val quellen: List<SpurQuelle> get() = verlaeufe.flatMap { v -> v.spur?.punkte?.map { it.quelle } ?: emptyList() }.distinct().sortedBy { it.ordinal }
+
+    fun enthaelt(v: Verlauf): Boolean = verlaeufe.any { it.quelle == v.quelle }
+
+    fun hinzufuegen(v: Verlauf): Boolean {
+        if (enthaelt(v)) return false
+        verlaeufe += v
+        return true
+    }
+
+    fun entfernen(index: Int) { if (index in verlaeufe.indices) verlaeufe.removeAt(index) }
+
+    fun vorgabe(z: Zeitraum) { zeitraum = z; eigener = false }
+    fun eigenerZeitraum(vonMs: Long, bisMs: Long) {
+        val (a, b) = if (vonMs <= bisMs) vonMs to bisMs else bisMs to vonMs
+        zeitraum = Zeitraum("Eigener Zeitraum", a, b); eigener = true
+    }
+
+    /** Lädt alle Spuren im aktuellen Zeitraum (nur fehlende bzw. mit anderem Zeitraum). */
+    @Throws(Exception::class)
+    suspend fun laden(api: Api) {
+        laedt = true
+        try {
+            for (v in verlaeufe.toList()) if (v.zeitraum != zeitraum || v.spur == null) v.laden(api, zeitraum)
+        } finally { laedt = false }
+    }
+
+    fun merkmale(): List<JsonObject> = verlaeufe.flatMap { it.merkmale() }
+
+    fun rahmen(): DoubleArray? {
+        val r = verlaeufe.mapNotNull { it.rahmen() }
+        if (r.isEmpty()) return null
+        return doubleArrayOf(r.minOf { it[0] }, r.minOf { it[1] }, r.maxOf { it[2] }, r.maxOf { it[3] })
+    }
+
+    /** Angetippte Stelle auf einer der Spuren: Titel der Spur und Werte. */
+    fun stelle(p: GeoPunkt, toleranzMeter: Double): Pair<String, Spurstelle>? {
+        var best: Pair<String, Spurstelle>? = null
+        var bestMeter = Double.MAX_VALUE
+        for (v in verlaeufe) {
+            val st = v.stelle(p, toleranzMeter) ?: continue
+            val d = st.punkt.distanz(p)
+            if (d < bestMeter) { bestMeter = d; best = v.titel to st }
+        }
+        return best
+    }
+
+    /**
+     * Gezeigte Spuren als Objekt „Verlauf …“ speichern. Vorgaben bis jetzt laufen mit (ohne Ende), ein fester
+     * Zeitraum bleibt fest.
+     */
+    fun alsMarkierung(jetztMs: Long, ebeneId: String = Ebene.LAGE): Markierung? {
+        if (leer) return null
+        val anker = verlaeufe.firstNotNullOfOrNull { it.spur?.punkte?.lastOrNull()?.punkt } ?: return null
+        val live = jetztMs - zeitraum.bisMs < 120_000
+        val namen = verlaeufe.joinToString(", ") { it.titel }
+        return Markierung(
+            layerId = ebeneId, typ = Form.Verlauf, titel = "Verlauf $namen".take(80), farbe = "#5E5CE6", punkte = listOf(anker),
+            spuren = verlaeufe.mapNotNull { v -> v.art?.let { SpurVerweis(it, v.quelle.second) } },
+            zeitVon = zeitraum.vonMs, zeitBis = if (live) null else zeitraum.bisMs,
+        )
+    }
+
+    companion object {
+        const val TITEL = "Standortverlauf"
+        const val UEBERNOMMEN = "Standortverlauf auf der Karte"
+        const val UEBERNOMMEN_TEXT = "Für alle in der Instanz sichtbar; löschen über das Objekt."
+    }
+}
+
+/**
  * Lädt die Spuren aller Spur-Markierungen der Lage (Verlauf, Standortspur) und hält sie aktuell: laufende Spuren
  * (ohne Ende) alle 30 s, feste einmal. Ergebnis als Merkmale für `s-spuren`.
  */
 class Spurenlader {
-    private data class Eintrag(val spur: Spur, val geladenMs: Long, val schluessel: String)
+    /** Geladene Spuren einer Markierung (eine je Verweis, z. B. Fahnder und Zielperson im selben Verlauf). */
+    private data class Eintrag(val spuren: List<Spur>, val geladenMs: Long, val schluessel: String)
     private val geladen = HashMap<String, Eintrag>()
 
     /** Lädt nach, was fehlt oder veraltet ist. Gibt `true` zurück, wenn sich etwas geändert hat. */
@@ -196,33 +300,38 @@ class Spurenlader {
         if (geladen.keys.retainAll(ids)) geaendert = true
         for (m in markierungen) {
             val d = m.data
-            val ref = d.spuren.first()
-            val schluessel = "${ref.art}:${ref.id}:${d.zeitVon}:${d.zeitBis}"
+            val schluessel = d.spuren.joinToString("|") { "${it.art}:${it.id}" } + ":${d.zeitVon}:${d.zeitBis}"
             val alt = geladen[m.id]
             val laufend = d.zeitBis == null
             if (alt != null && alt.schluessel == schluessel && (!laufend || jetztMs - alt.geladenMs < AKTUALISIEREN_MS)) continue
             val von = d.zeitVon ?: (jetztMs - 3_600_000)
             val bis = d.zeitBis ?: jetztMs
-            runCatching { Spur.ausAntwort(ref.art, ref.id, api.spur(ref.art, ref.id, von, bis)) }.onSuccess {
-                geladen[m.id] = Eintrag(it, jetztMs, schluessel)
+            val spuren = d.spuren.mapNotNull { ref -> runCatching { Spur.ausAntwort(ref.art, ref.id, api.spur(ref.art, ref.id, von, bis)) }.getOrNull() }
+            if (spuren.isNotEmpty()) {
+                geladen[m.id] = Eintrag(spuren, jetztMs, schluessel)
                 geaendert = true
             }
         }
         return geaendert
     }
 
-    /** Werte an der angetippten Stelle einer Spur-Markierung (geladene Spur). */
+    /** Werte an der angetippten Stelle einer Spur-Markierung (geladene Spuren, nächstgelegene). */
     fun stelle(markierungId: String, p: GeoPunkt, toleranzMeter: Double): Spurstelle? =
-        geladen[markierungId]?.let { Verlauf.stelleIn(it.spur, p, toleranzMeter) }
+        geladen[markierungId]?.spuren?.mapNotNull { Verlauf.stelleIn(it, p, toleranzMeter) }?.minByOrNull { it.punkt.distanz(p) }
 
     fun merkmale(stand: LageStand): List<JsonObject> = geladen.flatMap { (id, e) ->
         val d = stand.markierungen[id]?.data ?: return@flatMap emptyList()
-        val haeufigkeit = if (d.standortspurNachHaeufigkeit) Haeufigkeit.durchfahrten(e.spur.punkte.map { it.punkt }) else null
-        Spurszene.merkmale(e.spur, id, standortspur = d.istStandortspur, haeufigkeit = haeufigkeit)
+        e.spuren.flatMap { spur ->
+            val haeufigkeit = if (d.standortspurNachHaeufigkeit) Haeufigkeit.durchfahrten(spur.punkte.map { it.punkt }) else null
+            Spurszene.merkmale(spur, id, standortspur = d.istStandortspur, haeufigkeit = haeufigkeit)
+        }
     }
 
     /** Spuren und ein offener Verlauf zusammen als GeoJSON für `s-spuren`. */
     fun geoJson(stand: LageStand, verlauf: Verlauf?): String = Spurszene.sammlung(merkmale(stand) + (verlauf?.merkmale() ?: emptyList()))
+
+    /** Spuren und das offene Fenster „Standortverlauf“ zusammen als GeoJSON für `s-spuren`. */
+    fun geoJsonMit(stand: LageStand, fenster: Verlaufsfenster?): String = Spurszene.sammlung(merkmale(stand) + (fenster?.merkmale() ?: emptyList()))
 
     companion object {
         const val AKTUALISIEREN_MS = 30_000L

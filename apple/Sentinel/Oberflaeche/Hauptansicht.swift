@@ -74,23 +74,33 @@ struct Lagebildschirm: View {
     @State private var abfahrtenHalt: LiveHaltAuswahl?
     @State private var oepnvAuswahl: OepnvAuswahl?
     // Verlauf und Spur-Markierungen
-    @State private var verlauf: Verlauf?
+    @State private var verlauf: Verlaufsfenster?
     @State private var verlaufStand = 0
-    @State private var verlaufAnteil = 1.0
-    @State private var verlaufStelle: String?
-    @State private var verlaufWahl = false
+    @State private var verlaufPunkt: Verlaufspunkt?
+    /// Suche aus der Leiste oben im Verlauf: öffnet aus dem Verlaufsfenster und verschiebt nur die Karte.
+    @State private var verlaufSucht = false
     /// Zuletzt angetippte Stelle der Karte (für den Wert an der Stelle einer Linie oder Spur).
     @State private var tippPunkt: GeoPunkt?
     @State private var spurenStand = 0
 
-    private func verlaufLaden(_ v: Verlauf, _ z: Zeitraum) {
-        guard let api = modell.api else { return }
+    /// Standortverlauf öffnen (leer aus dem Plus-Menü) bzw. eine Spur hinzunehmen (aus der Kurzübersicht).
+    private func verlaufOeffnen(_ v: Verlauf?) {
+        let f = verlauf ?? Verlaufsfenster(erster: nil, zeitraum: Verlauf.companion.zeitraeume(jetztMs: jetztMs, mitternachtMs: mitternachtMs())[1])
+        if let v { _ = f.hinzufuegen(v: v) }
+        verlauf = f
+        verlaufPunkt = nil
+        verlaufLaden(einpassen: true)
+    }
+
+    private func verlaufLaden(einpassen: Bool = false) {
+        verlaufStand += 1
+        guard let f = verlauf, let api = modell.api else { return }
         Task {
-            try? await v.laden(api: api, z: z)
-            verlaufAnteil = 1
+            try? await f.laden(api: api)
             verlaufStand += 1
-            if let r = v.rahmen() { steuerung.einpassen(r) }
+            if einpassen, let r = f.rahmen() { steuerung.einpassen(r) }
         }
+    }
     }
     @State private var steuerung = KartenSteuerung()
     @State private var auswahl: KartenObjektAuswahl?
@@ -168,7 +178,7 @@ struct Lagebildschirm: View {
         if was is AnlegbarStandortverlauf {
             plusOrt = nil
             steuerung.markieren(nil)
-            nachSchliessen { verlaufWahl = true }
+            nachSchliessen { verlaufOeffnen(nil) }
             return
         }
         if was is AnlegbarOepnvStrecke {
@@ -298,9 +308,8 @@ struct Lagebildschirm: View {
             }
         case "Verlauf":
             guard let v = Verlauf.companion.fuer(stand: modell.stand, o: a.objekt, titel: info.titel) else { break }
-            verlauf = v
-            verlaufStelle = nil
-            verlaufLaden(v, Verlauf.companion.zeitraeume(jetztMs: jetztMs, mitternachtMs: mitternachtMs())[1])
+            auswahl = nil
+            verlaufOeffnen(v)
         case "Anrufen":
             if let t = info.telefon, let url = URL(string: "tel:\(t.filter { !$0.isWhitespace })") { UIApplication.shared.open(url) }
         default:
@@ -310,7 +319,8 @@ struct Lagebildschirm: View {
 
     private func suchergebnis(_ ergebnis: Suchergebnis) {
         // Beim Setzen eines Orts und auf der ÖPNV-Karte führt die Suche nur die Karte dorthin (Linien filtern).
-        if platzierung != nil || oepnvZweck != nil {
+        // Im Verlauf ebenso: die Suche verschiebt nur die Karte.
+        if platzierung != nil || oepnvZweck != nil || verlauf != nil {
             switch ergebnis {
             case .ort(let treffer): steuerung.zeigen(treffer.punkt, zoom: 17)
             case .halt(let h): steuerung.zeigen(h.punkt, zoom: 17)
@@ -407,8 +417,9 @@ struct Lagebildschirm: View {
                 .padding(.vertical, 3)
                 .glassEffect(.regular, in: .capsule)
                 .frame(maxWidth: .infinity, alignment: .leading)
-        } else if let v = verlauf {
-            verlaufLeiste(v)
+        } else if verlauf != nil {
+            // Der Verlauf hat wie bisher sein eigenes Fenster von unten.
+            EmptyView()
         } else if let n = modell.navigator.stand {
             // Wie bisher: unter der Navi-Leiste bleibt die Lageleiste.
             VStack(spacing: Mass.abstand) {
@@ -436,31 +447,20 @@ struct Lagebildschirm: View {
         }
     }
 
-    private func verlaufAnteilSetzen(_ v: Verlauf, _ a: Double) {
-        verlaufAnteil = a
-        verlaufStelle = nil
-        if let t = v.zeitBei(anteil: a) { steuerung.markieren(v.ort(zeitMs: t.int64Value)) }
-    }
-
-    private func verlaufBehalten(_ v: Verlauf) {
-        if let m = v.alsMarkierung() { _ = modell.lage.markierungSichern(m: m, id: Lage.companion.neueId()) }
-        verlauf = nil
-        steuerung.markieren(nil)
+    /// Gezeigte Spuren als Objekt speichern; der Verlauf schließt, das Objekt bleibt für alle auf der Karte.
+    private func verlaufAufKarteLegen(_ f: Verlaufsfenster) {
+        guard let m = f.alsMarkierung(jetztMs: jetztMs, ebeneId: Sonderbereich.shared.zielEbene(stand: modell.stand, b: modell.bereich)) else { return }
+        _ = modell.lage.markierungSichern(m: m, id: Lage.companion.neueId())
+        modell.meldung = Meldung(titel: Verlaufsfenster.companion.UEBERNOMMEN, text: Verlaufsfenster.companion.UEBERNOMMEN_TEXT,
+                                 dringlichkeit: .hinweis, objekt: nil, ort: nil, kennung: "verlauf")
+        verlaufSchliessen()
     }
 
     private func verlaufSchliessen() {
         verlauf = nil
+        verlaufPunkt = nil
         verlaufStand += 1
         steuerung.markieren(nil)
-    }
-
-    private func verlaufLeiste(_ v: Verlauf) -> some View {
-        let anteil = Binding<Double>(get: { verlaufAnteil }, set: { verlaufAnteilSetzen(v, $0) })
-        return VerlaufLeiste(v: v, stand: verlaufStand, anteil: anteil,
-                             zeitraumWaehlen: { verlaufLaden(v, $0) },
-                             behalten: { verlaufBehalten(v) },
-                             schliessen: { verlaufSchliessen() },
-                             stelle: verlaufStelle)
     }
 
     private func naviLeiste(_ n: Navistand) -> some View {
@@ -491,9 +491,9 @@ struct Lagebildschirm: View {
                     KompassKnopf(angeheftet: steuerung.anheftung != .frei, richtung: steuerung.richtung) {
                         steuerung.anheftenUmschalten(ort: modell.standort.aktuell)
                     }
-                    if let v = verlauf {
+                    if let f = verlauf {
                         Rundknopf(titel: "Ganze Spur zeigen", symbol: "arrow.up.left.and.arrow.down.right") {
-                            if let r = v.rahmen() { steuerung.einpassen(r) }
+                            if let r = f.rahmen() { steuerung.einpassen(r) }
                         }
                     }
                     if voll {
@@ -525,9 +525,9 @@ struct Lagebildschirm: View {
         LageKarte(modell: modell, steuerung: steuerung, platzierung: platzierung, beiTipp: { punkt in
                 if platzierung != nil { platzierung = platzierung?.tippen(p: punkt); return }
                 tippPunkt = punkt
-                if let st = verlauf?.stelle(p: punkt, toleranzMeter: 60) {
-                    // Angetippte Stelle der Spur: Regler dorthin, Werte anzeigen
-                    verlaufAnteil = st.anteil; verlaufStelle = st.text; steuerung.markieren(st.punkt)
+                if let st = verlauf?.stelle(p: punkt, toleranzMeter: 60), let titel = st.first as String?, let stelle = st.second {
+                    // Angetippte Stelle der Spur: Werte oben im Verlaufsfenster
+                    verlaufPunkt = Verlaufspunkt(titel: titel, stelle: stelle); steuerung.markieren(stelle.punkt)
                 }
             },
                   beiLangemDruck: { punkt in
@@ -536,7 +536,7 @@ struct Lagebildschirm: View {
                       Task { ortTreffer = OrtAuswahl(treffer: try await Ortsauswahl.shared.aufloesen(api: modell.api, p: punkt)) }
                   },
                   live: liveAn ? live : nil, liveStand: liveStand, beiKameraRuhe: { if liveAn { liveAnstoss += 1 } },
-                  spurenJson: { let _ = (spurenStand, verlaufStand); return modell.spuren.geoJson(stand: modell.stand, verlauf: verlauf) }(),
+                  spurenJson: { let _ = (spurenStand, verlaufStand); return modell.spuren.geoJsonMit(stand: modell.stand, fenster: verlauf) }(),
                   wegZeitJson: { let _ = flaechenStand; return flaechen.wegZeitGeoJson() }(),
                   bestreifungJson: { let _ = flaechenStand; return flaechen.bestreifungGeoJson(jetztMs: jetztMs) }(),
                   ebenen: ebenen, ichStrasse: ichStrasse) {
@@ -561,7 +561,7 @@ struct Lagebildschirm: View {
                     Platzierungsleiste(p: p, zuruecknehmen: { platzierung = p.zuruecknehmen() }, abbrechen: { platzierung = nil }) { platzierungFertig(p) }
                 } else if verlauf != nil {
                     // Verlauf: nur die Suchleiste (verschiebt die Karte); geschlossen wird unten.
-                    Suchleiste(titel: "Ort oder Straße suchen", suchen: { sucht = true }, objekte: nil)
+                    Suchleiste(titel: "Ort oder Straße suchen", suchen: { verlaufSucht = true }, objekte: nil)
                         .padding(.horizontal, Mass.rand)
                 } else {
                 Suchleiste(suchen: { sucht = true }, objekte: modell.einsatzbetrieb ? { objekteOffen = true } : nil)
@@ -655,14 +655,17 @@ struct Lagebildschirm: View {
                 .presentationDetents([.medium, .large])
             }
             .sheet(item: $strecke) { a in StreckenEditor(auswahl: a) }
-            .sheet(isPresented: $verlaufWahl) {
-                VerlaufWaehlen { v in
-                    verlaufWahl = false
-                    verlauf = v
-                    verlaufStelle = nil
-                    verlaufLaden(v, Verlauf.companion.zeitraeume(jetztMs: jetztMs, mitternachtMs: mitternachtMs())[1])
+            // Verlauf: Fenster von unten wie die Kurzübersicht; die Karte bleibt darüber bedienbar.
+            .sheet(isPresented: Binding(get: { verlauf != nil && auswahl == nil && editor == nil },
+                                        set: { if !$0, verlauf != nil, auswahl == nil, editor == nil { verlaufSchliessen() } })) {
+                if let f = verlauf {
+                    VerlaufFenster(fenster: f, stand: verlaufStand, punkt: verlaufPunkt, sucht: $verlaufSucht, suchergebnis: { suchergebnis($0) },
+                                   geaendert: { verlaufLaden() },
+                                   punktSchliessen: { verlaufPunkt = nil; steuerung.markieren(nil) },
+                                   aufKarteLegen: { verlaufAufKarteLegen(f) }, schliessen: { verlaufSchliessen() })
+                    .presentationDetents([.fraction(0.3), .medium, .large])
+                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                 }
-                .presentationDetents([.medium, .large])
             }
             .sheet(isPresented: $verbindungenOffen) {
                 VerbindungenAnsicht(
@@ -1050,7 +1053,7 @@ struct KurzInhalt: View {
 }
 
 /// Kopfzeile der Kurzübersicht: Symbol im Farbkreis, Titel und Untertitel, rechts kleine runde Glasknöpfe.
-private struct Kurzkopf: View {
+struct Kurzkopf: View {
     let symbol: String
     let farbe: Color
     let titel: String
@@ -1058,6 +1061,10 @@ private struct Kurzkopf: View {
     let hinfuehren: (() -> Void)?
     let bearbeiten: (() -> Void)?
     let schliessen: () -> Void
+    /// Blauer Plusknopf, z. B. „Auf die Karte legen“ im Standortverlauf.
+    var plus: (() -> Void)? = nil
+    var plusTitel = ""
+    var plusAktiv = true
 
     var body: some View {
         HStack(spacing: 12) {
@@ -1079,6 +1086,7 @@ private struct Kurzkopf: View {
             Spacer(minLength: 4)
             if let hinfuehren { RunderKnopf(symbol: "arrow.triangle.turn.up.right.diamond.fill", titel: "Hinführen", betont: true, aktion: hinfuehren) }
             if let bearbeiten { RunderKnopf(symbol: "pencil", titel: "Bearbeiten", aktion: bearbeiten) }
+            if let plus { RunderKnopf(symbol: "plus", titel: plusTitel, betont: true, aktion: plus).disabled(!plusAktiv).opacity(plusAktiv ? 1 : 0.4) }
             RunderKnopf(symbol: "xmark", titel: "Schließen", aktion: schliessen)
         }
         .padding(.horizontal, 18)

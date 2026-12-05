@@ -4,124 +4,217 @@ import SwiftUI
 /// Mitternacht heute in Millisekunden (für den Zeitraum „Heute“).
 func mitternachtMs() -> Int64 { Int64(Calendar.current.startOfDay(for: .now).timeIntervalSince1970 * 1000) }
 
-/// Leiste unten im Verlauf: Titel mit Schließen (in der Leiste, nicht oben), Zeitraum, Zusammenfassung, Zeitregler
-/// und „Auf der Karte behalten“. Gleich aufgebaut wie auf Android.
-struct VerlaufLeiste: View {
-    let v: Verlauf
+/// Angetippte Stelle einer Spur im Standortverlauf.
+struct Verlaufspunkt: Equatable {
+    let titel: String
+    let stelle: Spurstelle
+}
+
+/// „Standortverlauf“ wie bisher als Fenster von unten (Karte bleibt bedienbar): Kopf mit Uhr-Symbol, „1 Spur · Letzte
+/// 6 Stunden“, blauem Plus „Auf die Karte legen“ und Schließen; darunter angetippter Punkt, gewählte Spuren als
+/// Kapseln mit Plus-Menü, Von und Bis mit Schnellwahl und die Legende der Quellen.
+struct VerlaufFenster: View {
+    let fenster: Verlaufsfenster
+    /// Zählt bei jeder Änderung hoch (das Fenster selbst ist nicht beobachtbar).
     let stand: Int
-    @Binding var anteil: Double
-    let zeitraumWaehlen: (Zeitraum) -> Void
-    let behalten: () -> Void
+    let punkt: Verlaufspunkt?
+    @Binding var sucht: Bool
+    let suchergebnis: (Suchergebnis) -> Void
+    let geaendert: () -> Void
+    let punktSchliessen: () -> Void
+    let aufKarteLegen: () -> Void
     let schliessen: () -> Void
-    var stelle: String?
-    @State private var frei = false
-    @State private var von = Calendar.current.startOfDay(for: .now)
-    @State private var bis = Date.now
+
+    @Environment(AppModell.self) private var modell
 
     var body: some View {
         let _ = stand
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Verlauf \(v.titel)").font(.headline).lineLimit(1)
-                    Text(v.zusammenfassung()).font(.caption).foregroundStyle(.secondary)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                if let punkt { VerlaufPunktKarte(punkt: punkt, schliessen: punktSchliessen) }
+                spurenZeile
+                zeitraumZeilen
+                if let h = fenster.hinweis {
+                    Text(h).font(.footnote).foregroundStyle(.secondary)
+                } else if !fenster.quellen.isEmpty {
+                    legende
                 }
-                Spacer()
-                Button(action: schliessen) {
-                    Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 32, height: 32)
-                }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .accessibilityLabel("Verlauf schließen")
             }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 8)
+        }
+        .contentMargins(.top, 6, for: .scrollContent)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Kurzkopf(symbol: "clock.arrow.circlepath", farbe: .accentColor, titel: Verlaufsfenster.companion.TITEL, untertitel: fenster.untertitel,
+                     hinfuehren: nil, bearbeiten: nil, schliessen: schliessen,
+                     plus: aufKarteLegen, plusTitel: "Auf die Karte legen", plusAktiv: !fenster.leer)
+        }
+        .sheet(isPresented: $sucht) {
+            Suche(waehlen: suchergebnis).presentationDetents([.fraction(0.94)])
+        }
+    }
+
+    private var spurenZeile: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if fenster.laedt { ProgressView().controlSize(.small) }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
-                    ForEach(Verlauf.companion.zeitraeume(jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000), mitternachtMs: mitternachtMs()), id: \.titel) { z in
-                        Button(z.titel) { zeitraumWaehlen(z) }
-                            .buttonStyle(.bordered)
-                            .buttonBorderShape(.capsule)
-                            .tint(v.zeitraum?.titel == z.titel ? .accentColor : .secondary)
+                    ForEach(Array(fenster.verlaeufe.enumerated()), id: \.offset) { i, v in
+                        HStack(spacing: 4) {
+                            Text(v.titel).lineLimit(1)
+                            Button {
+                                fenster.entfernen(index: Int32(i))
+                                geaendert()
+                            } label: {
+                                Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(v.titel) ausblenden")
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .glassEffect(.regular, in: .capsule)
                     }
-                    let vorgaben = Verlauf.companion.zeitraeume(jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000), mitternachtMs: mitternachtMs()).map(\.titel)
-                    let eigener = v.zeitraum.flatMap { vorgaben.contains($0.titel) ? nil : $0.titel }
-                    Button(eigener ?? "Von – bis …") { frei = true }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .tint(eigener != nil ? .accentColor : .secondary)
+                    // Spuren kommen über das Plus dazu, direkt neben den gewählten.
+                    plusMenue
+                    if fenster.verlaeufe.isEmpty {
+                        Text("Spuren mit + hinzufügen").font(.subheadline).foregroundStyle(.secondary)
+                    }
                 }
-            }
-            if let t = v.zeitBei(anteil: anteil) {
-                HStack(spacing: 10) {
-                    Text(Date(timeIntervalSince1970: Double(t.int64Value) / 1000).formatted(date: .omitted, time: .shortened))
-                        .font(.subheadline.weight(.semibold)).monospacedDigit()
-                    Slider(value: $anteil, in: 0...1)
-                }
-                Text(stelle ?? v.werteBei(zeitMs: t.int64Value) ?? "").font(.caption).foregroundStyle(.secondary)
-            }
-            if !(v.spur?.punkte.isEmpty ?? true) {
-                Button("Auf der Karte behalten", action: behalten).buttonStyle(.glass)
             }
         }
-        .padding(16)
-        .glassEffect(.regular, in: .rect(cornerRadius: 24))
-        .accessibilityIdentifier("Verlaufleiste")
-        .sheet(isPresented: $frei) {
-            NavigationStack {
-                Form {
-                    DatePicker("Von", selection: $von, in: ...Date.now)
-                    DatePicker("Bis", selection: $bis, in: ...Date.now)
-                }
-                .navigationTitle("Zeitraum")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { frei = false } }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Laden") {
-                            frei = false
-                            zeitraumWaehlen(Verlauf.companion.freierZeitraum(vonMs: Int64(von.timeIntervalSince1970 * 1000), bisMs: Int64(bis.timeIntervalSince1970 * 1000)))
+    }
+
+    private var plusMenue: some View {
+        let gruppen = Verlauf.companion.auswahl(stand: modell.stand)
+        return Menu {
+            ForEach(gruppen.indices, id: \.self) { i in
+                Section((gruppen[i].first as String?) ?? "") {
+                    let eintraege = (gruppen[i].second as? [Verlauf]) ?? []
+                    ForEach(eintraege.indices, id: \.self) { j in
+                        Button(eintraege[j].titel) {
+                            if fenster.hinzufuegen(v: eintraege[j]) { geaendert() }
                         }
                     }
                 }
             }
-            .presentationDetents([.medium])
+        } label: {
+            Kartensymbol(symbol: "plus")
+        }
+        .glassEffect(.regular.interactive(), in: .circle)
+        .accessibilityLabel("Weitere Spur anzeigen")
+    }
+
+    /// Von und Bis immer sichtbar; die Vorgaben füllen nur beide Felder, eigene Eingaben machen einen festen Zeitraum.
+    private var zeitraumZeilen: some View {
+        let von = Date(timeIntervalSince1970: Double(fenster.zeitraum.vonMs) / 1000)
+        let bis = Date(timeIntervalSince1970: Double(fenster.zeitraum.bisMs) / 1000)
+        return VStack(spacing: 4) {
+            HStack {
+                Text("Von").foregroundStyle(.secondary)
+                Spacer(minLength: 8)
+                datumUndZeit("Von", Binding(get: { von }, set: { neu in
+                    // Nur echte Eingaben (volle Minuten), sonst wird eine Vorgabe sofort zum eigenen Zeitraum.
+                    guard abs(neu.timeIntervalSince(von)) >= 30 else { return }
+                    fenster.eigenerZeitraum(vonMs: Int64(neu.timeIntervalSince1970 * 1000), bisMs: fenster.zeitraum.bisMs)
+                    geaendert()
+                }))
+                Menu {
+                    ForEach(Verlauf.companion.zeitraeume(jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000), mitternachtMs: mitternachtMs()), id: \.titel) { z in
+                        Button(z.titel) {
+                            fenster.vorgabe(z: z)
+                            geaendert()
+                        }
+                    }
+                } label: {
+                    Kartensymbol(symbol: "clock.arrow.circlepath")
+                }
+                .glassEffect(.regular.interactive(), in: .circle)
+                .accessibilityLabel("Schnellwahl Zeitraum")
+            }
+            HStack {
+                Text("Bis").foregroundStyle(.secondary)
+                Spacer(minLength: 8)
+                datumUndZeit("Bis", Binding(get: { bis }, set: { neu in
+                    guard abs(neu.timeIntervalSince(bis)) >= 30 else { return }
+                    fenster.eigenerZeitraum(vonMs: fenster.zeitraum.vonMs, bisMs: Int64(min(neu, .now).timeIntervalSince1970 * 1000))
+                    geaendert()
+                }))
+                // Platzhalter in Breite des Schnellwahl-Knopfs, damit beide Felder bündig stehen.
+                Color.clear.frame(width: 36, height: 1)
+            }
+        }
+        .font(.subheadline)
+    }
+
+    /// Datum und Uhrzeit als zwei getrennte Felder (das Datumsfeld schließt nach der Wahl eines Tags).
+    private func datumUndZeit(_ titel: String, _ wert: Binding<Date>) -> some View {
+        HStack(spacing: 4) {
+            DatePicker(titel, selection: wert, in: ...Date.now, displayedComponents: .date)
+            DatePicker(titel, selection: wert, in: ...Date.now, displayedComponents: .hourAndMinute)
+        }
+        .labelsHidden()
+    }
+
+    private var legende: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 12) {
+                ForEach(fenster.quellen, id: \.schluessel) { q in
+                    HStack(spacing: 4) {
+                        Capsule().fill(Color(hex: q.farbe)).frame(width: 14, height: 4)
+                        Text(q.titel)
+                    }
+                }
+                HStack(spacing: 4) {
+                    // Gestrichelte Linie wie auf der Karte.
+                    Path { p in
+                        p.move(to: CGPoint(x: 0, y: 2))
+                        p.addLine(to: CGPoint(x: 14, y: 2))
+                    }
+                    .stroke(.gray, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [1, 4]))
+                    .frame(width: 14, height: 4)
+                    Text("Keine Daten")
+                }
+            }
+            .font(.caption2)
+            .foregroundStyle(.secondary)
         }
     }
 }
 
-/// „Standortverlauf“ aus dem Plus-Menü: Kraft, Fahrzeug oder Ziel wählen, dessen Verlauf dann unten erscheint.
-struct VerlaufWaehlen: View {
-    let waehlen: (Verlauf) -> Void
-    @Environment(AppModell.self) private var modell
-    @Environment(\.dismiss) private var schliessen
+/// Runder Symbolknopf in Kartengröße (36 Punkte) wie bisher.
+struct Kartensymbol: View {
+    let symbol: String
 
     var body: some View {
-        let gruppen = Verlauf.companion.auswahl(stand: modell.stand)
-        NavigationStack {
-            List {
-                ForEach(gruppen.indices, id: \.self) { i in
-                    Section((gruppen[i].first as String?) ?? "") {
-                        let eintraege = (gruppen[i].second as? [Verlauf]) ?? []
-                        ForEach(eintraege.indices, id: \.self) { j in
-                            let v = eintraege[j]
-                            Button { waehlen(v) } label: {
-                                Label(v.titel, systemImage: symbol(v.objekt.art))
-                            }
-                            .foregroundStyle(Color.primary)
-                        }
-                    }
-                }
-            }
-            .navigationTitle("Standortverlauf")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { schliessen() } } }
-        }
+        Image(systemName: symbol)
+            .font(.subheadline.weight(.bold))
+            .foregroundStyle(.primary)
+            .frame(width: 36, height: 36)
+            .contentShape(.circle)
     }
+}
 
-    private func symbol(_ art: Objektart) -> String {
-        switch art {
-        case .kraft: "figure.walk"
-        case .fahrzeug: "car.fill"
-        default: "person.fill"
+/// Werte am angetippten Spurpunkt: Titel der Spur, Schließen, darunter Zeit, Tempo, Quelle, Standzeit.
+struct VerlaufPunktKarte: View {
+    let punkt: Verlaufspunkt
+    let schliessen: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Image(systemName: "mappin.and.ellipse").foregroundStyle(.tint)
+                Text(punkt.titel).font(.headline).lineLimit(1)
+                Spacer()
+                Button(action: schliessen) { Kartensymbol(symbol: "xmark") }
+                    .buttonStyle(.plain)
+                    .glassEffect(.regular.interactive(), in: .circle)
+                    .accessibilityLabel("Punkt schließen")
+            }
+            Text(punkt.stelle.text).font(.subheadline).foregroundStyle(.secondary)
         }
+        .padding(14)
+        .glassEffect(.regular, in: .rect(cornerRadius: 22))
     }
 }

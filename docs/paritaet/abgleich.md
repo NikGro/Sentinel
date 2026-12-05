@@ -35,3 +35,17 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | E1 | Fahndungsraum-Schalter | nur sichtbar, wenn ein Fahndungsraum besteht | immer | iOS behoben |
 | E2 | Ebenen | je geladene Ebene ein Schalter mit Symbol (`scope`/`pin`/`shippingbox`/`chart.bar.xaxis`), Name, „Laufender Einsatz · N Objekte“ | fehlte (nur ÖPNV live, Bestreifung) | iOS behoben (Kern: `ausgeblendeteEbenen`) |
 | E3 | Lage-Ebene leeren | roter Knopf mit Papierkorb, Rückfrage „Lage-Ebene für alle leeren?“, Fußzeile | fehlte | iOS behoben |
+
+## Standortverlauf (HistoryMode, HistoryPanel)
+
+| # | Element | Soll (alt) | Neu vorher | Stand |
+|---|---|---|---|---|
+| V1 | Darstellung | Fenster von unten (niedrig/mittel/groß), Karte darüber bedienbar | Leiste unten im Glas | iOS behoben |
+| V2 | Kopf | Uhr-Symbol, „Standortverlauf“, „1 Spur · Letzte 6 Stunden“, blaues Plus „Auf die Karte legen“, Schließen | „Verlauf Name“, Kreuz | iOS behoben |
+| V3 | Mehrere Spuren | Kapseln je Spur mit Kreuz, Plus-Menü Fahnder/Ziele/Fahrzeuge/Tracker, „Spuren mit + hinzufügen“ | nur eine Spur, Auswahlliste vorab | iOS behoben (Kern: `Verlaufsfenster`) |
+| V4 | Zeitraum | Von/Bis je Datum + Uhrzeit, Schnellwahl-Menü (Letzte Stunde, 6 Std., 24 Std., Heute, Letzte Nacht 18–8), Vorgabe 6 Std. | Kapseln 1 Std./4 Std./…, „Von – bis …“-Blatt | iOS behoben |
+| V5 | Legende | Quellen mit Farbstrich, „Keine Daten“ gestrichelt | fehlte | iOS behoben |
+| V6 | Punkt | angetippter Spurpunkt als Karte oben im Fenster mit Schließen | Text unter Zeitregler | iOS behoben |
+| V7 | Zeitregler | – (gab es nicht) | Schieberegler | entfernt |
+| V8 | Auf die Karte legen | ein Objekt mit allen Spuren, läuft mit, Hinweis „Standortverlauf auf der Karte“ | nur eine Spur, „Auf der Karte behalten“ | iOS behoben |
+| V9 | Suche im Verlauf | aus dem Fenster, verschiebt nur die Karte | – | iOS behoben |

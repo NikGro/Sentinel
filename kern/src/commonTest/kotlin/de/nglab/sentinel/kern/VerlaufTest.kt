@@ -29,8 +29,9 @@ class VerlaufTest {
     fun zeitraeumeEndenJetzt() {
         val z = Verlauf.zeitraeume(10_000_000, 9_000_000)
         assertEquals(5, z.size)
-        assertEquals(9_000_000L, z[2].vonMs)
-        assertTrue(z.all { it.bisMs == 10_000_000L })
+        assertEquals("Letzte 6 Stunden", z[1].titel)
+        assertEquals(9_000_000L, z[3].vonMs)
+        assertTrue(z.take(4).all { it.bisMs == 10_000_000L })
     }
 }
 
@@ -90,5 +91,21 @@ class AppSperreTest {
         assertTrue(s.sperren(true, 60, 0, 60_000))
         assertTrue(!s.sperren(false, 0, 0, 99_999))
         assertTrue(!s.sperren(true, 0, null, 5))
+    }
+}
+
+class VerlaufsfensterTest {
+    @Test
+    fun untertitelUndEigenerZeitraum() {
+        val z = de.nglab.sentinel.kern.spur.Verlauf.zeitraeume(10_000_000, 9_000_000)[1]
+        val f = de.nglab.sentinel.kern.spur.Verlaufsfenster(null, z)
+        assertEquals("Spur über das Plus wählen", f.untertitel)
+        val v = de.nglab.sentinel.kern.spur.Verlauf(de.nglab.sentinel.kern.karte.KartenObjekt(de.nglab.sentinel.kern.karte.Objektart.Kraft, "m1"), "Anna")
+        assertTrue(f.hinzufuegen(v))
+        assertTrue(!f.hinzufuegen(de.nglab.sentinel.kern.spur.Verlauf(de.nglab.sentinel.kern.karte.KartenObjekt(de.nglab.sentinel.kern.karte.Objektart.Kraft, "m1"), "Anna")))
+        assertEquals("1 Spur · Letzte 6 Stunden", f.untertitel)
+        f.eigenerZeitraum(5, 1)
+        assertEquals("1 Spur · Eigener Zeitraum", f.untertitel)
+        assertEquals(1L, f.zeitraum.vonMs)
     }
 }
