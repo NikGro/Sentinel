@@ -271,6 +271,10 @@ fun MarkierungsEditor(
             }
         }
 
+        // ÖPNV und Haltestellen-Zuordnung wie auf iOS (vor Bezeichnung und Notiz)
+        if (modell != null && m.typ.istOepnv) OepnvAbschnitte(modell, m) { f -> m = f(m) }
+        if (modell != null && Markierungseditor.zeigtHaltZuordnung(m)) HaltZuordnung(modell, m) { f -> m = f(m) }
+
         OutlinedTextField(m.titel, { m = m.copy(titel = it) }, label = { Text(if (m.typ == Form.Text) "Text" else "Bezeichnung") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(m.notiz, { m = m.copy(notiz = it) }, label = { Text("Notiz") }, minLines = 2, modifier = Modifier.fillMaxWidth())
 
