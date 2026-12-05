@@ -69,9 +69,30 @@ Kotlin-Kern) wird nicht weitergeführt. Sicherung des Neubau-Stands auf dem NAS:
   Pillen-Auswahl wie bei der Standortspur und bei ÖPNV (Fahrzeug, Haltestelle, Linie): mit Plus eine Pille
   hinzufügen, mit dem kleinen X an der Pille wieder entfernen. Baustein: `Shared/PillPicker.swift`. Die bisherigen
   Schalter im Ebenen-Menü entfallen dann.
+- **GPS-Tracker, SinoTrack:** Die Knöpfe „Alarm scharf“ und „Alarm unscharf“ (Geofence- bzw. Bewegungsalarm des
+  Geräts) aus dem Tracker-Menü entfernen. Die Funktion wird nicht genutzt.
 - **Live-Aktivität auf dem Sperrbildschirm:**
   - Einsatzinformationen wie in der Lageleiste anzeigen: wie viele online, Funkkanal, Modus bzw. A-Position.
   - Einen Knopf „Sitzung verlassen“, der die Instanz direkt verlässt. Danach endet die Live-Aktivität.
+
+### Getrennt von der App: eigene Tracker-Firmware (SinoTrack)
+
+Zusammen am Laptop mit dem Tracker, nicht nebenbei beim App-Programmieren.
+
+- **Ausgangslage:**
+  - SinoTrack bzw. SIMCom hat auf die Anfrage nach Treibern oder Firmware nicht geantwortet.
+  - Im normalen Claude-Chat (nicht in dieser Code-Instanz) gibt es schon einen Runner, und eine Firmware für die
+    USB-Verbindung ist installiert. Darüber kamen bisher aber kaum Informationen, im Wesentlichen nur der Empfang von
+    SMS-Befehlen. Unterlagen und Ergebnisse von dort zuerst hierher übernehmen.
+- **Ziel:**
+  - Das eigene Gerät selbst untersuchen: Aufbau, Modem, Bootloader, Update-Weg.
+  - Entweder die vorhandene Firmware so anpassen, dass sie verschlüsselt (TLS) sendet, oder besser eine eigene Firmware bauen.
+- **Anforderungen an die eigene Übertragung:**
+  - Verschlüsselung
+  - Schutz gegen wiederholt eingespielte Nachrichten (Replay)
+  - Zeitstempel und Zähler je Nachricht
+  - Kennung des Geräts
+- **Server:** Den Empfang neben H02 um das neue, gesicherte Protokoll erweitern (`docs/TRACKER.md`).
 
 ### Nach 0.42 offen
 
