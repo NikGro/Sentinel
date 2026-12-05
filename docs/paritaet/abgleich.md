@@ -15,3 +15,15 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | L6 | Verlauf offen | Suchleiste „Ort oder Straße suchen“, Knopfspalte nur Kompass + „Ganze Spur zeigen“ | volle Knopfspalte | iOS behoben |
 | L7 | SOS-Knopf | immer „SOS“ 13 pt heavy, rotes Glas, Fortschrittsring innen, 1,5 s halten, kurzer Tipp → „Gedrückt halten“, eigener Notruf → „Notruf beenden?“ (SOSButton) | Symbol, kein Hinweis | iOS behoben |
 | L8 | Straßenansicht | Apple Look Around 180 pt, sonst „Keine Straßenansicht verfügbar“ (TargetDetail:156) | nur Mapillary | iOS behoben (Mapillary als Ersatz) |
+
+## Suche (SearchSheet, ObjectTargetList)
+
+| # | Element | Soll (alt) | Neu vorher | Stand |
+|---|---|---|---|---|
+| S1 | Titel | „Adresse“ bzw. „Zu Objekten navigieren“ | „Suchen“ | iOS behoben |
+| S2 | Suchfeld | eigenes Feld (Füllung tertiär, Ecken 12, Höhe 42), „Adresse, Ort oder Kreuzung (A / B)“, Leeren-Kreuz, Mikrofon im Feld (Akzent; beim Zuhören rot `stop.circle.fill`, pulsierend) | Systemsuchfeld, Mikrofon in der Kopfleiste | iOS behoben |
+| S3 | „In der Lage“ | passende Kräfte, Ziele, Markierungen, nach Entfernung, höchstens 8, Symbol je Art, „live“, Entfernung; Tippen führt hin | eigene Zeilen, Tippen öffnet Kurzübersicht | iOS behoben |
+| S4 | Ortstreffer | getrennt „Anschriften“ (Lupe, Kreuzung `arrow.triangle.merge`) und „Örtlichkeiten“ (`building.2`) | ein Abschnitt ohne Titel | iOS behoben |
+| S5 | Haltestellen | eigener Abschnitt mit Entfernung, immer (ab 3 Zeichen) | nur mit ÖPNV live | iOS behoben (Liniensymbole fehlen, Server liefert keine Linien) |
+| S6 | Leer / Laden / Fehler | Hinweistext zu Kreuzungen und Hausnummern; „Suche …“ mit Kreisel; orange Warnung | nichts / rote Fußzeile | iOS behoben |
+| S7 | Sprachbefehl | „Fahr zur A“ / Name führt direkt zum Objekt | Text wird nur eingetragen | offen |

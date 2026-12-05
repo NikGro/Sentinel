@@ -316,10 +316,14 @@ struct Lagebildschirm: View {
             case .halt(let h): steuerung.zeigen(h.punkt, zoom: 17)
             case .objekt(_, let punkt): if let punkt { steuerung.zeigen(punkt, zoom: 17) }
             case .linie(let name): linieZeigen(name)
+            case .navi(let ziel):
+                if let z = Navizielaufloesung.shared.aufloesen(ziel: ziel, stand: modell.stand, jetztMs: jetztMs) { steuerung.zeigen(z.punkt, zoom: 17) }
             }
             return
         }
         switch ergebnis {
+        case .navi(let ziel):
+            hinfuehren(ziel)
         case .linie(let name):
             linieZeigen(name)
         case .halt(let h):
