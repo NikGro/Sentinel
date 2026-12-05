@@ -450,14 +450,17 @@ struct KartenebenenAnsicht: View {
     @Environment(AppModell.self) private var modell
     @Environment(\.dismiss) private var schliessen
     @Binding var ebenen: Kartenebenen
+    @State private var leerenFragen = false
 
     private func schalter(_ schluessel: String) -> Binding<Bool> {
         Binding(get: { ebenen.an(schluessel: schluessel) }, set: { ebenen = ebenen.mit(schluessel: schluessel, an: $0) })
     }
 
     var body: some View {
+        let stand = modell.stand
+        let lageObjekte = Kartenebenen.companion.lageObjekte(stand: stand)
         NavigationStack {
-            Form {
+            List {
                 Section("Ziele") {
                     ForEach(Kartenebenen.companion.zielarten.indices, id: \.self) { i in
                         let eintrag = Kartenebenen.companion.zielarten[i]
@@ -467,22 +470,36 @@ struct KartenebenenAnsicht: View {
                             }
                         }
                     }
-                    ForEach(modell.stand.zielgruppenSortiert, id: \.id) { g in
+                    ForEach(stand.zielgruppenSortiert, id: \.id) { g in
                         Toggle(isOn: Binding(get: { ebenen.gruppeAn(id: g.id) }, set: { ebenen = ebenen.mitGruppe(id: g.id, an: $0) })) {
                             Label { Text(g.data.name) } icon: { Circle().fill(Color(hex: g.data.farbe)).frame(width: 10, height: 10) }
                         }
                     }
                 }
-                Section {
-                    Toggle(isOn: schalter("wegZeitFuss")) { Label("Zu Fuß", systemImage: "figure.walk") }.tint(.green)
-                    Toggle(isOn: schalter("wegZeitKfz")) { Label("Kfz", systemImage: "car.fill") }.tint(.red)
-                    Toggle(isOn: schalter("wegZeitOepnv")) { Label("ÖPNV", systemImage: "tram.fill") }.tint(.blue)
-                } header: {
-                    Text("Fahndungsraum")
-                } footer: {
-                    Text("Wie weit die Zielperson seit der letzten Sichtung gekommen sein kann, je Fortbewegungsart.")
+                // Wie bisher nur, wenn es einen Fahndungsraum gibt.
+                if Kartenebenen.companion.hatFahndungsraum(stand: stand, jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000)) {
+                    Section {
+                        Toggle(isOn: schalter("wegZeitFuss")) { Label("Zu Fuß", systemImage: "figure.walk") }.tint(.green)
+                        Toggle(isOn: schalter("wegZeitKfz")) { Label("Kfz", systemImage: "car.fill") }.tint(.red)
+                        Toggle(isOn: schalter("wegZeitOepnv")) { Label("ÖPNV", systemImage: "tram.fill") }.tint(.blue)
+                    } header: {
+                        Text("Fahndungsraum")
+                    } footer: {
+                        Text("Wie weit die Zielperson seit der letzten Sichtung gekommen sein kann, je Fortbewegungsart.")
+                    }
                 }
                 Section {
+                    let liste = Kartenebenen.companion.ebenenliste(stand: stand)
+                    ForEach(liste, id: \.id) { e in
+                        Toggle(isOn: Binding(get: { ebenen.ebeneAn(id: e.id) }, set: { ebenen = ebenen.mitEbene(id: e.id, an: $0) })) {
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(e.name)
+                                    Text(e.untertitel).font(.caption).foregroundStyle(.secondary)
+                                }
+                            } icon: { Image(systemName: e.symbol) }
+                        }
+                    }
                     Toggle(isOn: schalter("oepnvLive")) { Label("ÖPNV live", systemImage: "tram.circle") }
                     Toggle(isOn: schalter("bestreifung")) { Label("Bestreifung", systemImage: "figure.walk.motion") }
                 } header: {
@@ -490,6 +507,18 @@ struct KartenebenenAnsicht: View {
                 } footer: {
                     Text("Hier bestimmen Sie nur, was Ihre Karte anzeigt. Pakete laden und Argus-Prognosen importieren: Mehr, Ebenen und Pakete.")
                 }
+                Section {
+                    Button("Lage-Ebene leeren", systemImage: "trash", role: .destructive) { leerenFragen = true }
+                        .disabled(lageObjekte == 0)
+                } footer: {
+                    Text("Entfernt alle Markierungen der Ebene „Lage“ für alle. Dauerhafte Orte, Pakete und Ziele bleiben.")
+                }
+            }
+            .alert("Lage-Ebene für alle leeren?", isPresented: $leerenFragen) {
+                Button("Abbrechen", role: .cancel) {}
+                Button("Leeren", role: .destructive) { _ = modell.lage.lageLeeren() }
+            } message: {
+                Text("\(lageObjekte) Markierungen werden gelöscht. Das lässt sich nicht rückgängig machen.")
             }
             .navigationTitle("Kartenebenen")
             .navigationBarTitleDisplayMode(.inline)

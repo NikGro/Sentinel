@@ -12,6 +12,9 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
+/** Zeile der Ebenenwahl. */
+data class Ebeneneintrag(val id: String, val name: String, val untertitel: String, val symbol: String)
+
 /** Ebenen der Karte, die man zuschalten kann (gleich auf allen Plattformen). */
 data class Kartenebenen(
     val verkehr: Boolean = true,
@@ -26,6 +29,8 @@ data class Kartenebenen(
     val dreiD: Boolean = true,
     val ausgeblendeteZielarten: Set<de.nglab.sentinel.kern.modell.Zielart> = emptySet(),
     val ausgeblendeteGruppen: Set<String> = emptySet(),
+    /** Ebenen (Lage, Dauerhafte Orte, Pakete, Argus), die nur diese Karte ausblendet. */
+    val ausgeblendeteEbenen: Set<String> = emptySet(),
 ) {
     /** Stiladresse auf dem eigenen Server. */
     fun stilAdresse(server: String, dunkel: Boolean): String {
@@ -34,7 +39,7 @@ data class Kartenebenen(
     }
 
     /** Was die Szene ausblendet. */
-    val anzeige: Anzeige get() = Anzeige(ausgeblendeteZielarten = ausgeblendeteZielarten, ausgeblendeteGruppen = ausgeblendeteGruppen)
+    val anzeige: Anzeige get() = Anzeige(ausgeblendeteEbenen = ausgeblendeteEbenen, ausgeblendeteZielarten = ausgeblendeteZielarten, ausgeblendeteGruppen = ausgeblendeteGruppen)
 
     fun mitGrundkarte(g: String): Kartenebenen = copy(grundkarte = g)
     fun mitDreiD(an: Boolean): Kartenebenen = copy(dreiD = an)
@@ -43,9 +48,11 @@ data class Kartenebenen(
         copy(ausgeblendeteZielarten = if (an) ausgeblendeteZielarten - art else ausgeblendeteZielarten + art)
     fun gruppeAn(id: String): Boolean = id !in ausgeblendeteGruppen
     fun mitGruppe(id: String, an: Boolean): Kartenebenen = copy(ausgeblendeteGruppen = if (an) ausgeblendeteGruppen - id else ausgeblendeteGruppen + id)
+    fun ebeneAn(id: String): Boolean = id !in ausgeblendeteEbenen
+    fun mitEbene(id: String, an: Boolean): Kartenebenen = copy(ausgeblendeteEbenen = if (an) ausgeblendeteEbenen - id else ausgeblendeteEbenen + id)
 
     /** Etwas weicht von der Grundeinstellung ab (Knopf hervorheben). */
-    val veraendert: Boolean get() = verkehr || oepnvLive || bestreifung || grundkarte != STANDARD || !dreiD || ausgeblendeteZielarten.isNotEmpty() || ausgeblendeteGruppen.isNotEmpty()
+    val veraendert: Boolean get() = verkehr || oepnvLive || bestreifung || grundkarte != STANDARD || !dreiD || ausgeblendeteZielarten.isNotEmpty() || ausgeblendeteGruppen.isNotEmpty() || ausgeblendeteEbenen.isNotEmpty()
 
     val wegZeitModi: List<String> get() = listOfNotNull("fuss".takeIf { wegZeitFuss }, "kfz".takeIf { wegZeitKfz }, "oepnv".takeIf { wegZeitOepnv })
 
@@ -81,6 +88,21 @@ data class Kartenebenen(
             de.nglab.sentinel.kern.modell.Zielart.Fahrzeug to "Zielfahrzeug",
             de.nglab.sentinel.kern.modell.Zielart.Objekt to "Zielobjekt",
         )
+
+        /** Geladene Ebenen für die Ebenenwahl wie bisher: Id, Name, „Laufender Einsatz · 3 Objekte“, Symbolname (SF). */
+        fun ebenenliste(stand: LageStand): List<Ebeneneintrag> = stand.ebenenSortiert.filter { it.data.istLive }.map { e ->
+            val anzahl = stand.markierungen.values.count { it.data.layerId == e.id }
+            val art = when (e.data.art) { "dauerhaft" -> "Bleibt dauerhaft"; "paket" -> "Paket"; "argus" -> "Argus Predict"; else -> "Laufender Einsatz" }
+            val symbol = when (e.data.art) { "dauerhaft" -> "pin"; "paket" -> "shippingbox"; "argus" -> "chart.bar.xaxis"; else -> "scope" }
+            Ebeneneintrag(e.id, e.data.name, "$art · $anzahl Objekte", symbol)
+        }
+
+        /** Markierungen der Ebene „Lage“ (für „Lage-Ebene leeren“). */
+        fun lageObjekte(stand: LageStand): Int = stand.markierungen.values.count { it.data.layerId == de.nglab.sentinel.kern.modell.Ebene.LAGE }
+
+        /** Gibt es einen Fahndungsraum? Nur dann zeigt die Ebenenwahl die Weg-Zeit-Schalter (wie bisher). */
+        fun hatFahndungsraum(stand: LageStand, jetztMs: Long): Boolean =
+            stand.markierungen.values.any { it.data.typ == de.nglab.sentinel.kern.modell.Form.Fahndungsraum && !it.data.abgelaufen(jetztMs) }
 
         /** Schalter in der Reihenfolge der Oberfläche: Schlüssel und Titel. */
         val schalter: List<Pair<String, String>> = listOf(

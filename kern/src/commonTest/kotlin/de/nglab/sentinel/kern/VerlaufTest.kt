@@ -36,6 +36,15 @@ class VerlaufTest {
 
 class KartenebenenTest {
     @Test
+    fun ebeneAusblendenWirktAufAnzeige() {
+        val e = de.nglab.sentinel.kern.karte.Kartenebenen(verkehr = false).mitEbene("lage", false)
+        assertTrue(!e.ebeneAn("lage"))
+        assertEquals(setOf("lage"), e.anzeige.ausgeblendeteEbenen)
+        assertTrue(e.veraendert)
+        assertTrue(e.mitEbene("lage", true).ebeneAn("lage"))
+    }
+
+    @Test
     fun umschaltenUndModi() {
         val e = de.nglab.sentinel.kern.karte.Kartenebenen()
         // Wie bisher: alle drei Wegzeiten und die Verkehrslage sind anfangs an.

@@ -27,3 +27,11 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | S5 | Haltestellen | eigener Abschnitt mit Entfernung, immer (ab 3 Zeichen) | nur mit ÖPNV live | iOS behoben (Liniensymbole fehlen, Server liefert keine Linien) |
 | S6 | Leer / Laden / Fehler | Hinweistext zu Kreuzungen und Hausnummern; „Suche …“ mit Kreisel; orange Warnung | nichts / rote Fußzeile | iOS behoben |
 | S7 | Sprachbefehl | „Fahr zur A“ / Name führt direkt zum Objekt | Text wird nur eingetragen | offen |
+
+## Kartenebenen (LayerSheet)
+
+| # | Element | Soll (alt) | Neu vorher | Stand |
+|---|---|---|---|---|
+| E1 | Fahndungsraum-Schalter | nur sichtbar, wenn ein Fahndungsraum besteht | immer | iOS behoben |
+| E2 | Ebenen | je geladene Ebene ein Schalter mit Symbol (`scope`/`pin`/`shippingbox`/`chart.bar.xaxis`), Name, „Laufender Einsatz · N Objekte“ | fehlte (nur ÖPNV live, Bestreifung) | iOS behoben (Kern: `ausgeblendeteEbenen`) |
+| E3 | Lage-Ebene leeren | roter Knopf mit Papierkorb, Rückfrage „Lage-Ebene für alle leeren?“, Fußzeile | fehlte | iOS behoben |
