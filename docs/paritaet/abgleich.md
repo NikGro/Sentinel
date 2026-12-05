@@ -180,3 +180,11 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | G5 | Sicherheit | nur Schalter „App-Sperre“ mit Fußzeile | zusätzlich Auswahl „Sperren nach“ | iOS entfernt |
 | G6 | Abmelden | Rückfrage „Dieses Gerät vom Server abmelden?“ mit „Für eine erneute Anmeldung wird der Zugangscode benötigt.“ | Aktionsblatt „Abmelden?“ | iOS behoben |
 | G7 | Verbindung: „Weg-Zeit und Sonderrechte“ (Wegenetz/Näherungsmodell), Entwickler (Kamerawerte) | vorhanden | fehlt (neue App rechnet anders, keine Kamerawerte-Anzeige) | offen, bewusst nicht übernommen |
+
+## Einrichtung (OnboardingView, ConnectingView, ProfileEditor .create)
+
+| # | Element | Soll (alt) | Neu vorher | Stand |
+|---|---|---|---|---|
+| O1 | Anmeldung | Server vorbelegt, Abschnitt „Anmeldung“ mit Fußzeile, Code in Festbreitenschrift, Weiter/Los auf der Tastatur, Fehler als rote Zeile mit Warnsymbol, Knopf „Verbinden“ | leerer Server, „Anmelden“ als großer Glasknopf | iOS behoben |
+| O2 | Verbinde | Servername darunter, „Abmelden“ mit Rückfrage | ohne Server, ohne Rückfrage | iOS behoben |
+| O3 | Profil anlegen | „Schon ein Profil?“ oben (Bild, Spitzname, Name/Dienststelle, „Übernehmen“, Fußzeile), Pflichtangaben, Optional (Profilbild, Handynummer, Kontakte), „Fertig“, „Abmelden“ mit Rückfrage | vier Felder, Übernehmen unten mit Rückfrage | iOS behoben |
