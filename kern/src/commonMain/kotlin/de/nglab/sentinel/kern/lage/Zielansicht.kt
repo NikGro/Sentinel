@@ -236,6 +236,37 @@ object Zieleditor {
         return v.data.copy(bindung = Bindung(b.art, b.zielId))
     }
 
+    /**
+     * Einsteigen wie bisher (BoardingSheet): Zielfahrzeuge bzw. Zielobjekte, nächstgelegene zuerst; Zusatz „Darin: …“,
+     * sonst Kennzeichen bzw. Art; rechts die Entfernung.
+     */
+    /** `nahe`: eigener Standort, falls die Person selbst keinen hat. */
+    fun einstiegsKandidaten(stand: LageStand, zielId: String, art: BindungsArt, nahe: GeoPunkt?, jetztMs: Long): List<Einstieg> {
+        val gesucht = when (art) {
+            BindungsArt.Fahrzeug -> Zielart.Fahrzeug
+            BindungsArt.Objekt -> Zielart.Objekt
+            else -> return emptyList()
+        }
+        val ref = stand.ziele[zielId]?.let { stand.ortung(it, jetztMs)?.punkt } ?: nahe
+        return stand.zieleSortiert.filter { it.data.art == gesucht && it.id != zielId }.map { v ->
+            val drin = stand.mitfahrer(v.id).filter { it.id != zielId }.map { it.data.anzeigename }
+            val p = stand.ortung(v, jetztMs)?.punkt
+            Einstieg(
+                id = v.id,
+                titel = v.data.anzeigename,
+                untertitel = if (drin.isNotEmpty()) "Darin: ${drin.joinToString(", ")}" else v.data.kennzeichen.ifBlank { artTitel(v.data.art) },
+                meter = if (ref != null && p != null) ref.distanz(p) else null,
+            )
+        }.sortedBy { it.meter ?: Double.MAX_VALUE }
+    }
+
+    fun einstiegTitel(art: BindungsArt): String = if (art == BindungsArt.Objekt) "Gebäude wählen" else "Fahrzeug wählen"
+    fun einstiegListe(art: BindungsArt): String = if (art == BindungsArt.Objekt) "Zielobjekte" else "Zielfahrzeuge"
+    fun einstiegLeer(art: BindungsArt): String = if (art == BindungsArt.Objekt) "Noch kein Zielobjekt angelegt." else "Noch kein Zielfahrzeug angelegt."
+
+    /** Einsteigen in ein Ziel oder (`zielId == null`, nur Fahrzeug) in ein anderes, nicht angelegtes Fahrzeug. */
+    fun einsteigen(z: Ziel, art: BindungsArt, zielId: String?): Ziel = z.copy(bindung = Bindung(art, zielId))
+
     /** Aktuelle Bindung als Auswahl (für die Anzeige). */
     fun aktuelleBindung(stand: LageStand, zielId: String): Bindungsziel? {
         val b = stand.ziele[zielId]?.data?.bindung
@@ -298,6 +329,8 @@ object Zieleditor {
     fun trackerZeile(stand: LageStand, trackerId: String, jetztMs: Long): String =
         stand.trackerPositionen[trackerId]?.let { "Letzte Position ${Format.vor(it.ts, jetztMs)}" } ?: "Noch keine Position"
 }
+
+data class Einstieg(val id: String, val titel: String, val untertitel: String, val meter: Double?)
 
 data class Bindungsziel(val art: BindungsArt, val zielId: String?, val titel: String) {
     val schluessel: String get() = "${art.name}:${zielId ?: ""}"

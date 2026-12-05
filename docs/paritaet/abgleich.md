@@ -139,3 +139,5 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | E5 | Insassen, Standort aufzeichnen | nicht im Editor (Insassen in der Ansicht) | zusätzlich im Editor | iOS entfernt |
 | E6 | Ziel löschen | Rückfrage „Ziel für alle löschen?“ mit Abbrechen/Löschen | Aktionsblatt „Ziel löschen?“ | iOS behoben |
 | E7 | Gruppe, Fotos und Dateien, Notizen mit Hinweis je Art, Standort-Menü | wie bisher | gleich | gleich |
+| E8 | Einsteigen (BoardingSheet) | „Fahrzeug wählen“/„Gebäude wählen“, Abschnitt „Zielfahrzeuge“/„Zielobjekte“ nach Entfernung, Zeile mit Name fett, „Darin: …“ bzw. Kennzeichen, Entfernung, Haken; „Sonstiges: Anderes Fahrzeug“; leer „Noch kein Zielfahrzeug angelegt.“; „Schließen“ | einfache Liste, „Abbrechen“ | iOS behoben (Kern: `Zieleditor.einstiegsKandidaten`) |
+| E9 | Unterwegs, Insassen mit rotem Aussteigen-Knopf, Standortquelle als drei Kacheln | wie bisher | gleich | gleich |

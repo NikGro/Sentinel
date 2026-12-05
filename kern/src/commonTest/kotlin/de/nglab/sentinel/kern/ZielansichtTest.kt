@@ -36,6 +36,10 @@ class ZielansichtTest {
                 "f" to Versioniert("f", data = Ziel(art = Zielart.Fahrzeug, kennzeichen = "HH X 1", standort = ZeitPunkt(54.0, 11.0, 0))),
             ),
         )
+        val e = Zieleditor.einstiegsKandidaten(stand, "p", BindungsArt.Fahrzeug, null, 0)
+        assertEquals(listOf("HH X 1"), e.map { it.titel })
+        assertEquals("HH X 1", e[0].untertitel)
+        assertNotNull(e[0].meter)
         val ziele = Zieleditor.bindungsziele(stand, "p")
         assertEquals(listOf(BindungsArt.Fuss, BindungsArt.Fahrzeug), ziele.map { it.art })
         val drin = Zieleditor.binden(stand, "p", ziele[1], 5)!!

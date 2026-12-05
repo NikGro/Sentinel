@@ -643,22 +643,69 @@ struct Zielansicht: View {
         }
     }
 
-    /// Auswahl, in welches Zielfahrzeug bzw. Gebäude die Person geht.
+    /// Einsteigen wie bisher: Zielfahrzeuge bzw. Zielobjekte nach Entfernung, beim Fahrzeug unter „Sonstiges“ auch
+    /// „Anderes Fahrzeug“; Haken an der aktuellen Wahl.
     private func einsteigenListe(_ art: BindungsArt) -> some View {
-        let kandidaten = Zieleditor.shared.bindungsziele(stand: modell.stand, zielId: id).filter { $0.art == art }
+        let z = modell.stand.ziele[id]?.data
+        let mein = modell.standort.aktuell.map { GeoPunkt(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude) }
+        let kandidaten = Zieleditor.shared.einstiegsKandidaten(stand: modell.stand, zielId: id, art: art, nahe: mein, jetztMs: jetzt)
+        let gewaehlt = z?.bindung?.art == art ? z?.bindung?.zielId : nil
+        let anderes = z?.bindung?.art == .fahrzeug && z?.bindung?.zielId == nil
         return NavigationStack {
             List {
-                if kandidaten.isEmpty {
-                    Text(art == .objekt ? "Kein Zielobjekt in der Lage." : "Kein Zielfahrzeug in der Lage.").foregroundStyle(.secondary)
+                Section {
+                    if kandidaten.isEmpty {
+                        Text(Zieleditor.shared.einstiegLeer(art: art)).foregroundStyle(.secondary)
+                    }
+                    ForEach(kandidaten, id: \.id) { k in
+                        einstiegZeile(k.titel, untertitel: k.untertitel, meter: k.meter?.doubleValue, gewaehlt: gewaehlt == k.id) {
+                            einsteigenIn(art, zielId: k.id)
+                        }
+                    }
+                } header: {
+                    Text(Zieleditor.shared.einstiegListe(art: art))
                 }
-                ForEach(kandidaten, id: \.schluessel) { b in
-                    Button(b.titel) { binden(b); einsteigen = nil }
+                if art == .fahrzeug {
+                    Section {
+                        einstiegZeile("Anderes Fahrzeug", untertitel: "Nicht als Zielfahrzeug angelegt", meter: nil, gewaehlt: anderes) {
+                            einsteigenIn(art, zielId: nil)
+                        }
+                    } header: {
+                        Text("Sonstiges")
+                    }
                 }
             }
-            .navigationTitle(art == .objekt ? "Gebäude wählen" : "Fahrzeug wählen")
+            .navigationTitle(Zieleditor.shared.einstiegTitel(art: art))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { einsteigen = nil } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { einsteigen = nil } } }
         }
+    }
+
+    private func einsteigenIn(_ art: BindungsArt, zielId: String?) {
+        if let z = modell.stand.ziele[id]?.data {
+            _ = modell.lage.setzen(art: .ziel, id: id, daten: Zieleditor.shared.einsteigen(z: z, art: art, zielId: zielId))
+        }
+        einsteigen = nil
+    }
+
+    /// Zeile wie in der Fahrzeugwahl der Kräfte: Name groß, darunter Zusatz, rechts Entfernung und Haken.
+    private func einstiegZeile(_ titel: String, untertitel: String, meter: Double?, gewaehlt: Bool, aktion: @escaping () -> Void) -> some View {
+        Button(action: aktion) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(titel).font(.headline).lineLimit(1)
+                    Text(untertitel).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer()
+                if let meter {
+                    Text(Format.shared.entfernung(meter: meter)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                }
+                if gewaehlt {
+                    Image(systemName: "checkmark").foregroundStyle(.tint)
+                }
+            }
+        }
+        .tint(.primary)
     }
 
     /// Beim Zielfahrzeug bzw. Zielobjekt: wer darin ist (wie bisher, mit Aussteigen).
