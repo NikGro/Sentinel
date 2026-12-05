@@ -209,3 +209,185 @@ struct Fotoplatzhalter: View {
         }
     }
 }
+
+extension Bildspeicher {
+    /// Foto verkleinern und auf den eigenen Server laden; liefert die Blob-ID.
+    static func hochladen(_ modell: AppModell, _ daten: Data) async throws -> String {
+        guard let api = modell.api else { throw Ladefehler.keinServer }
+        guard let klein = verkleinern(daten) else { throw Ladefehler.unlesbar }
+        return try await api.hochladen(daten: Bruecke.shared.ausData(d: klein), mime: "image/jpeg").id
+    }
+
+    enum Ladefehler: LocalizedError {
+        case keinServer, unlesbar
+        var errorDescription: String? { self == .keinServer ? "Keine Verbindung zum Server." : "Bild konnte nicht geladen werden." }
+    }
+}
+
+/// Formularzeile für ein einzelnes Foto (wie bisher): Vorschau, Titel und Hinweis; Antippen bietet Aufnehmen,
+/// Auswählen, Ersetzen oder Entfernen in einem Auswahlblatt an.
+struct Fotofeld: View {
+    @Environment(AppModell.self) private var modell
+    let titel: String
+    @Binding var blobId: String?
+    @State private var auswahl: PhotosPickerItem?
+    @State private var optionen = false
+    /// Was nach dem Schließen des Auswahlblatts geöffnet wird: "kamera" oder "mediathek".
+    @State private var danach: String?
+    @State private var mediathek = false
+    @State private var kamera = false
+    @State private var laedt = false
+    @State private var fehler: String?
+
+    var body: some View {
+        Button { optionen = true } label: {
+            HStack(spacing: 14) {
+                Group {
+                    if let blobId { ServerBild(blobId: blobId) } else { Fotoplatzhalter() }
+                }
+                .frame(width: 64, height: 64)
+                .clipShape(.rect(cornerRadius: 12))
+                .overlay { if laedt { ProgressView() } }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(titel).foregroundStyle(Color.primary)
+                    Text(blobId == nil ? "Tippen, um ein Foto hinzuzufügen" : "Tippen zum Ersetzen oder Entfernen")
+                        .font(.caption).foregroundStyle(Color.secondary)
+                    if let fehler { Text(fehler).font(.caption).foregroundStyle(Color.red) }
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(laedt)
+        .accessibilityLabel(titel)
+        .accessibilityHint(blobId == nil ? "Foto hinzufügen" : "Foto ersetzen oder entfernen")
+        .sheet(isPresented: $optionen, onDismiss: {
+            if danach == "kamera" { kamera = true } else if danach == "mediathek" { mediathek = true }
+            danach = nil
+        }) {
+            Auswahlblatt(titel: titel, aktionen: aktionen) { a in
+                if a.id == "entfernen" { blobId = nil } else { danach = a.id }
+            }
+        }
+        .photosPicker(isPresented: $mediathek, selection: $auswahl, matching: .images)
+        .onChange(of: auswahl) { _, neu in
+            guard let neu else { return }
+            Task {
+                if let daten = try? await neu.loadTransferable(type: Data.self) { await laden(daten) } else { fehler = "Bild konnte nicht geladen werden." }
+                auswahl = nil
+            }
+        }
+        .fullScreenCover(isPresented: $kamera) {
+            Kameraaufnahme { bild in
+                kamera = false
+                if let daten = bild?.jpegData(compressionQuality: 0.9) { Task { await laden(daten) } }
+            }
+            .ignoresSafeArea()
+        }
+    }
+
+    private var aktionen: [Auswahlaktion] {
+        var a: [Auswahlaktion] = []
+        if UIImagePickerController.isSourceTypeAvailable(.camera) {
+            a.append(Auswahlaktion(id: "kamera", titel: blobId == nil ? "Foto aufnehmen" : "Neues Foto aufnehmen", symbol: "camera"))
+        }
+        a.append(Auswahlaktion(id: "mediathek", titel: blobId == nil ? "Aus Mediathek wählen" : "Durch Foto aus Mediathek ersetzen", symbol: "photo.on.rectangle"))
+        if blobId != nil { a.append(Auswahlaktion(id: "entfernen", titel: "Foto entfernen", symbol: "trash", rolle: .destructive)) }
+        return a
+    }
+
+    private func laden(_ daten: Data) async {
+        laedt = true
+        defer { laedt = false }
+        do {
+            blobId = try await Bildspeicher.hochladen(modell, daten)
+            fehler = nil
+        } catch {
+            fehler = error.localizedDescription
+        }
+    }
+}
+
+struct Auswahlaktion: Identifiable {
+    let id: String
+    let titel: String
+    let symbol: String
+    var rolle: ButtonRole? = nil
+}
+
+/// Auswahlblatt statt Sprechblase (wie bisher), z. B. für Foto aufnehmen oder auswählen.
+struct Auswahlblatt: View {
+    let titel: String
+    let aktionen: [Auswahlaktion]
+    let waehlen: (Auswahlaktion) -> Void
+    @Environment(\.dismiss) private var schliessen
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(aktionen) { a in
+                    Button(role: a.rolle) {
+                        waehlen(a)
+                        schliessen()
+                    } label: {
+                        Label(a.titel, systemImage: a.symbol).font(.body.weight(.medium)).frame(minHeight: 36)
+                    }
+                    .tint(a.rolle == .destructive ? Color.red : Color.primary)
+                }
+            }
+            .navigationTitle(titel)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { schliessen() } } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+/// Aufnahme über die Systemkamera.
+struct Kameraaufnahme: UIViewControllerRepresentable {
+    let fertig: (UIImage?) -> Void
+
+    func makeCoordinator() -> Koordinator { Koordinator(fertig: fertig) }
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let c = UIImagePickerController()
+        c.sourceType = .camera
+        c.delegate = context.coordinator
+        return c
+    }
+
+    func updateUIViewController(_ controller: UIImagePickerController, context: Context) {}
+
+    final class Koordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let fertig: (UIImage?) -> Void
+        init(fertig: @escaping (UIImage?) -> Void) { self.fertig = fertig }
+        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            fertig(info[.originalImage] as? UIImage)
+        }
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { fertig(nil) }
+    }
+}
+
+extension View {
+    /// Löschknopf am Textfeld, solange es bearbeitet wird und Text enthält (wie bisher).
+    func leerbar(_ text: Binding<String>) -> some View { modifier(LeerbaresFeld(text: text)) }
+}
+
+private struct LeerbaresFeld: ViewModifier {
+    @Binding var text: String
+    @FocusState private var fokus: Bool
+
+    func body(content: Content) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            content.focused($fokus)
+            if fokus, !text.isEmpty {
+                Button { text = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary).frame(width: 28, height: 22).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Feld leeren")
+            }
+        }
+    }
+}

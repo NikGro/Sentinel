@@ -56,7 +56,7 @@ struct StreckenEditor: View {
             ForEach(treffer, id: \.id) { t in
                 Button { waehlen(t) } label: {
                     HStack(spacing: 10) {
-                        Linienschild(name: t.ref, mode: t.typ, eigene: t.farbe)
+                        Linienschild(name: t.ref, mode: t.typ, eigene: t.farbe, groesse: 15)
                         VStack(alignment: .leading) {
                             Text(t.titel)
                             Text(t.untertitel).font(.footnote).foregroundStyle(.secondary)

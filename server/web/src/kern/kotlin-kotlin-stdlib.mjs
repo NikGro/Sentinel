@@ -5177,6 +5177,9 @@ function step(_this__u8e3s4, step) {
 function coerceAtLeast(_this__u8e3s4, minimumValue) {
   return _this__u8e3s4 < minimumValue ? minimumValue : _this__u8e3s4;
 }
+function coerceAtLeast_0(_this__u8e3s4, minimumValue) {
+  return compare(_this__u8e3s4, minimumValue) < 0 ? minimumValue : _this__u8e3s4;
+}
 function coerceIn_0(_this__u8e3s4, minimumValue, maximumValue) {
   if (minimumValue > maximumValue)
     throw IllegalArgumentException.v('Cannot coerce value to an empty range: maximum ' + maximumValue + ' is less than minimum ' + minimumValue + '.');
@@ -5185,9 +5188,6 @@ function coerceIn_0(_this__u8e3s4, minimumValue, maximumValue) {
   if (_this__u8e3s4 > maximumValue)
     return maximumValue;
   return _this__u8e3s4;
-}
-function coerceAtLeast_0(_this__u8e3s4, minimumValue) {
-  return compare(_this__u8e3s4, minimumValue) < 0 ? minimumValue : _this__u8e3s4;
 }
 function coerceAtLeast_1(_this__u8e3s4, minimumValue) {
   return _this__u8e3s4 < minimumValue ? minimumValue : _this__u8e3s4;
@@ -7111,11 +7111,11 @@ function listOf(element) {
   var tmp$ret$0 = [element];
   return ArrayList.i4(tmp$ret$0);
 }
-function mapCapacity(expectedSize) {
-  return expectedSize;
-}
 function mapOf(pair) {
   return hashMapOf([pair]);
+}
+function mapCapacity(expectedSize) {
+  return expectedSize;
 }
 function copyToArray(collection) {
   var tmp;
@@ -7745,9 +7745,6 @@ function roundToInt(_this__u8e3s4) {
   }
   return tmp;
 }
-function abs_1(n) {
-  return compare(n, new Long(0, 0)) < 0 ? negate(n) : n;
-}
 function round(x) {
   if (!(x % 0.5 === 0.0)) {
     return Math.round(x);
@@ -7762,6 +7759,9 @@ function round(x) {
     tmp = Math.ceil(x);
   }
   return tmp;
+}
+function abs_1(n) {
+  return compare(n, new Long(0, 0)) < 0 ? negate(n) : n;
 }
 function get_sign(_this__u8e3s4) {
   return convertToInt(bitwiseOr(shiftRight(_this__u8e3s4, 63), shiftRightUnsigned(negate(_this__u8e3s4), 63)));
@@ -12494,24 +12494,24 @@ initMetadataForClass(AbstractCollection, 'AbstractCollection', VOID, VOID, [Coll
 initMetadataForClass(AbstractMutableCollection, 'AbstractMutableCollection', VOID, VOID, [Collection]);
 initMetadataForClass(IteratorImpl, 'IteratorImpl');
 initMetadataForClass(ListIteratorImpl, 'ListIteratorImpl');
-initMetadataForClass(AbstractMutableList, 'AbstractMutableList', VOID, VOID, [Collection, KtList]);
+initMetadataForClass(AbstractMutableList, 'AbstractMutableList', VOID, VOID, [KtList, Collection]);
 initMetadataForInterface(RandomAccess, 'RandomAccess');
 initMetadataForClass(SubList, 'SubList', VOID, VOID, [RandomAccess]);
 initMetadataForClass(AbstractMap, 'AbstractMap', VOID, VOID, [KtMap]);
 initMetadataForClass(AbstractMutableMap, 'AbstractMutableMap', VOID, VOID, [KtMutableMap]);
-initMetadataForClass(AbstractMutableSet, 'AbstractMutableSet', VOID, VOID, [Collection, KtSet]);
+initMetadataForClass(AbstractMutableSet, 'AbstractMutableSet', VOID, VOID, [KtSet, Collection]);
 initMetadataForCompanion(Companion_2);
-initMetadataForClass(ArrayList, 'ArrayList', ArrayList.r, VOID, [Collection, KtList, RandomAccess]);
+initMetadataForClass(ArrayList, 'ArrayList', ArrayList.r, VOID, [KtList, Collection, RandomAccess]);
 initMetadataForClass(HashMap, 'HashMap', HashMap.a7, VOID, [KtMutableMap]);
-initMetadataForClass(HashMapKeys, 'HashMapKeys', VOID, VOID, [Collection, KtSet]);
+initMetadataForClass(HashMapKeys, 'HashMapKeys', VOID, VOID, [KtSet, Collection]);
 initMetadataForClass(HashMapValues, 'HashMapValues', VOID, VOID, [Collection]);
-initMetadataForClass(HashMapEntrySetBase, 'HashMapEntrySetBase', VOID, VOID, [Collection, KtSet]);
+initMetadataForClass(HashMapEntrySetBase, 'HashMapEntrySetBase', VOID, VOID, [KtSet, Collection]);
 initMetadataForClass(HashMapEntrySet, 'HashMapEntrySet');
 initMetadataForClass(HashMapKeysDefault$iterator$1);
 initMetadataForClass(HashMapKeysDefault, 'HashMapKeysDefault');
 initMetadataForClass(HashMapValuesDefault$iterator$1);
 initMetadataForClass(HashMapValuesDefault, 'HashMapValuesDefault');
-initMetadataForClass(HashSet, 'HashSet', HashSet.q8, VOID, [Collection, KtSet]);
+initMetadataForClass(HashSet, 'HashSet', HashSet.q8, VOID, [KtSet, Collection]);
 initMetadataForCompanion(Companion_3);
 initMetadataForClass(Itr, 'Itr');
 initMetadataForClass(KeysItr, 'KeysItr');
@@ -12522,7 +12522,7 @@ initMetadataForInterface(InternalMap, 'InternalMap');
 protoOf(InternalHashMap).k8 = containsAllEntries;
 initMetadataForClass(InternalHashMap, 'InternalHashMap', InternalHashMap.l7, VOID, [InternalMap]);
 initMetadataForClass(LinkedHashMap, 'LinkedHashMap', LinkedHashMap.ra, VOID, [KtMutableMap]);
-initMetadataForClass(LinkedHashSet, 'LinkedHashSet', LinkedHashSet.i1, VOID, [Collection, KtSet]);
+initMetadataForClass(LinkedHashSet, 'LinkedHashSet', LinkedHashSet.i1, VOID, [KtSet, Collection]);
 initMetadataForInterface(Continuation, 'Continuation');
 initMetadataForObject(CompletedContinuation, 'CompletedContinuation', VOID, VOID, [Continuation]);
 initMetadataForClass(InterceptedCoroutine, 'InterceptedCoroutine', VOID, VOID, [Continuation]);
@@ -12800,6 +12800,7 @@ export {
   listOf as listOfvhqybd2zx248,
   listOf_0 as listOf1jh22dvmctj1r,
   mapCapacity as mapCapacity1h45rc3eh9p2l,
+  mapOf as mapOf2zpbbmyqk8xpf,
   mapOf_0 as mapOf1xd03cq9cnmy8,
   minWithOrNull as minWithOrNull30i4uakvje35v,
   minus as minus1f3bieyodk5vw,

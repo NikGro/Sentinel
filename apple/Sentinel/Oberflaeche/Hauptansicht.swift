@@ -33,10 +33,13 @@ struct Hauptansicht: View {
                     })
                 }
                 Tab("Kräfte", systemImage: "person.3", value: "kraefte") {
-                    Kraefteliste { objekt in
+                    Kraefteliste(aufKarte: { objekt in
                         fokus = KartenObjektAuswahl(objekt: objekt)
                         tab = "lage"
-                    }
+                    }, hinfuehren: { objekt in
+                        auftrag = Anlegeauftrag(ziel: NavizielObjekt(objekt: objekt))
+                        tab = "lage"
+                    })
                 }
                 Tab("Mehr", systemImage: "ellipsis", value: "mehr") { Mehr { hauptmenue = true } }
             }
@@ -69,6 +72,7 @@ struct Lagebildschirm: View {
     @State private var oepnvZweck: (any OepnvZweck)?
     @State private var liveVorher = false
     @State private var abfahrtenHalt: LiveHaltAuswahl?
+    @State private var oepnvAuswahl: OepnvAuswahl?
     // Verlauf und Spur-Markierungen
     @State private var verlauf: Verlauf?
     @State private var verlaufStand = 0
@@ -106,6 +110,7 @@ struct Lagebildschirm: View {
     /// Höhe der oberen Leisten; die Knopfspalte beginnt darunter.
     @State private var obenHoehe: CGFloat = Mass.knopf
     @State private var fahrzeugWahl = false
+    @State private var fahrzeugBearbeitung: FahrzeugBearbeitung?
     @State private var tempolimitAbfrage = Tempolimitabfrage()
     @State private var tempolimitJetzt: Int?
     @State private var strassenAbfrage = Strassenabfrage()
@@ -203,14 +208,15 @@ struct Lagebildschirm: View {
     private func oepnvKarteSchliessen() {
         guard oepnvZweck != nil else { return }
         oepnvZweck = nil
+        oepnvAuswahl = nil
         if !liveVorher { ebenen = ebenen.mit(schluessel: "oepnvLive", an: false) }
     }
 
-    /// Auf der ÖPNV-Karte öffnet ein Fahrzeug die Fahrt, eine Haltestelle die Abfahrten (nur beim Übernehmen).
+    /// Auf der ÖPNV-Karte zeigt ein Fahrzeug bzw. eine Haltestelle die Karte unten (wie bisher).
     private func oepnvAntippen(_ o: KartenObjekt) {
         switch o.art.schluessel {
-        case "live": fahrtAnsicht = ZielansichtAuswahl(id: o.id)
-        case "livehalt": if oepnvZweck is OepnvZweckUebernehmen, let h = live.halt(stopId: o.id) { abfahrtenHalt = LiveHaltAuswahl(halt: h) }
+        case "live": oepnvAuswahl = .fahrzeug(o.id)
+        case "livehalt": if let h = live.halt(stopId: o.id) { oepnvAuswahl = .halt(h) }
         default: break
         }
     }
@@ -276,6 +282,8 @@ struct Lagebildschirm: View {
         case "Bearbeiten":
             if let v = modell.stand.markierungen[a.objekt.id] {
                 nachSchliessen { editor = Markierungsbearbeitung(id: a.objekt.id, markierung: v.data, neu: false) }
+            } else if a.objekt.art == .fahrzeug {
+                nachSchliessen { fahrzeugBearbeitung = FahrzeugBearbeitung(id: a.objekt.id, neu: false) }
             }
         case "Verschieben":
             platzierung = Platzierung(zweck: PlatzierungZweckVerschieben(markierungId: a.objekt.id), punkte: [])
@@ -358,7 +366,9 @@ struct Lagebildschirm: View {
     }
 
     @ViewBuilder private var untereLeiste: some View {
-        if oepnvZweck != nil {
+        if oepnvZweck != nil, let a = oepnvAuswahl {
+            OepnvAuswahlKarte(auswahl: a, live: live, zweck: oepnvZweck, waehlen: { oepnvAuswahl = $0 }, fertig: { oepnvKarteSchliessen() })
+        } else if oepnvZweck != nil {
             Text(OepnvZweckCompanion.shared.QUELLE)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -596,6 +606,7 @@ struct Lagebildschirm: View {
                 ObjektlisteAnsicht { hinfuehren($0) }.presentationDetents([.fraction(0.94)])
             }
             .sheet(isPresented: $fahrzeugWahl) { FahrzeugWaehlen().presentationDetents([.medium, .large]) }
+            .sheet(item: $fahrzeugBearbeitung) { b in FahrzeugEditor(bearbeitung: b) }
             .sheet(isPresented: $sucht) {
                 Suche(live: liveAn ? live : nil) { suchergebnis($0) }
             }
@@ -846,6 +857,8 @@ struct KurzInhalt: View {
                 if a.titel.isEmpty, i == 0 { sichtungKnoepfe(stand) }
             } header: {
                 if !a.titel.isEmpty { Text(a.titel) }
+            } footer: {
+                if let f = info.fussnoten[a.titel] { Text(f) }
             }
         }
         fahrzeugDerKraft(stand)
@@ -884,6 +897,19 @@ struct KurzInhalt: View {
                     .frame(width: 22, height: 22).background(Color.aPosition, in: .rect(cornerRadius: 6))
             }
             .foregroundStyle(Color.aPosition)
+        } else if z.titel.isEmpty, z.wert == Kurzinfo.companion.ECHTZEIT {
+            Label(z.wert, systemImage: "dot.radiowaves.left.and.right").font(.caption).foregroundStyle(Color.green)
+        } else if z.titel.isEmpty, z.wert == Kurzinfo.companion.FAHRPLAN {
+            Label(z.wert, systemImage: "calendar").font(.caption).foregroundStyle(Color.secondary)
+        } else if z.titel.isEmpty, z.wert == Kurzinfo.companion.GESCHAETZT {
+            Label(z.wert, systemImage: "questionmark.circle").font(.caption).foregroundStyle(Color.orange)
+        } else if z.titel == Kurzinfo.companion.VERSCHWINDET, let bis = Int64(z.wert) {
+            TimelineView(.periodic(from: .now, by: 1)) { k in
+                LabeledContent(z.titel, value: Format.shared.countdown(bisMs: bis, jetztMs: Int64(k.date.timeIntervalSince1970 * 1000)))
+                    .monospacedDigit()
+            }
+        } else if z.titel.isEmpty, z.wert == Kurzinfo.companion.KEIN_STANDORT {
+            Text(z.wert).foregroundStyle(Color.secondary)
         } else if z.titel.isEmpty {
             Text(z.wert).textSelection(.enabled)
         } else if z.wert.isEmpty {
@@ -950,7 +976,7 @@ struct KurzInhalt: View {
     @ViewBuilder private func markierungSymbol(_ m: Markierung?) -> some View {
         let farbe = Color(hex: info.farbe)
         if let m, m.typ.istOepnv, let l = m.linie {
-            Linienschild(name: l.ref, mode: l.typ, eigene: l.farbe).scaleEffect(1.25).frame(minWidth: 44, minHeight: 44)
+            Linienschild(name: l.ref, mode: l.typ, eigene: l.farbe, groesse: 20).frame(minWidth: 44, minHeight: 44)
         } else if m == nil || m?.typ == .marker || m?.typ == .text || m?.typ == .haltestellen {
             Image(systemName: info.symbol.sf)
                 .font(.system(size: 20, weight: .semibold)).foregroundStyle(.white)

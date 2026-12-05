@@ -66,6 +66,14 @@ object Format {
         return "${s / 60}:${zwei(s % 60)}"
     }
 
+    /** Restzeit bis `bisMs`, z. B. „4:05“ bzw. „1:04:05“ (wie bisher beim Verschwinden von ÖPNV-Fahrzeugen). */
+    fun countdown(bisMs: Long, jetztMs: Long): String {
+        val s = ((bisMs - jetztMs) / 1000).coerceAtLeast(0).toInt()
+        val h = s / 3600
+        val m = s / 60 % 60
+        return if (h > 0) "$h:${zwei(m)}:${zwei(s % 60)}" else "$m:${zwei(s % 60)}"
+    }
+
     /** Tempo in km/h aus m/s. */
     fun kmh(meterJeSekunde: Double): String = "${(meterJeSekunde * 3.6).roundToInt()} km/h"
 }

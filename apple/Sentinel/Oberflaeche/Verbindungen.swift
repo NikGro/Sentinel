@@ -78,7 +78,7 @@ struct VerbindungenAnsicht: View {
                                 if !s.zusatz.isEmpty { Text(s.zusatz).font(.footnote).foregroundStyle(.secondary) }
                             }
                             Spacer()
-                            if let linie = s.linie { Linienschild(name: linie, mode: s.mode) }
+                            if let linie = s.linie { Linienschild(name: linie, mode: s.mode, groesse: 12) }
                         }
                     }
                 }

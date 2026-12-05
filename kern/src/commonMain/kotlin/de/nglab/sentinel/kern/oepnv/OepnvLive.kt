@@ -60,6 +60,8 @@ data class FahrtHalt(val name: String, val stopId: String, val lat: Double, val 
     val punkt: GeoPunkt get() = GeoPunkt(lat, lon)
 }
 
+data class Livestand(val text: String, val art: String)
+
 @Serializable
 data class Fahrt(
     val tripId: String,
@@ -161,6 +163,17 @@ object Linienart {
         val v = h.toLongOrNull(16) ?: return false
         val r = ((v shr 16) and 0xFF).toDouble(); val g = ((v shr 8) and 0xFF).toDouble(); val b = (v and 0xFF).toDouble()
         return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.65
+    }
+
+    /**
+     * Stand eines Live-Fahrzeugs wie bisher unter der Richtung: „pünktlich (Echtzeit)“, „+3 Min. (Echtzeit)“ oder
+     * „Fahrplan, keine Echtzeit“; `art` für die Farbe: "puenktlich" (grün), "verspaetet" (orange, ab 2 Min.), "fahrplan" (grau).
+     */
+    fun livestand(a: LiveAbschnitt): Livestand {
+        if (!a.realTime) return Livestand("Fahrplan, keine Echtzeit", "fahrplan")
+        val d = a.delay ?: return Livestand("Echtzeit", "puenktlich")
+        val min = kotlin.math.round(d / 60.0).toInt()
+        return Livestand(if (min <= 0) "pünktlich (Echtzeit)" else "+$min Min. (Echtzeit)", if (d > 120) "verspaetet" else "puenktlich")
     }
 
     fun verspaetung(delaySekunden: Int?, echtzeit: Boolean): String = when {

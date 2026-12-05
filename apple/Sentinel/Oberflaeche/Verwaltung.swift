@@ -1,3 +1,4 @@
+import ContactsUI
 import SentinelKern
 import SwiftUI
 import PhotosUI
@@ -159,6 +160,8 @@ private struct HauptmenueMehr: View {
     }
 }
 
+/// Eigenes Profil wie bisher: Pflichtangaben, optional Profilbild und Handynummer (auch aus den Kontakten),
+/// darunter „Dieses Gerät abmelden“.
 private struct ProfilEditor: View {
     @Environment(AppModell.self) private var modell
     @Environment(\.dismiss) private var schliessen
@@ -169,69 +172,102 @@ private struct ProfilEditor: View {
     @State private var dienststelle = ""
     @State private var telefon = ""
     @State private var foto: String?
-    @State private var fotoAuswahl: PhotosPickerItem?
-    @State private var laedt = false
+    @State private var kontakte = false
+    @State private var abmelden = false
 
     var body: some View {
         let fehlt = Verwaltung.shared.profilFehlt(spitzname: spitzname)
         NavigationStack {
             Form {
                 Section {
-                    VStack(spacing: 10) {
-                        Kraftbild(spitzname: spitzname.isEmpty ? "?" : spitzname, foto: foto, groesse: 96)
-                            .overlay { if laedt { ProgressView() } }
-                        HStack(spacing: 16) {
-                            PhotosPicker(selection: $fotoAuswahl, matching: .images) {
-                                Text(foto == nil ? "Foto hinzufügen" : "Foto ändern")
-                            }
-                            if foto != nil {
-                                Button("Entfernen", role: .destructive) { foto = nil }
-                            }
-                        }
-                        .buttonStyle(.borderless)
-                        .font(.subheadline.weight(.semibold))
-                        .disabled(laedt)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.clear)
+                    TextField("Name", text: $name).textContentType(.name).leerbar($name)
+                    TextField("Spitzname", text: $spitzname).autocorrectionDisabled().leerbar($spitzname)
+                    TextField("Dienststelle", text: $dienststelle).leerbar($dienststelle)
+                } header: {
+                    Text("Pflichtangaben")
+                } footer: {
+                    Text("Der Spitzname erscheint auf der Karte, solange Sie zu Fuß unterwegs sind. Im Fahrzeug steht dort dessen Funkrufname.")
                 }
                 Section {
-                    TextField("Spitzname", text: $spitzname)
-                    TextField("Name", text: $name)
-                    TextField("Dienststelle", text: $dienststelle)
-                    TextField("Telefon", text: $telefon).keyboardType(.phonePad)
+                    Fotofeld(titel: "Profilbild", blobId: $foto)
+                    HStack {
+                        TextField("Handynummer", text: $telefon)
+                            .textContentType(.telephoneNumber)
+                            .keyboardType(.phonePad)
+                            .leerbar($telefon)
+                        Button("Aus Kontakten", systemImage: "person.crop.circle.badge.plus") { kontakte = true }
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Nummer aus Kontakten übernehmen")
+                    }
+                } header: {
+                    Text("Optional")
                 } footer: {
-                    if let fehlt { Text(fehlt) }
+                    Text("Tipp: Über das Kontakte-Symbol die eigene Karte wählen, dann wird die Nummer übernommen. Die Tastatur schlägt die eigene Nummer ebenfalls vor.")
+                }
+                Section {
+                    Button("Dieses Gerät abmelden", role: .destructive) { abmelden = true }
                 }
             }
-            .navigationTitle("Mein Profil")
+            .navigationTitle("Profil")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { schliessen() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern") {
-                        _ = modell.lage.setzen(art: .fahnder, id: id, daten: Verwaltung.shared.profilMitFoto(f: Verwaltung.shared.profil(f: f, name: name, spitzname: spitzname, dienststelle: dienststelle, telefon: telefon), blobId: foto))
+                        _ = modell.lage.setzen(art: .fahnder, id: id, daten: Verwaltung.shared.profilMitFoto(f: Verwaltung.shared.profil(f: f, name: name, spitzname: spitzname, dienststelle: dienststelle, telefon: Kontaktwahl.nummer(telefon)), blobId: foto))
                         schliessen()
                     }
                     .disabled(fehlt != nil)
                 }
             }
-            .onAppear { name = f.name; spitzname = f.spitzname; dienststelle = f.dienststelle; telefon = f.telefon; foto = f.fotoBlob }
-            .onChange(of: fotoAuswahl) { _, neu in
-                guard let neu else { return }
-                Task { await hochladen(neu) }
+            .sheet(isPresented: $kontakte) {
+                Kontaktwahl { telefon = Kontaktwahl.nummer($0) }.ignoresSafeArea()
             }
+            .alert("Dieses Gerät vom Server abmelden?", isPresented: $abmelden) {
+                Button("Abbrechen", role: .cancel) {}
+                Button("Abmelden", role: .destructive) { modell.abmelden() }
+            } message: {
+                Text("Alle Einsatzdaten werden von diesem Gerät entfernt. Für eine erneute Anmeldung wird der Zugangscode benötigt.")
+            }
+            .onAppear { name = f.name; spitzname = f.spitzname; dienststelle = f.dienststelle; telefon = f.telefon; foto = f.fotoBlob }
         }
     }
+}
 
-    private func hochladen(_ item: PhotosPickerItem) async {
-        laedt = true
-        defer { laedt = false; fotoAuswahl = nil }
-        guard let api = modell.api,
-              let roh = try? await item.loadTransferable(type: Data.self),
-              let klein = Bildspeicher.verkleinern(roh),
-              let d = try? await api.hochladen(daten: Bruecke.shared.ausData(d: klein), mime: "image/jpeg") else { return }
-        foto = d.id
+/// Rufnummer aus den Kontakten wählen (wie bisher).
+struct Kontaktwahl: UIViewControllerRepresentable {
+    let gewaehlt: (String) -> Void
+
+    /// Rufnummer in die Form bringen, die der Server annimmt (Ziffern, Leerzeichen, +, Klammern, Schräg- und Bindestrich).
+    static func nummer(_ eingabe: String) -> String {
+        let erlaubt = CharacterSet(charactersIn: "+0123456789 ()/-")
+        let sauber = String(eingabe.unicodeScalars.filter { erlaubt.contains($0) })
+        return String(sauber.trimmingCharacters(in: .whitespaces).prefix(24))
+    }
+
+    func makeCoordinator() -> Koordinator { Koordinator(gewaehlt: gewaehlt) }
+
+    func makeUIViewController(context: Context) -> CNContactPickerViewController {
+        let c = CNContactPickerViewController()
+        c.delegate = context.coordinator
+        c.displayedPropertyKeys = [CNContactPhoneNumbersKey]
+        c.predicateForEnablingContact = NSPredicate(format: "phoneNumbers.@count > 0")
+        c.predicateForSelectionOfContact = NSPredicate(format: "phoneNumbers.@count == 1")
+        return c
+    }
+
+    func updateUIViewController(_ controller: CNContactPickerViewController, context: Context) {}
+
+    final class Koordinator: NSObject, CNContactPickerDelegate {
+        let gewaehlt: (String) -> Void
+        init(gewaehlt: @escaping (String) -> Void) { self.gewaehlt = gewaehlt }
+        func contactPicker(_ picker: CNContactPickerViewController, didSelect contact: CNContact) {
+            if let n = contact.phoneNumbers.first?.value.stringValue { gewaehlt(n) }
+        }
+        func contactPicker(_ picker: CNContactPickerViewController, didSelect contactProperty: CNContactProperty) {
+            if let n = (contactProperty.value as? CNPhoneNumber)?.stringValue { gewaehlt(n) }
+        }
     }
 }
 

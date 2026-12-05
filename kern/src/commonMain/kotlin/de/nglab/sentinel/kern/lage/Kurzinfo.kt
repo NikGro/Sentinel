@@ -10,7 +10,9 @@ import de.nglab.sentinel.kern.modell.Ausloeser
 import de.nglab.sentinel.kern.modell.Form
 import de.nglab.sentinel.kern.modell.Fortbewegung
 import de.nglab.sentinel.kern.modell.GeoPunkt
+import de.nglab.sentinel.kern.modell.Markierung
 import de.nglab.sentinel.kern.modell.Zielart
+import de.nglab.sentinel.kern.oepnv.OepnvSimulation
 
 /** Aktionen der Kurzübersicht; die Plattform zeigt sie als Knöpfe in dieser Reihenfolge. */
 enum class Kurzaktion(val titel: String) {
@@ -44,11 +46,48 @@ data class Kurzinfo(
     val telefon: String? = null,
     /** Klein unter dem Inhalt, z. B. „Zuletzt geändert von …“. */
     val fusszeile: String? = null,
+    /** Fußnote unter einem Abschnitt (Abschnittstitel → Text), z. B. die Datenquelle unter „Fahrt“. */
+    val fussnoten: Map<String, String> = emptyMap(),
 ) {
     companion object {
         const val STATUS = "Status"
         /** Zeile „Hält die A-Position“ der Kraft (die Plattform zeigt sie mit dem A-Zeichen in Rot). */
         const val HAELT_A = "Hält die A-Position"
+        const val KEIN_STANDORT = "Noch kein Standort bekannt."
+        const val FAHRT = "Fahrt"
+        /** Verlässlichkeit der Position (die Plattform zeigt sie klein mit Symbol und Farbe). */
+        const val ECHTZEIT = "Position nach Echtzeit"
+        const val FAHRPLAN = "Position nach Fahrplan, keine Echtzeit"
+        const val GESCHAETZT = "Position geschätzt (typisches Tempo)"
+        /** Zeile mit Countdown: Wert ist der Zeitpunkt in ms, die Plattform zählt sekündlich herunter ([Format.countdown]). */
+        const val VERSCHWINDET = "Verschwindet in"
+
+        /** Abschnitt „Fahrt“ einer ÖPNV-Markierung wie bisher: Abschnitt, nächster Halt, Ankunft, Verlässlichkeit, Takt, Ablauf. */
+        fun fahrt(d: Markierung, jetztMs: Long): List<Kurzzeile> {
+            val linie = d.linie ?: return emptyList()
+            if (!d.typ.istOepnv) return emptyList()
+            val z = mutableListOf<Kurzzeile>()
+            val namen = d.haltNamen
+            if (namen.isNotEmpty()) z += Kurzzeile("Abschnitt", "${namen.first()} → ${namen.last()} (${namen.size} Halte)", FAHRT)
+            val abfahrt = d.zeit
+            if ((d.typ == Form.OepnvFahrzeug || d.hatEchtesFahrzeug) && abfahrt != null) {
+                val zustand = d.fahrt?.let { OepnvSimulation.zustand(d.punkte, d.weg, it.zeiten, linie.typ, jetztMs) }
+                    ?: OepnvSimulation.zustand(d.punkte, d.weg, linie.typ, abfahrt, jetztMs)
+                val name = zustand?.let { namen.getOrNull(it.naechsterHalt) }
+                z += if (zustand != null && name != null) Kurzzeile(if (zustand.amHalt) "Hält in" else "Nächster Halt", name, FAHRT)
+                else Kurzzeile("Status", if (jetztMs < abfahrt) "Abfahrt ${Format.uhrzeit(abfahrt)}" else "Angekommen", FAHRT)
+                OepnvSimulation.ende(d)?.let { z += Kurzzeile("Ankunft Endhalt", Format.uhrzeit(it), FAHRT) }
+                val f = d.fahrt
+                z += Kurzzeile("", when {
+                    f == null -> GESCHAETZT
+                    f.echtzeit == true && f.stand != null && jetztMs - f.stand < 180_000 -> ECHTZEIT
+                    else -> FAHRPLAN
+                }, FAHRT)
+            }
+            if (d.typ == Form.OepnvLinie) d.takt?.let { z += Kurzzeile("Fahrzeuge im Takt", "alle $it Min.", FAHRT) }
+            d.ablauf?.let { z += Kurzzeile(VERSCHWINDET, it.toString(), FAHRT) }
+            return z
+        }
 
         /** `null`, wenn das Objekt nicht (mehr) in der Lage ist. `ich`: eigener Standort für die Entfernung. */
         fun fuer(stand: LageStand, objekt: KartenObjekt, jetztMs: Long, ich: GeoPunkt?): Kurzinfo? {
@@ -96,7 +135,7 @@ data class Kurzinfo(
                             v.data.bezeichnung.takeIf { it.isNotBlank() }?.let { Kurzzeile("", it, "Fahrzeug") },
                             v.data.kennzeichen.takeIf { it.isNotBlank() }?.let { Kurzzeile("Kennzeichen", it, "Fahrzeug") },
                             Kurzzeile("Besatzung", insassen.joinToString(", ") { it.data.spitzname }.ifBlank { "Unbesetzt" }, "Fahrzeug"),
-                        ) + (if (o == null) listOf(Kurzzeile("", "Noch kein Standort bekannt.", "Standort")) else listOf(
+                        ) + (if (o == null) listOf(Kurzzeile("", KEIN_STANDORT, "Standort")) else listOf(
                             Kurzzeile("Quelle", when (o.herkunft) {
                                 Herkunft.Tracker -> "Tracker"
                                 Herkunft.Abgestellt -> "Abgestellt"
@@ -104,9 +143,10 @@ data class Kurzinfo(
                                 else -> "Von Hand"
                             }, "Standort"),
                             Kurzzeile("Stand", Format.vor(o.zeitMs, jetztMs), "Standort"),
-                        )) + listOfNotNull(tracker?.let { Kurzzeile("GPS-Tracker", it.data.name, "Standort") }),
+                        )) + listOfNotNull(tracker?.let { Kurzzeile("GPS-Tracker", Trackeranzeige.titel(it.data), "Standort") }),
                         ort = o?.punkt,
-                        aktionen = listOfNotNull(Kurzaktion.Hinfuehren.takeIf { o != null }, Kurzaktion.Verlauf),
+                        // Wie bisher: Hinführen (blauer Knopf) und Bearbeiten; der Verlauf steht im Plus-Menü.
+                        aktionen = listOfNotNull(Kurzaktion.Hinfuehren.takeIf { o != null }, Kurzaktion.Bearbeiten),
                     )
                 }
 
@@ -134,8 +174,10 @@ data class Kurzinfo(
                     val d = m.data
                     val p = stand.ortung(d, jetztMs)
                     val ebene = stand.ebenen[d.layerId]?.data?.name
+                    val oepnvTitel = d.linie?.takeIf { d.typ.istOepnv && (d.titel.isBlank() || d.titel == "${it.ref} → ${it.richtung}") }?.richtung
+                    val fahrt = fahrt(d, jetztMs)
                     Kurzinfo(
-                        titel = d.titel.ifBlank { Formen.titel(d.typ) },
+                        titel = oepnvTitel ?: d.titel.ifBlank { Formen.titel(d.typ) },
                         untertitel = listOfNotNull(Formen.titel(d.typ), ebene).joinToString(" · "),
                         farbe = d.farbe,
                         symbol = if (d.typ == Form.Marker) Symbol.vonGespeichert(d.symbol) else Formen.symbol(d.typ),
@@ -148,15 +190,18 @@ data class Kurzinfo(
                             Kurzzeile("Auslöser", if (d.ausloeser == Ausloeser.Betreten) "Betreten" else "Verlassen", "Alarm"),
                             d.radius?.let { Kurzzeile("Radius", Format.entfernung(it), "Alarm") },
                         ) + d.ziele.map { Kurzzeile(stand.ziele[it]?.data?.anzeigename ?: "Gelöschtes Ziel", "", "Alarm") } else emptyList()) +
+                            fahrt +
                             listOfNotNull(d.notiz.takeIf { it.isNotBlank() }?.let { Kurzzeile("", it, "Notiz") }),
                         ort = p,
                         aktionen = listOfNotNull(
-                            Kurzaktion.Hinfuehren.takeIf { !(d.typ == Form.OepnvLinie && d.fahrt == null) },
+                            Kurzaktion.Hinfuehren.takeIf { d.typ != Form.OepnvLinie || d.hatEchtesFahrzeug },
                             Kurzaktion.Bearbeiten,
                             // Verschieben steht wie früher im Bearbeiten-Fenster, nicht in der Übersicht.
                             Kurzaktion.Verlauf.takeIf { d.trackerId != null },
                         ),
                         fusszeile = "Zuletzt geändert von ${stand.name(m.updatedBy)}, ${Format.vor(m.updatedAt, jetztMs)}",
+                        fussnoten = if (fahrt.isEmpty()) emptyMap() else mapOf(FAHRT to
+                            if (d.fahrt == null) "Positionen nach typischem Tempo geschätzt, keine Echtzeitdaten." else "Daten: Transitous (DELFI u. a.), Echtzeit wo verfügbar."),
                     )
                 }
 
