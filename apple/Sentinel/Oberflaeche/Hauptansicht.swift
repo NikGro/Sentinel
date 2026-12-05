@@ -582,7 +582,7 @@ struct Lagebildschirm: View {
                 }
                 // Notrufleiste wie bisher: rot, „SOS: Name“ bzw. „Ihr Notruf läuft“, seit wann, Hinführen bzw. Beenden.
                 if let sos = modell.stand.einsatz.sos, platzierung == nil, modell.einsatzbetrieb {
-                    Notrufleiste(sos: sos, hinfuehren: {
+                    Notrufleiste(memberId: sos.memberId, seit: sos.seit, hinfuehren: {
                         sonderrechte = true
                         hinfuehren(NavizielObjekt(objekt: KartenObjekt(art: .kraft, id: sos.memberId)))
                     })
@@ -1193,19 +1193,21 @@ private struct SosKnopf: View {
 /// Roter Balken, solange ein Notruf läuft (wie bisher).
 private struct Notrufleiste: View {
     @Environment(AppModell.self) private var modell
-    let sos: EinsatzzustandHalter
+    /// Wer den Notruf ausgelöst hat und seit wann (ms).
+    let memberId: String
+    let seit: Int64
     let hinfuehren: () -> Void
 
     var body: some View {
         let stand = modell.stand
-        let eigen = sos.memberId == stand.ichId
-        let name = stand.fahnder[sos.memberId]?.data.spitzname ?? "Unbekannt"
-        let fuehrtSchon = (modell.navigator.stand?.ziel as? NavizielObjekt)?.objekt.id == sos.memberId
+        let eigen = memberId == stand.ichId
+        let name = stand.fahnder[memberId]?.data.spitzname ?? "Unbekannt"
+        let fuehrtSchon = (modell.navigator.stand?.ziel as? NavizielObjekt)?.objekt.id == memberId
         HStack(spacing: 10) {
             Image(systemName: "sos.circle.fill").font(.title2)
             VStack(alignment: .leading, spacing: 1) {
                 Text(eigen ? "Ihr Notruf läuft" : "SOS: \(name)").font(.subheadline.weight(.bold))
-                Text("seit \(Date(timeIntervalSince1970: Double(sos.seit) / 1000).formatted(date: .omitted, time: .shortened))").font(.caption).opacity(0.85)
+                Text("seit \(Date(timeIntervalSince1970: Double(seit) / 1000).formatted(date: .omitted, time: .shortened))").font(.caption).opacity(0.85)
             }
             Spacer(minLength: 0)
             if eigen {

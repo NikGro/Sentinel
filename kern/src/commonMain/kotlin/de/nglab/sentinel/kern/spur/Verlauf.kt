@@ -190,7 +190,8 @@ class Verlauf(val objekt: KartenObjekt, val titel: String, private val quelleArt
  * als ein Objekt. Gleich für iOS und Android.
  */
 class Verlaufsfenster(erster: Verlauf? = null, var zeitraum: Zeitraum) {
-    val verlaeufe: MutableList<Verlauf> = erster?.let { mutableListOf(it) } ?: mutableListOf()
+    private val liste: MutableList<Verlauf> = erster?.let { mutableListOf(it) } ?: mutableListOf()
+    val verlaeufe: List<Verlauf> get() = liste.toList()
     /** Eigener Zeitraum (aus den Datumsfeldern) statt einer Vorgabe. */
     var eigener: Boolean = false
         private set
@@ -218,11 +219,11 @@ class Verlaufsfenster(erster: Verlauf? = null, var zeitraum: Zeitraum) {
 
     fun hinzufuegen(v: Verlauf): Boolean {
         if (enthaelt(v)) return false
-        verlaeufe += v
+        liste += v
         return true
     }
 
-    fun entfernen(index: Int) { if (index in verlaeufe.indices) verlaeufe.removeAt(index) }
+    fun entfernen(index: Int) { if (index in liste.indices) liste.removeAt(index) }
 
     fun vorgabe(z: Zeitraum) { zeitraum = z; eigener = false }
     fun eigenerZeitraum(vonMs: Long, bisMs: Long) {
