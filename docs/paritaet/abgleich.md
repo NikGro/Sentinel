@@ -227,3 +227,14 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | L2 | Einsatzhinweise-Feld mit Löschen-Knopf | wie alt |
 | L3 | Sichtschutz und Sperre: gleiches Schild (Akzentfarbe, 64 pt, „SENTINEL“), gesperrt mit „Entsperren“ (Face ID) | wie alt (vorher rotes Schild bzw. Schloss mit „SENTINEL ist gesperrt“) |
 | L4 | Version passt nicht: ContentUnavailableView mit Text, Zusatzsatz und „Abmelden“ (bordered) | wie alt, Texte im Kern wie alt |
+
+## Kartenebenen und Suche
+
+| Nr | Alt | Jetzt |
+|---|---|---|
+| C1 | Kartenebenen: Ziele nach Art, Fahndungsraum, geladene Ebenen, Lage-Ebene leeren; keine Gruppen-, „ÖPNV live“- oder Bestreifungsschalter | wie alt (Zusatzschalter entfernt) |
+| C2 | Verkehrslage bei Satellit gesperrt | wie alt |
+| C3 | Auswahl (Stil, 3D, Verkehr, Weg-Zeit, ausgeblendete Zielarten und Ebenen) bleibt auf dem Gerät gemerkt | wie alt (`Kartenebenen.alsText/ausText`) |
+| C4 | Suche: Eingabetaste wählt nur bei genau einem Treffer direkt | wie alt |
+| C5 | Haltestellen-Treffer mit Haltestellenzeichen (grünes H) und Entfernung | wie alt |
+| C6 (S7) | Gesprochenes Ziel: A-Position, Kraft, Fahrzeug oder Ziel direkt ansteuern, sonst Adresse | wie alt (`Sprachziel`) |

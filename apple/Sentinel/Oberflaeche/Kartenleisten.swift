@@ -117,6 +117,7 @@ struct KartenstilKnopf: View {
             Section {
                 Toggle("3D-Ansicht", systemImage: "view.3d", isOn: Binding(get: { ebenen.dreiD }, set: { ebenen = ebenen.mitDreiD(an: $0) }))
                 Toggle("Verkehrslage", systemImage: "car.rear.road.lane", isOn: Binding(get: { ebenen.verkehr }, set: { ebenen = ebenen.mit(schluessel: "verkehr", an: $0) }))
+                    .disabled(ebenen.grundkarte == Kartenebenen.companion.SATELLIT)
             }
         } label: {
             Image(systemName: symbol(ebenen.grundkarte))
@@ -472,11 +473,6 @@ struct KartenebenenAnsicht: View {
                             }
                         }
                     }
-                    ForEach(stand.zielgruppenSortiert, id: \.id) { g in
-                        Toggle(isOn: Binding(get: { ebenen.gruppeAn(id: g.id) }, set: { ebenen = ebenen.mitGruppe(id: g.id, an: $0) })) {
-                            Label { Text(g.data.name) } icon: { Circle().fill(Color(hex: g.data.farbe)).frame(width: 10, height: 10) }
-                        }
-                    }
                 }
                 // Wie bisher nur, wenn es einen Fahndungsraum gibt.
                 if Kartenebenen.companion.hatFahndungsraum(stand: stand, jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000)) {
@@ -502,8 +498,6 @@ struct KartenebenenAnsicht: View {
                             } icon: { Image(systemName: e.symbol) }
                         }
                     }
-                    Toggle(isOn: schalter("oepnvLive")) { Label("ÖPNV live", systemImage: "tram.circle") }
-                    Toggle(isOn: schalter("bestreifung")) { Label("Bestreifung", systemImage: "figure.walk.motion") }
                 } header: {
                     Text("Ebenen")
                 } footer: {

@@ -41,6 +41,14 @@ data class Kartenebenen(
     /** Was die Szene ausblendet. */
     val anzeige: Anzeige get() = Anzeige(ausgeblendeteEbenen = ausgeblendeteEbenen, ausgeblendeteZielarten = ausgeblendeteZielarten, ausgeblendeteGruppen = ausgeblendeteGruppen)
 
+    /** Was dieses Gerät sich merkt (wie bisher): Kartenstil, 3D, Verkehr, Weg-Zeit, ausgeblendete Zielarten und Ebenen. */
+    fun alsText(): String = buildJsonObject {
+        put("verkehr", verkehr); put("wegZeitFuss", wegZeitFuss); put("wegZeitKfz", wegZeitKfz); put("wegZeitOepnv", wegZeitOepnv)
+        put("grundkarte", grundkarte); put("dreiD", dreiD)
+        put("zielarten", kotlinx.serialization.json.JsonArray(ausgeblendeteZielarten.map { kotlinx.serialization.json.JsonPrimitive(it.name) }))
+        put("ebenen", kotlinx.serialization.json.JsonArray(ausgeblendeteEbenen.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+    }.toString()
+
     fun mitGrundkarte(g: String): Kartenebenen = copy(grundkarte = g)
     fun mitDreiD(an: Boolean): Kartenebenen = copy(dreiD = an)
     fun zielartAn(art: de.nglab.sentinel.kern.modell.Zielart): Boolean = art !in ausgeblendeteZielarten
@@ -82,6 +90,19 @@ data class Kartenebenen(
         const val SATELLIT = "satellit"
         const val HYBRID = "hybrid"
         val standard: Kartenebenen = Kartenebenen()
+
+        /** Gemerkte Auswahl laden; ohne oder bei fehlerhaftem Text die Vorgabe. */
+        fun ausText(text: String?): Kartenebenen = runCatching {
+            val o = de.nglab.sentinel.kern.protokoll.json.parseToJsonElement(text ?: return standard).jsonObject
+            fun b(k: String, v: Boolean) = (o[k] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull() ?: v
+            Kartenebenen(
+                verkehr = b("verkehr", true), wegZeitFuss = b("wegZeitFuss", true), wegZeitKfz = b("wegZeitKfz", true), wegZeitOepnv = b("wegZeitOepnv", true),
+                grundkarte = o["grundkarte"]?.jsonPrimitive?.content?.takeIf { g -> grundkarten.any { it.first == g } } ?: STANDARD,
+                dreiD = b("dreiD", true),
+                ausgeblendeteZielarten = o["zielarten"]?.jsonArray?.mapNotNull { e -> de.nglab.sentinel.kern.modell.Zielart.entries.firstOrNull { it.name == e.jsonPrimitive.content } }?.toSet() ?: emptySet(),
+                ausgeblendeteEbenen = o["ebenen"]?.jsonArray?.map { it.jsonPrimitive.content }?.toSet() ?: emptySet(),
+            )
+        }.getOrDefault(standard)
         val grundkarten: List<Pair<String, String>> = listOf(STANDARD to "Karte", HYBRID to "Hybrid", SATELLIT to "Satellit")
         val zielarten: List<Pair<de.nglab.sentinel.kern.modell.Zielart, String>> = listOf(
             de.nglab.sentinel.kern.modell.Zielart.Person to "Zielperson",

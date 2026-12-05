@@ -88,3 +88,27 @@ class VerwaltungWieBisherTest {
         kotlin.test.assertTrue(!de.nglab.sentinel.kern.tracker.Trackeransicht.kannAnlegen("X", "paj", "12a", "a@b", "p"))
     }
 }
+
+class KartenebenenMerkenTest {
+    @Test
+    fun auswahlBleibtErhalten() {
+        val k = de.nglab.sentinel.kern.karte.Kartenebenen(grundkarte = "satellit", dreiD = false, verkehr = false,
+            ausgeblendeteZielarten = setOf(de.nglab.sentinel.kern.modell.Zielart.Objekt), ausgeblendeteEbenen = setOf("p"), oepnvLive = true)
+        val zurueck = de.nglab.sentinel.kern.karte.Kartenebenen.ausText(k.alsText())
+        kotlin.test.assertEquals(k.copy(oepnvLive = false), zurueck)
+        kotlin.test.assertEquals(de.nglab.sentinel.kern.karte.Kartenebenen.standard, de.nglab.sentinel.kern.karte.Kartenebenen.ausText("kaputt"))
+    }
+}
+
+class SprachzielTest {
+    @Test
+    fun gesprochenesZielWieBisher() {
+        kotlin.test.assertEquals("Hauptbahnhof", de.nglab.sentinel.kern.navi.Sprachziel.bereinigt("Fahr zum Hauptbahnhof."))
+        val stand = de.nglab.sentinel.kern.lage.LageStand(
+            fahnder = mapOf("b" to de.nglab.sentinel.kern.modell.Versioniert("b", data = de.nglab.sentinel.kern.modell.Fahnder("B", "Bär", "PK"))),
+        )
+        val z = de.nglab.sentinel.kern.navi.Sprachziel.objekt("Bring mich zu Bär", stand)
+        kotlin.test.assertEquals(de.nglab.sentinel.kern.navi.Naviziel.Objekt(de.nglab.sentinel.kern.karte.KartenObjekt(de.nglab.sentinel.kern.karte.Objektart.Kraft, "b")), z)
+        kotlin.test.assertNull(de.nglab.sentinel.kern.navi.Sprachziel.objekt("Hauptbahnhof", stand))
+    }
+}

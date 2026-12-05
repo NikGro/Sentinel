@@ -44,7 +44,8 @@ struct Suche: View {
                         .focused($fokus)
                         .submitLabel(.search)
                         .autocorrectionDisabled()
-                        .onSubmit { if let t = orte.first { waehlen(.ort(t)); schliessen() } }
+                        // Wie bisher: direkt nur bei genau einem Treffer, sonst bewusst aus der Liste wählen.
+                        .onSubmit { if orte.count == 1, let t = orte.first { waehlen(.ort(t)); schliessen() } }
                     if !text.isEmpty, !sprache.hoert {
                         Button("Leeren", systemImage: "xmark.circle.fill") { text = "" }
                             .labelStyle(.iconOnly)
@@ -74,6 +75,17 @@ struct Suche: View {
             }
             .onAppear { fokus = true }
             .onDisappear { sprache.stoppen() }
+            .onChange(of: sprache.hoert) { vorher, jetzt in
+                // Gesprochenes Ziel wie bisher: Objekt der Lage (A-Position, Kraft, Fahrzeug, Ziel) direkt ansteuern,
+                // sonst nur die Adresse suchen.
+                guard vorher, !jetzt, !text.isEmpty else { return }
+                if let ziel = Sprachziel.shared.objekt(text: text, stand: modell.stand) {
+                    waehlen(.navi(ziel))
+                    schliessen()
+                } else {
+                    text = Sprachziel.shared.bereinigt(text: text)
+                }
+            }
             .task(id: text) {
                 // Haltestellen, kurz verzögert während des Tippens; nicht bei Kreuzungen („A / B“).
                 halte = []
@@ -179,7 +191,14 @@ struct Suche: View {
                         waehlen(.halt(h))
                         schliessen()
                     } label: {
-                        zeile(h.name, "", symbol: "tram.fill", meter: h.meter > 0 ? h.meter : ich.map { $0.distanz(zu: h.punkt) })
+                        HStack(spacing: 12) {
+                            Haltzeichen(groesse: 20).frame(minWidth: 28)
+                            Text(h.name)
+                            Spacer()
+                            if let m = ich.map({ $0.distanz(zu: h.punkt) }) {
+                                Text(Format.shared.entfernung(meter: m)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            }
+                        }
                     }
                     .tint(.primary)
                 }

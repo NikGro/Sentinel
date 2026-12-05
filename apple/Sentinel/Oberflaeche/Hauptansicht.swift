@@ -60,7 +60,8 @@ struct Lagebildschirm: View {
     @State private var zielansicht: ZielansichtAuswahl?
     // ÖPNV live
     // Zuschaltbare Ebenen (Verkehr, ÖPNV live, Bestreifung, Weg-Zeit)
-    @State private var ebenen = Kartenebenen.companion.standard
+    /// Wie bisher gemerkt (nur auf diesem Gerät): Kartenstil, 3D, Verkehr, Weg-Zeit, ausgeblendete Zielarten und Ebenen.
+    @State private var ebenen = Kartenebenen.companion.ausText(text: UserDefaults.standard.string(forKey: "kartenebenen"))
     @State private var sichtungsfrage: PlatzierungErgebnisVerschoben?
     @State private var ebenenWahl = false
     @State private var flaechen = Lageflaechen()
@@ -722,6 +723,7 @@ struct Lagebildschirm: View {
                 }
             }
             .onChange(of: ebenen.verkehr) { _, an in steuerung.verkehr(an) }
+            .onChange(of: ebenen.alsText()) { _, text in UserDefaults.standard.set(text, forKey: "kartenebenen") }
             .task(id: ebenen) {
                 while !Task.isCancelled {
                     if let api = modell.api, (try? await flaechen.aktualisieren(api: api, stand: modell.stand, ebenen: ebenen, jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000)))?.boolValue == true {
