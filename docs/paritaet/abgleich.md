@@ -285,3 +285,5 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | F7 | Fehler | orangefarbenes Dreieck mit Text im Abschnitt | roter Text | iOS behoben |
 | F8 | Einzelfoto (Profilbild, Fahrzeugbild) | Zeile 64 pt, Auswahlblatt Aufnehmen/Mediathek/Entfernen | gleich | – |
 | F9 | Verläufe unter „Mehr“ (HistoryScreens) | in der alten App nicht erreichbar (kein Aufrufer) | – | entfällt |
+| F10 | Anschrift im Ziel-Editor (AddressCompletionField) | bis 3 Zeilen, Löschknopf beim Tippen, Vorschläge nur bei aktivem Feld, Titel + Ort ohne Symbol, nahe dem eigenen Standort | einzeilig, Vorschläge mit Stecknadel, ohne Ortsbezug | iOS behoben |
+| F11 | Standortquelle, Unterwegs, Insassen, Tracker wählen (TargetMovementSection) | siehe E9 | gleich | – |

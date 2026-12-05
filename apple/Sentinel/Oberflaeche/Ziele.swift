@@ -1234,28 +1234,49 @@ private struct AnschriftFeld: View {
     let waehlen: (Suchtreffer) -> Void
     @State private var tippt = false
     @State private var vorschlaege: [Suchtreffer] = []
+    @FocusState private var fokus: Bool
 
+    /// Wie bisher: bis zu drei Zeilen, Löschknopf beim Tippen, Vorschläge nur solange das Feld aktiv ist (Titel und
+    /// Ort darunter, ohne Symbol), in der Nähe des eigenen Standorts gesucht.
     var body: some View {
-        TextField(titel, text: Binding(get: { text }, set: { tippt = true; text = $0 }))
-        ForEach(vorschlaege, id: \.id) { t in
-            Button {
-                tippt = false
-                vorschlaege = []
-                waehlen(t)
-            } label: {
-                Label {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(t.titel).foregroundStyle(Color.primary)
-                        if !t.untertitel.isEmpty { Text(t.untertitel).font(.caption).foregroundStyle(.secondary) }
-                    }
-                } icon: { Image(systemName: "mappin.and.ellipse") }
+        HStack(alignment: .top, spacing: 6) {
+            TextField(titel, text: Binding(get: { text }, set: { tippt = true; text = $0 }), axis: .vertical)
+                .lineLimit(1...3)
+                .textContentType(.fullStreetAddress)
+                .focused($fokus)
+            if fokus, !text.isEmpty {
+                Button {
+                    text = ""
+                    vorschlaege = []
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary).frame(width: 28, height: 22).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Feld leeren")
             }
         }
+        .onChange(of: fokus) { _, jetzt in if !jetzt { vorschlaege = []; tippt = false } }
         .task(id: tippt ? text : "") {
             guard tippt, text.trimmingCharacters(in: .whitespaces).count >= 3, let api = modell.api else { vorschlaege = []; return }
             try? await Task.sleep(for: .milliseconds(300))
             if Task.isCancelled { return }
-            vorschlaege = Array(((try? await api.suche(text: text, nahe: nil)) ?? []).prefix(5))
+            let nahe = modell.standort.aktuell.map { GeoPunkt(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude) }
+            vorschlaege = Array(((try? await api.suche(text: text, nahe: nahe)) ?? []).prefix(5))
+        }
+        if fokus {
+            ForEach(vorschlaege, id: \.id) { t in
+                Button {
+                    tippt = false
+                    vorschlaege = []
+                    fokus = false
+                    waehlen(t)
+                } label: {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(t.titel).foregroundStyle(Color.primary)
+                        if !t.untertitel.isEmpty { Text(t.untertitel).font(.caption).foregroundStyle(.secondary) }
+                    }
+                }
+            }
         }
     }
 }
