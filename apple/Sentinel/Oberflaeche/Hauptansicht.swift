@@ -681,11 +681,22 @@ struct Lagebildschirm: View {
                 Suche(live: liveAn ? live : nil) { suchergebnis($0) }
             }
             .sheet(item: $auswahl) { a in
-                Kurzuebersicht(objekt: a.objekt, live: live, tipp: tippPunkt, oepnvEinsteigen: { zielId in
-                    auswahl = nil
-                    let info = Kurzinfo.companion.fuer(stand: modell.stand, objekt: KartenObjekt(art: .ziel, id: zielId), jetztMs: jetztMs, ich: nil)
-                    oepnvKarteOeffnen(OepnvZweckZielperson(zielId: zielId), bei: info?.ort)
-                }) { k, info in kurzaktion(k, info, a) }
+                NavigationStack {
+                    Kurzuebersicht(objekt: a.objekt, live: live, tipp: tippPunkt, oepnvEinsteigen: { zielId in
+                        auswahl = nil
+                        let info = Kurzinfo.companion.fuer(stand: modell.stand, objekt: KartenObjekt(art: .ziel, id: zielId), jetztMs: jetztMs, ich: nil)
+                        oepnvKarteOeffnen(OepnvZweckZielperson(zielId: zielId), bei: info?.ort)
+                    }, fahrzeugLink: true) { k, info in kurzaktion(k, info, a) }
+                    .toolbar(.hidden, for: .navigationBar)
+                    // Wie bisher: Fahrzeug des Fahnders öffnet die Fahrzeugansicht im selben Fenster.
+                    .navigationDestination(for: FahrzeugWahl.self) { w in
+                        FahrzeugDetail(id: w.id) {
+                            auswahl = nil
+                            hinfuehren(NavizielObjekt(objekt: KartenObjekt(art: .fahrzeug, id: w.id)))
+                        }
+                        .toolbar(.visible, for: .navigationBar)
+                    }
+                }
                 .presentationDetents([.fraction(0.3), .medium, .large])
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             }
@@ -866,6 +877,8 @@ struct Kurzuebersicht: View {
     var live: OepnvLive?
     var tipp: GeoPunkt? = nil
     var oepnvEinsteigen: ((String) -> Void)? = nil
+    /// Fahrzeug eines Fahnders öffnet die Fahrzeugansicht (wie bisher, auch auf der Karte).
+    var fahrzeugLink = false
     var aktion: (Kurzaktion, Kurzinfo) -> Void = { _, _ in }
     @State private var zielBearbeiten = 0
 
@@ -892,7 +905,7 @@ struct Kurzuebersicht: View {
                                 kurz: true, bearbeitenAnfrage: zielBearbeiten)
                 } else {
                     List {
-                        KurzInhalt(objekt: objekt, info: info, knoepfe: knoepfe, aktion: aktion)
+                        KurzInhalt(objekt: objekt, info: info, knoepfe: knoepfe, fahrzeugLink: fahrzeugLink, aktion: aktion)
                     }
                     .listSectionSpacing(.compact)
                 }

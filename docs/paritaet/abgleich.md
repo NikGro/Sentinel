@@ -149,7 +149,7 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | K1 | Abschnitte | „Fahnder“ immer (leer „Noch keine Fahnder.“, Suche „Kein Treffer.“), „Fahrzeuge“ immer (Suche „Kein Treffer.“), je mit Fußzeile | leere Abschnitte ausgeblendet, Such-Platzhalter über der Liste | iOS behoben |
 | K2 | Fahnderzeile | Bild 44, Spitzname, rote Kapsel „A“, „Sie“; „Name, Dienststelle“ (klein, einzeilig); Fortbewegung bzw. „Ruhemodus“ mit Mond; Ruhemodus blasser | rundes A, kein Ruhemodus, keine Blässe | iOS behoben (Kern: `Kraefteansicht.unterwegsZeile`, `nameZeile`) |
 | K3 | Fahrzeugzeile | Bild 44 bzw. Auto in Kräftefarbe, Funkrufname, „Besetzt: …“/„Unbesetzt“/„Nicht im Einsatz“; nicht im Einsatz blasser; Einsatzschalter; Wischen „Löschen“ | 40, Indigo, keine Blässe | iOS behoben |
-| K4 | Fahnderansicht | Anrufen, Profil 72, Status (Dienst, Unterwegs, Position, Geschwindigkeit, A, Handynummer), Abschnitt „Fahrzeug“ mit Fahrzeugzeile, antippbar | zusätzlich „Auf der Karte“, Fahrzeug nicht antippbar | iOS behoben (auf der Karte bleibt die Fahrzeugzeile ohne Weiterleitung, offen) |
+| K4 | Fahnderansicht | Anrufen, Profil 72, Status (Dienst, Unterwegs, Position, Geschwindigkeit, A, Handynummer), Abschnitt „Fahrzeug“ mit Fahrzeugzeile, antippbar | zusätzlich „Auf der Karte“, Fahrzeug nicht antippbar | iOS behoben (auch auf der Karte öffnet die Fahrzeugzeile die Fahrzeugansicht) |
 | K5 | Fahrzeugansicht, Fahrzeug-Editor | Hinführen, Bild 190, „Im heutigen Einsatz“, Fahrzeug, Standort; Editor mit Funkrufname/Kennzeichen/Beschreibung/Fahrzeugbild, Einsatz, GPS-Tracker, Löschen mit Rückfrage | gleich | gleich |
 
 ## Mehr im Dienst (SettingsScreen, SituationAdminScreen)
@@ -270,3 +270,4 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | N2 | Sonderrechte-Schalter auch im ÖPNV-Modus, gesperrt ohne Routing auf dem Server | wie alt |
 | N3 | Keine Zusatzzeilen „Umfährt Stau oder Sperrung“ und Überschlag-Hinweis | wie alt (entfernt) |
 | N4 | Verbindung aufgeklappt: „5 Min. zu Fuß bis X“/„zum Ziel“, Fahrt mit „Richtung …“, „08:12 ab X“, „08:30 an Y · 6 Halte“, Echtzeit | wie alt (`Verbindungen.naviSchritte`) |
+| N5 | Ortswahl: einheitliches Suchfeld (grau, Ecken 12, Höhe 38), Eingabetaste nimmt den ersten Vorschlag, sonst „Adresse nicht gefunden.“ | wie alt (vorher Glaskapsel, Fehlertext des Servers) |

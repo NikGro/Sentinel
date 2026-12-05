@@ -29,23 +29,14 @@ struct Standortwahl: View {
             .ignoresSafeArea(edges: .bottom)
             .safeAreaInset(edge: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                        TextField("Adresse, Ort oder Kreuzung", text: $text)
-                            .textInputAutocapitalization(.words)
-                            .autocorrectionDisabled()
-                            .submitLabel(.search)
-                            .onSubmit { if let t = treffer.first { uebernehmen(t) } }
+                    // Wie bisher das einheitliche Suchfeld; Eingabetaste nimmt den ersten Vorschlag.
+                    HStack {
+                        Suchfeld(text: $text, hinweis: "Adresse, Ort oder Kreuzung")
+                            .onSubmit {
+                                if let t = treffer.first { uebernehmen(t) } else if !text.trimmingCharacters(in: .whitespaces).isEmpty { fehler = "Adresse nicht gefunden." }
+                            }
                         if sucht { ProgressView() }
-                        if !text.isEmpty {
-                            Button { text = ""; treffer = [] } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Eingabe löschen")
-                        }
                     }
-                    .padding(.horizontal, 14)
-                    .frame(height: 44)
-                    .glassEffect(.regular, in: .capsule)
                     let vorschlaege = Array(treffer.prefix(6))
                     if !text.trimmingCharacters(in: .whitespaces).isEmpty, !vorschlaege.isEmpty {
                         VStack(spacing: 0) {
@@ -93,7 +84,8 @@ struct Standortwahl: View {
                 sucht = true
                 defer { sucht = false }
                 let nahe = platzierung?.punkte.last ?? modell.standort.aktuell.map { GeoPunkt(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude) }
-                do { treffer = try await api.suche(text: text, nahe: nahe); fehler = nil } catch { fehler = error.localizedDescription }
+                treffer = (try? await api.suche(text: text, nahe: nahe)) ?? []
+                fehler = nil
             }
         }
     }
