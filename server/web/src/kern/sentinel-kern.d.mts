@@ -51,6 +51,7 @@ export declare class WebLage {
     streckenStart(linie: string, lat: number, lon: number, mitOrt: boolean): number;
     strecke(linie: string, start: number, ende: number, abfahrtMs: number, takt: number, fahrzeug: boolean, strecke: boolean, halte: boolean, layerId: string, jetztMs: number): string;
     symbolFuerBild(bildname: string): Nullable<string>;
+    fahrzeugBild(bildname: string): Nullable<Array<string>>;
 }
 export declare namespace WebLage {
     /** @deprecated $metadata$ is used for internal purposes, please don't use it in your code, because it can be removed at any moment */

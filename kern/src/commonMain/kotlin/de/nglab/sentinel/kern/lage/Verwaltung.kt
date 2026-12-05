@@ -10,7 +10,15 @@ object Verwaltung {
     fun darfBearbeiten(stand: LageStand, i: Versioniert<Instanz>): Boolean =
         i.id != Instanz.HAUPT && (i.data.erstelltVon.isBlank() || i.data.erstelltVon == stand.ichId)
 
-    fun darfVerlassen(i: Versioniert<Instanz>): Boolean = i.id != Instanz.HAUPT
+    /** Verlassen geht überall, auch bei der Standardinstanz; wer keine Instanz mehr hat, ist außer Dienst. */
+    @Suppress("UNUSED_PARAMETER")
+    fun darfVerlassen(i: Versioniert<Instanz>): Boolean = true
+
+    /** Löschen (unter „Weitere Instanzen“, also nach dem Verlassen) darf jeder Fahnder; die Standardinstanz bleibt. */
+    fun darfLoeschen(i: Versioniert<Instanz>): Boolean = i.id != Instanz.HAUPT
+
+    /** „3 Mitglieder“ für die Zeile unter „Weitere Instanzen“. */
+    fun mitglieder(i: Versioniert<Instanz>): String = when (val n = i.data.mitglieder.size) { 1 -> "1 Mitglied"; else -> "$n Mitglieder" }
 
     /** „3 Mitglieder · Geöffnet“ usw. */
     fun beschreibung(stand: LageStand, i: Versioniert<Instanz>): String = listOfNotNull(

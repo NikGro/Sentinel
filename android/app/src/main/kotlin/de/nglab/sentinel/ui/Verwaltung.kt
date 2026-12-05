@@ -68,6 +68,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.GpsFixed
 import de.nglab.sentinel.AppModell
 import de.nglab.sentinel.kern.lage.LageStand
 import de.nglab.sentinel.kern.lage.AppSperre
@@ -318,10 +321,13 @@ private fun Instanzen(modell: AppModell, stand: LageStand, schliessen: () -> Uni
         LazyColumn(Modifier.fillMaxSize()) {
             item { Abschnittstitel("Meine Instanzen") }
             items(stand.eigeneInstanzen, key = { it.id }) { i ->
-                InstanzZeile(stand, i, oeffnen = {
-                    if (i.id != stand.instanz || !stand.imDienst) modell.lage.instanzWechseln(i.id)
-                    schliessen()
-                }, umbenennen = { umbenennen = i }, loeschen = { loeschen = i }, verlassen = { modell.lage.instanzVerlassen(i.id) })
+                // Wie auf iOS: Antippen öffnet, nach links wischen verlässt (auch die Standardinstanz).
+                WischAktion("Verlassen", Icons.AutoMirrored.Filled.ExitToApp, { modell.lage.instanzVerlassen(i.id) }) {
+                    InstanzZeile(stand, i, oeffnen = {
+                        if (i.id != stand.instanz || !stand.imDienst) modell.lage.instanzWechseln(i.id)
+                        schliessen()
+                    }, umbenennen = { umbenennen = i }, loeschen = { loeschen = i }, verlassen = { modell.lage.instanzVerlassen(i.id) })
+                }
             }
             item {
                 ListItem(
@@ -330,16 +336,22 @@ private fun Instanzen(modell: AppModell, stand: LageStand, schliessen: () -> Uni
                     headlineContent = { Text("Neue Instanz", color = MaterialTheme.colorScheme.primary) },
                 )
             }
-            item { Fusszeile("Antippen öffnet, über das Menü verlassen. Jede Instanz hat ihre eigene Lage, eigene Ziele, A-Position und Notrufe. Geöffnet ist immer genau eine. Löschen lässt sich eine Instanz nach dem Verlassen unter „Weitere Instanzen“.") }
+            item { Fusszeile("Antippen öffnet, nach links wischen verlässt. Jede Instanz hat ihre eigene Lage, eigene Ziele, Chats, A-Position und Notrufe. Geöffnet ist immer genau eine. Aus den anderen kommen A-Position und Notruf als Hinweis. Löschen lässt sich eine Instanz nach dem Verlassen unter „Weitere Instanzen“.") }
             if (stand.andereInstanzen.isNotEmpty()) {
                 item { Abschnittstitel("Weitere Instanzen") }
                 items(stand.andereInstanzen, key = { it.id }) { i ->
-                    ListItem(
-                        headlineContent = { Text(i.data.name) },
-                        supportingContent = textZeile(Verwaltung.beschreibung(stand, i)),
-                        trailingContent = { OutlinedButton(onClick = { modell.lage.instanzBeitreten(i.id) }) { Text("Beitreten") } },
-                    )
+                    // Antippen tritt bei, nach links wischen löscht.
+                    val zeile = @Composable {
+                        ListItem(
+                            modifier = Modifier.clickable { modell.lage.instanzBeitreten(i.id) },
+                            headlineContent = { Text(i.data.name) },
+                            supportingContent = { Text(Verwaltung.mitglieder(i)) },
+                            trailingContent = { Pfeil() },
+                        )
+                    }
+                    if (Verwaltung.darfLoeschen(i)) WischAktion("Löschen", Icons.Filled.Delete, { loeschen = i }) { zeile() } else zeile()
                 }
+                item { Fusszeile("Antippen tritt bei, nach links wischen löscht.") }
             }
             item { Abschnittstitel("Sonderbereiche") }
             item {
@@ -373,7 +385,7 @@ private fun Instanzen(modell: AppModell, stand: LageStand, schliessen: () -> Uni
         AlertDialog(
             onDismissRequest = { loeschen = null },
             title = { Text("„${i.data.name}“ löschen?") },
-            text = { Text("Alle Inhalte darin werden für alle entfernt.") },
+            text = { Text("Lage, Ziele, Chats und Bestreifung dieser Instanz werden für alle Mitglieder gelöscht. Das lässt sich nicht rückgängig machen.") },
             confirmButton = { TextButton(onClick = { modell.lage.instanzLoeschen(i.id); loeschen = null }) { Text("Löschen", color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { loeschen = null }) { Text("Abbrechen") } },
         )
@@ -451,17 +463,16 @@ private fun InstanzZeile(stand: LageStand, i: Versioniert<Instanz>, oeffnen: () 
     val unterzeile: (@Composable () -> Unit)? =
         if (offen) ({ Text("Geöffnet", color = Color(0xFF34C759), fontWeight = FontWeight.SemiBold) }) else textZeile(b)
     ListItem(
-        leadingContent = { Icon(Icons.Filled.Map, null) },
-        headlineContent = { Text(i.data.name, fontWeight = FontWeight.SemiBold) },
+        leadingContent = { Icon(if (i.id == Instanz.HAUPT) Icons.Filled.Map else Icons.Filled.GpsFixed, null) },
+        headlineContent = { Text(i.data.name, fontWeight = if (offen) FontWeight.SemiBold else FontWeight.Normal) },
         supportingContent = unterzeile,
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (Verwaltung.darfVerlassen(i) || Verwaltung.darfBearbeiten(stand, i)) Box {
+                Box {
                     IconButton(onClick = { menue = true }) { Icon(Icons.Filled.MoreVert, "Aktionen") }
                     DropdownMenu(expanded = menue, onDismissRequest = { menue = false }) {
-                        if (Verwaltung.darfBearbeiten(stand, i)) DropdownMenuItem(text = { Text("Umbenennen") }, onClick = { menue = false; umbenennen() })
-                        if (Verwaltung.darfVerlassen(i)) DropdownMenuItem(text = { Text("Verlassen") }, onClick = { menue = false; verlassen() })
-                        if (Verwaltung.darfBearbeiten(stand, i)) DropdownMenuItem(text = { Text("Löschen", color = MaterialTheme.colorScheme.error) }, onClick = { menue = false; loeschen() })
+                        if (Verwaltung.darfLoeschen(i)) DropdownMenuItem(text = { Text("Umbenennen") }, onClick = { menue = false; umbenennen() })
+                        DropdownMenuItem(text = { Text("Verlassen") }, onClick = { menue = false; verlassen() })
                     }
                 }
                 Pfeil()
@@ -469,6 +480,32 @@ private fun InstanzZeile(stand: LageStand, i: Versioniert<Instanz>, oeffnen: () 
         },
         modifier = Modifier.clickable(onClick = oeffnen).testTag("instanz-oeffnen"),
     )
+}
+
+/** Zeile mit Wischaktion nach links (rot), wie die Wischaktionen in iOS-Listen; die Zeile bleibt stehen. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WischAktion(titel: String, bild: androidx.compose.ui.graphics.vector.ImageVector, aktion: () -> Unit, inhalt: @Composable () -> Unit) {
+    val zustand = androidx.compose.material3.rememberSwipeToDismissBoxState(
+        confirmValueChange = { wert ->
+            if (wert == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart) aktion()
+            false
+        },
+    )
+    androidx.compose.material3.SwipeToDismissBox(
+        state = zustand,
+        enableDismissFromStartToEnd = false,
+        backgroundContent = {
+            Row(
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.error).padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(bild, null, tint = MaterialTheme.colorScheme.onError)
+                Spacer(Modifier.size(8.dp))
+                Text(titel, color = MaterialTheme.colorScheme.onError, fontWeight = FontWeight.SemiBold)
+            }
+        },
+    ) { Surface { inhalt() } }
 }
 
 /** Name und Beschreibung eingeben; `fertig(null, …)` = abgebrochen. */

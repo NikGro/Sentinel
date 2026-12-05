@@ -95,6 +95,68 @@ function zeichen(material: string, dp = 22, farbe = '#FFFFFF'): Kartenbild | nul
   return bild(ctx);
 }
 
+/**
+ * ÖPNV-Fahrzeug wie in der iOS-App: Lagekarte als Kapsel (24) mit Fahrzeugsymbol und Nummer in Weiß, weißer Rand
+ * (gestrichelt, wenn nur im Takt geschätzt), Schatten; ÖPNV-Karte als Liniennummer (S-Bahn rund, sonst eckig).
+ */
+function fahrzeug(stil: string, material: string, farbe: string, nummer: string, hell: boolean, rund: boolean): Kartenbild | null {
+  const rand = px(5);
+  const messen = leinwand(1, 1);
+  if (stil === 's') {
+    messen.font = `900 ${px(9 * 1.25)}px -apple-system, system-ui, sans-serif`;
+    const tw = messen.measureText(nummer).width;
+    const w = Math.max(tw + 2 * px(5), px(22.5));
+    const h = px(17.5);
+    const ctx = leinwand(w + 2 * rand, h + 2 * rand);
+    ctx.shadowColor = 'rgba(0,0,0,0.35)';
+    ctx.shadowBlur = px(1.5);
+    rundRechteck(ctx, rand, rand, w, h, px(rund ? 8.75 : 1.9));
+    ctx.fillStyle = farbe;
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.font = messen.font;
+    ctx.fillStyle = hell ? '#000000' : '#FFFFFF';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(nummer, rand + w / 2, rand + h / 2 + px(0.5));
+    return bild(ctx);
+  }
+  const pfad = SYMBOLPFADE[material] ?? SYMBOLPFADE['directions_bus'];
+  messen.font = `900 ${px(13)}px -apple-system, system-ui, sans-serif`;
+  const tw = nummer ? messen.measureText(nummer).width : 0;
+  const z = px(14);
+  const h = px(24);
+  const w = px(7) + z + (tw > 0 ? px(3) + tw : 0) + px(7);
+  const ctx = leinwand(w + 2 * rand, h + 2 * rand);
+  ctx.shadowColor = 'rgba(0,0,0,0.35)';
+  ctx.shadowBlur = px(3);
+  ctx.shadowOffsetY = px(1);
+  rundRechteck(ctx, rand, rand, w, h, h / 2);
+  ctx.fillStyle = farbe;
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  if (pfad) {
+    ctx.save();
+    ctx.translate(rand + px(7), rand + (h - z) / 2);
+    ctx.scale(z / 24, z / 24);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill(new Path2D(pfad));
+    ctx.restore();
+  }
+  if (tw > 0) {
+    ctx.font = messen.font;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(nummer, rand + px(7) + z + px(3), rand + h / 2 + px(0.5));
+  }
+  ctx.lineWidth = px(2);
+  ctx.strokeStyle = '#FFFFFF';
+  if (stil === 't') ctx.setLineDash([px(3), px(2)]);
+  rundRechteck(ctx, rand + px(1), rand + px(1), w - px(2), h - px(2), h / 2 - px(1));
+  ctx.stroke();
+  return bild(ctx);
+}
+
 /** Ort der Grundkarte: farbiger Kreis (22) mit weißem Rand und weißem Zeichen. */
 function ort(material: string, farbe: string): Kartenbild | null {
   const pfad = SYMBOLPFADE[material];
@@ -191,6 +253,10 @@ export function kartenbild(name: string): Kartenbild | null {
     const [schluessel, hex] = name.slice(4).split('-#');
     const material = lagekern.symbolFuerBild(`sym-${schluessel}`);
     return material ? ort(material, `#${hex ?? '8E8E93'}`) : null;
+  }
+  if (name.startsWith('fz|')) {
+    const t = lagekern.fahrzeugBild(name);
+    return t ? fahrzeug(t[0]!, t[1]!, t[2]!, t[3]!, t[4] === '1', t[5] === '1') : null;
   }
   if (name === 'sym-a') return grossesA();
   if (name.startsWith('sym-')) {

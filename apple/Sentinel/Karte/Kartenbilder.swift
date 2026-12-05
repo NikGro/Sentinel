@@ -14,6 +14,7 @@ enum Kartenbilder {
             guard let symbol = Symbol.entries.first(where: { $0.schluessel == teile[0] }) else { return nil }
             return ort(symbol.sf, farbe(teile.count > 1 ? teile[1] : "8E8E93"))
         }
+        if let t = Fahrzeugbild.shared.zerlegen(name: name) { return fahrzeug(t) }
         if name == "sym-a" { return grossesA() }
         if name.hasPrefix("sym-") {
             guard let symbol = Symbol.entries.first(where: { $0.bildname == name }) else { return nil }
@@ -71,6 +72,56 @@ enum Kartenbilder {
     }
 
     /// Linienschild, in der Mitte dehnbar (wächst mit dem Text der Linie).
+    /// ÖPNV-Fahrzeug wie in der bisherigen App. Lagekarte: Kapsel 24 pt in der Linienfarbe mit Fahrzeugsymbol (12 pt)
+    /// und Nummer (13 pt, heavy), weißer Rand 2 pt (gestrichelt bei im Takt geschätzten Fahrzeugen), Schatten.
+    /// ÖPNV-Karte: Liniennummer im HVV-Stil (S-Bahn rund, sonst fast eckig), wie dort 1,25-fach vergrößert.
+    private static func fahrzeug(_ t: Fahrzeugteile) -> UIImage {
+        let f = farbe(t.farbe)
+        let rand: CGFloat = 5
+        if t.stil == .schild {
+            let groesse: CGFloat = 9 * 1.25
+            let text = NSAttributedString(string: t.nummer, attributes: [
+                .font: UIFont.systemFont(ofSize: groesse, weight: .heavy),
+                .foregroundColor: t.hell ? UIColor.black : UIColor.white,
+            ])
+            let ts = text.size()
+            let w = max(ts.width + 2 * 4 * 1.25, 18 * 1.25), h = max(ts.height, 14 * 1.25)
+            return UIGraphicsImageRenderer(size: CGSize(width: w + 2 * rand, height: h + 2 * rand)).image { k in
+                let r = CGRect(x: rand, y: rand, width: w, height: h)
+                let form = UIBezierPath(roundedRect: r, cornerRadius: (t.rund ? 7 : 1.5) * 1.25)
+                k.cgContext.setShadow(offset: .zero, blur: 3, color: UIColor.black.withAlphaComponent(0.35).cgColor)
+                f.setFill()
+                form.fill()
+                k.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
+                text.draw(at: CGPoint(x: r.midX - ts.width / 2, y: r.midY - ts.height / 2))
+            }
+        }
+        let text = NSAttributedString(string: t.nummer, attributes: [
+            .font: UIFont.systemFont(ofSize: 13, weight: .heavy),
+            .foregroundColor: UIColor.white,
+        ])
+        let ts = text.size()
+        let symbol = UIImage(systemName: t.sf, withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .bold))?
+            .withTintColor(.white, renderingMode: .alwaysOriginal)
+        let ss = symbol?.size ?? .zero
+        let w = 7 + ss.width + (t.nummer.isEmpty ? 0 : 3 + ts.width) + 7
+        let h: CGFloat = 24
+        return UIGraphicsImageRenderer(size: CGSize(width: w + 2 * rand, height: h + 2 * rand)).image { k in
+            let r = CGRect(x: rand, y: rand, width: w, height: h)
+            k.cgContext.setShadow(offset: CGSize(width: 0, height: 1), blur: 3, color: UIColor.black.withAlphaComponent(0.35).cgColor)
+            f.setFill()
+            UIBezierPath(roundedRect: r, cornerRadius: h / 2).fill()
+            k.cgContext.setShadow(offset: .zero, blur: 0, color: nil)
+            symbol?.draw(at: CGPoint(x: r.minX + 7, y: r.midY - ss.height / 2))
+            text.draw(at: CGPoint(x: r.minX + 7 + ss.width + 3, y: r.midY - ts.height / 2))
+            let kante = UIBezierPath(roundedRect: r.insetBy(dx: 1, dy: 1), cornerRadius: h / 2 - 1)
+            kante.lineWidth = 2
+            if t.stil == .takt { kante.setLineDash([3, 2], count: 2, phase: 0) }
+            UIColor.white.setStroke()
+            kante.stroke()
+        }
+    }
+
     private static func schild(_ f: UIColor) -> UIImage {
         let bild = UIGraphicsImageRenderer(size: CGSize(width: 30, height: 22)).image { _ in
             let r = CGRect(x: 1, y: 1, width: 28, height: 20)

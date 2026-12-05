@@ -124,6 +124,45 @@ object Linienart {
         else -> "Bus $ref"
     }
 
+    /** Art für die Darstellung wie bisher: S-Bahn, U-Bahn, Bahn, Straßenbahn, Fähre, Bus. */
+    fun art(typ: String, ref: String): String {
+        val r = ref.uppercase()
+        return when (typ) {
+            "subway" -> "u"
+            "tram" -> "tram"
+            "ferry" -> "faehre"
+            "train", "light_rail" -> if (r.startsWith("S")) "s" else "bahn"
+            else -> if (r.startsWith("U")) "u" else if (r.startsWith("S") && r.length <= 3) "s" else "bus"
+        }
+    }
+
+    /** SF Symbol des Fahrzeugs (iOS), wie in der bisherigen App. */
+    fun sf(typ: String): String = when (typ) {
+        "subway" -> "tram.fill.tunnel"
+        "train", "light_rail" -> "train.side.front.car"
+        "tram" -> "tram.fill"
+        "ferry" -> "ferry.fill"
+        else -> "bus.fill"
+    }
+
+    /** Material-Symbol des Fahrzeugs (Android, Web). */
+    fun material(typ: String): String = when (typ) {
+        "subway" -> "subway"
+        "train", "light_rail" -> "train"
+        "tram" -> "tram"
+        "ferry" -> "directions_boat"
+        else -> "directions_bus"
+    }
+
+    /** Helle Farbe (Text dann schwarz), wie die Liniennummern der bisherigen App. */
+    fun hell(hex: String): Boolean {
+        val h = hex.removePrefix("#")
+        if (h.length != 6) return false
+        val v = h.toLongOrNull(16) ?: return false
+        val r = ((v shr 16) and 0xFF).toDouble(); val g = ((v shr 8) and 0xFF).toDouble(); val b = (v and 0xFF).toDouble()
+        return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.65
+    }
+
     fun verspaetung(delaySekunden: Int?, echtzeit: Boolean): String = when {
         !echtzeit -> "Fahrplan"
         delaySekunden == null -> "Echtzeit"
@@ -227,6 +266,7 @@ class OepnvLive {
             put("titel", a.name)
             put("farbe", Linienart.farbe(typ, a.name))
             put("typ", typ)
+            put("bild", Fahrzeugbild.name(Fahrzeugstil.Schild, typ, Linienart.farbe(typ, a.name), a.name))
         })
     }
 
@@ -368,5 +408,36 @@ sealed interface OepnvZweck {
         /** Teile, die beim Übernehmen bzw. Einsteigen zusätzlich auf die Lagekarte kommen (früher Pillen). */
         val teile = listOf("fahrzeug" to "Fahrzeug", "strecke" to "Strecke", "halte" to "Haltestellen")
         const val QUELLE = "Daten: Transitous · DELFI u. a. · Echtzeit, wo verfügbar"
+    }
+}
+
+/**
+ * Bild eines ÖPNV-Fahrzeugs auf der Karte, wie in der bisherigen App. Der Stil fordert es mit seinem Namen an
+ * (`fz|stil|typ|#farbe|nummer`), jede Plattform zeichnet es selbst:
+ * - Kapsel: übernommenes Fahrzeug auf der Lagekarte, Fahrzeugsymbol und Nummer in Weiß auf der Linienfarbe,
+ *   weißer Rand (gestrichelt, wenn es nur im Takt geschätzt ist), Schatten; 24 pt hoch.
+ * - Schild: fahrendes Fahrzeug in der ÖPNV-Karte als Liniennummer im HVV-Stil (S-Bahn rund, sonst eckig).
+ */
+enum class Fahrzeugstil(val schluessel: String) { Kapsel("k"), Takt("t"), Schild("s") }
+
+/** Zerlegter Bildname eines ÖPNV-Fahrzeugs (siehe [Fahrzeugbild]). */
+data class Fahrzeugteile(val stil: Fahrzeugstil, val typ: String, val farbe: String, val nummer: String) {
+    val art: String get() = Linienart.art(typ, nummer)
+    val sf: String get() = Linienart.sf(typ)
+    val material: String get() = Linienart.material(typ)
+    val hell: Boolean get() = Linienart.hell(farbe)
+    val rund: Boolean get() = art == "s"
+}
+
+object Fahrzeugbild {
+    fun name(stil: Fahrzeugstil, typ: String, farbe: String, nummer: String): String =
+        "fz|${stil.schluessel}|$typ|$farbe|${nummer.replace("|", "/")}"
+
+    fun zerlegen(name: String): Fahrzeugteile? {
+        if (!name.startsWith("fz|")) return null
+        val t = name.split("|", limit = 5)
+        if (t.size < 5) return null
+        val stil = Fahrzeugstil.entries.firstOrNull { it.schluessel == t[1] } ?: return null
+        return Fahrzeugteile(stil, t[2], t[3], t[4])
     }
 }

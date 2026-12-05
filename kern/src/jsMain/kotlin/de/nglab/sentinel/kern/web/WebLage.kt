@@ -270,4 +270,9 @@ class WebLage {
 
     /** Material-Symbolname zu einem Kartenbild `sym-<schlüssel>` (für die Bilder, die der Stil anfordert). */
     fun symbolFuerBild(bildname: String): String? = Symbol.entries.firstOrNull { it.bildname == bildname }?.material
+
+    /** ÖPNV-Fahrzeugbild `fz|…` zerlegt: [stil (k, t, s), Material-Symbol, Farbe, Nummer, hell (1/0), rund (1/0)]. */
+    fun fahrzeugBild(bildname: String): Array<String>? = de.nglab.sentinel.kern.oepnv.Fahrzeugbild.zerlegen(bildname)?.let {
+        arrayOf(it.stil.schluessel, it.material, it.farbe, it.nummer, if (it.hell) "1" else "0", if (it.rund) "1" else "0")
+    }
 }

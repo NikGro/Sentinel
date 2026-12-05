@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Timeline
+import androidx.compose.material.icons.filled.Gesture
 import androidx.compose.material.icons.filled.Title
 import androidx.compose.material.icons.filled.Tram
 import androidx.compose.material.icons.filled.Visibility
@@ -84,6 +85,7 @@ fun Symbol.bild(): ImageVector = when (this) {
     Symbol.Schild -> Icons.Filled.Shield
     Symbol.Geofence -> Icons.Filled.Notifications
     Symbol.Verlauf -> Icons.Filled.Timeline
+    Symbol.Spur -> Icons.Filled.Gesture
     Symbol.Ordner -> Icons.Filled.Folder
     Symbol.Aktenkoffer -> Icons.Filled.Work
     Symbol.Ziel -> Icons.Filled.MyLocation
@@ -143,6 +145,7 @@ object Kartenbilder {
                 val symbol = Symbol.entries.firstOrNull { it.schluessel == teile.first() }
                 if (symbol != null) style.addImage(name, ort(symbol, farbe("#" + teile.getOrElse(1) { "8E8E93" })))
             }
+            name.startsWith("fz|") -> de.nglab.sentinel.kern.oepnv.Fahrzeugbild.zerlegen(name)?.let { style.addImage(name, fahrzeug(it)) }
             name == "sym-a" -> style.addImage(name, grossesA())
             name.startsWith("sym-") -> Symbol.entries.firstOrNull { it.bildname == name }?.let { style.addImage(name, zeichen(it.bild(), 15f, Color.WHITE)) }
             name == "zeichen-a" -> style.addImage(name, buchstabeA())
@@ -194,6 +197,61 @@ object Kartenbilder {
     }
 
     /** Linienschild: abgerundetes Rechteck in Linienfarbe mit weißem Rand. */
+    /**
+     * ÖPNV-Fahrzeug wie auf iOS: Lagekarte als Kapsel (24 dp) mit Fahrzeugsymbol und Nummer in Weiß, weißer Rand
+     * (gestrichelt, wenn nur im Takt geschätzt), Schatten; ÖPNV-Karte als Liniennummer (S-Bahn rund, sonst eckig).
+     */
+    private fun fahrzeug(t: de.nglab.sentinel.kern.oepnv.Fahrzeugteile): Bitmap {
+        val f = farbe(t.farbe)
+        val rand = px(5f)
+        if (t.stil == de.nglab.sentinel.kern.oepnv.Fahrzeugstil.Schild) {
+            val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (t.hell) Color.BLACK else Color.WHITE
+                textSize = px(9f * 1.25f)
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 900, false)
+            }
+            val tw = text.measureText(t.nummer)
+            val w = maxOf(tw + 2 * px(5f), px(22.5f))
+            val h = px(17.5f)
+            val b = Bitmap.createBitmap((w + 2 * rand).toInt(), (h + 2 * rand).toInt(), Bitmap.Config.ARGB_8888)
+            val c = Canvas(b)
+            val r = RectF(rand, rand, rand + w, rand + h)
+            val radius = px(if (t.rund) 8.75f else 1.9f)
+            c.drawRoundRect(r, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = f; setShadowLayer(px(1.5f), 0f, 0f, Color.argb(90, 0, 0, 0)) })
+            c.drawText(t.nummer, r.centerX() - tw / 2, r.centerY() - (text.ascent() + text.descent()) / 2, text)
+            return b
+        }
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = px(13f)
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 900, false)
+        }
+        val tw = if (t.nummer.isEmpty()) 0f else text.measureText(t.nummer)
+        val icon = when (t.material) {
+            "subway" -> androidx.compose.material.icons.Icons.Filled.Subway
+            "train" -> androidx.compose.material.icons.Icons.Filled.Train
+            "tram" -> androidx.compose.material.icons.Icons.Filled.Tram
+            "directions_boat" -> androidx.compose.material.icons.Icons.Filled.DirectionsBoat
+            else -> androidx.compose.material.icons.Icons.Filled.DirectionsBus
+        }
+        val z = zeichen(icon, 14f, Color.WHITE)
+        val h = px(24f)
+        val w = px(7f) + z.width + (if (tw > 0) px(3f) + tw else 0f) + px(7f)
+        val b = Bitmap.createBitmap((w + 2 * rand).toInt(), (h + 2 * rand).toInt(), Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        val r = RectF(rand, rand, rand + w, rand + h)
+        c.drawRoundRect(r, h / 2, h / 2, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = f; setShadowLayer(px(3f), 0f, px(1f), Color.argb(90, 0, 0, 0)) })
+        c.drawBitmap(z, r.left + px(7f), r.centerY() - z.height / 2f, null)
+        if (tw > 0) c.drawText(t.nummer, r.left + px(7f) + z.width + px(3f), r.centerY() - (text.ascent() + text.descent()) / 2, text)
+        val kante = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = px(2f)
+            if (t.stil == de.nglab.sentinel.kern.oepnv.Fahrzeugstil.Takt) pathEffect = android.graphics.DashPathEffect(floatArrayOf(px(3f), px(2f)), 0f)
+        }
+        val innen = RectF(r.left + px(1f), r.top + px(1f), r.right - px(1f), r.bottom - px(1f))
+        c.drawRoundRect(innen, h / 2 - px(1f), h / 2 - px(1f), kante)
+        return b
+    }
+
     private fun schild(f: Int): Bitmap {
         val w = px(30f).toInt()
         val h = px(22f).toInt()

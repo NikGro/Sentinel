@@ -49,6 +49,7 @@ enum class Symbol(val schluessel: String, val sf: String, val material: String) 
     Kreis("kreis", "circle.dashed", "my_location"),
     Pfeil("pfeil", "arrow.up.right", "timeline"),
     Verlauf("verlauf", "point.bottomleft.forward.to.point.topright.scurvepath", "timeline"),
+    Spur("spur", "scribble.variable", "gesture"),
 
     // Gruppen
     Ordner("ordner", "folder.fill", "folder"),

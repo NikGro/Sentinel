@@ -41,7 +41,7 @@ sealed interface Anlegbar {
     /** Eigener Weg ab jetzt als Spur auf der Karte (ohne Platzieren; siehe `Verlauf.standortspur`). */
     data object Standortspur : Anlegbar {
         override val titel: String get() = "Standortspur"
-        override val symbol: Symbol get() = Symbol.Verlauf
+        override val symbol: Symbol get() = Symbol.Spur
     }
 
     /** Aufgezeichneten Verlauf einer Kraft, eines Fahrzeugs oder Ziels zeigen (Auswahl über `Verlauf.auswahl`). */

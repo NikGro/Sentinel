@@ -97,9 +97,6 @@ fun PlusMenue(paket: Boolean = false, orte: Boolean = false, dauerhaftBearbeiten
                     repeat((3 - eintraege.size % 3) % 3) { Spacer(Modifier.weight(1f)) }
                 }
             }
-            dauerhaftBearbeiten?.let {
-                androidx.compose.material3.OutlinedButton(onClick = it, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Dauerhafte Orte bearbeiten") }
-            }
         }
     }
 }

@@ -5125,6 +5125,19 @@ function first_1(_this__u8e3s4) {
     return iterator.d1();
   }
 }
+function single_1(_this__u8e3s4) {
+  if (isInterface(_this__u8e3s4, KtList))
+    return single_0(_this__u8e3s4);
+  else {
+    var iterator = _this__u8e3s4.b1();
+    if (!iterator.c1())
+      throw NoSuchElementException.l('Collection is empty.');
+    var single = iterator.d1();
+    if (iterator.c1())
+      throw IllegalArgumentException.v('Collection has more than one element.');
+    return single;
+  }
+}
 function minOrNull(_this__u8e3s4) {
   var iterator = _this__u8e3s4.b1();
   if (!iterator.c1())
@@ -5254,7 +5267,7 @@ function drop_0(_this__u8e3s4, n) {
   }
   return substring_0(_this__u8e3s4, coerceAtMost(n, _this__u8e3s4.length));
 }
-function single_1(_this__u8e3s4) {
+function single_2(_this__u8e3s4) {
   var tmp;
   switch (charSequenceLength(_this__u8e3s4)) {
     case 0:
@@ -9717,6 +9730,28 @@ function indexOf_0(_this__u8e3s4, char, startIndex, ignoreCase) {
   }
   return tmp;
 }
+function split(_this__u8e3s4, delimiters, ignoreCase, limit) {
+  ignoreCase = ignoreCase === VOID ? false : ignoreCase;
+  limit = limit === VOID ? 0 : limit;
+  if (delimiters.length === 1) {
+    var delimiter = delimiters[0];
+    // Inline function 'kotlin.text.isNotEmpty' call
+    if (charSequenceLength(delimiter) > 0) {
+      return split_1(_this__u8e3s4, delimiter, ignoreCase, limit);
+    }
+  }
+  // Inline function 'kotlin.collections.map' call
+  var this_0 = asIterable(rangesDelimitedBy(_this__u8e3s4, delimiters, VOID, ignoreCase, limit));
+  // Inline function 'kotlin.collections.mapTo' call
+  var destination = ArrayList.y(collectionSizeOrDefault(this_0, 10));
+  var _iterator__ex2g4s = this_0.b1();
+  while (_iterator__ex2g4s.c1()) {
+    var item = _iterator__ex2g4s.d1();
+    var tmp$ret$3 = substring_1(_this__u8e3s4, item);
+    destination.z(tmp$ret$3);
+  }
+  return destination;
+}
 function startsWith_0(_this__u8e3s4, prefix, ignoreCase) {
   ignoreCase = ignoreCase === VOID ? false : ignoreCase;
   var tmp;
@@ -9748,14 +9783,14 @@ function startsWith_1(_this__u8e3s4, char, ignoreCase) {
   ignoreCase = ignoreCase === VOID ? false : ignoreCase;
   return charSequenceLength(_this__u8e3s4) > 0 && equals_1(charSequenceGet(_this__u8e3s4, 0), char, ignoreCase);
 }
-function split(_this__u8e3s4, delimiters, ignoreCase, limit) {
+function split_0(_this__u8e3s4, delimiters, ignoreCase, limit) {
   ignoreCase = ignoreCase === VOID ? false : ignoreCase;
   limit = limit === VOID ? 0 : limit;
   if (delimiters.length === 1) {
-    return split_0(_this__u8e3s4, toString(delimiters[0]), ignoreCase, limit);
+    return split_1(_this__u8e3s4, toString(delimiters[0]), ignoreCase, limit);
   }
   // Inline function 'kotlin.collections.map' call
-  var this_0 = asIterable(rangesDelimitedBy(_this__u8e3s4, delimiters, VOID, ignoreCase, limit));
+  var this_0 = asIterable(rangesDelimitedBy_0(_this__u8e3s4, delimiters, VOID, ignoreCase, limit));
   // Inline function 'kotlin.collections.mapTo' call
   var destination = ArrayList.y(collectionSizeOrDefault(this_0, 10));
   var _iterator__ex2g4s = this_0.b1();
@@ -9890,7 +9925,7 @@ function regionMatchesImpl(_this__u8e3s4, thisOffset, other, otherOffset, length
      while (inductionVariable < length);
   return true;
 }
-function split_0(_this__u8e3s4, delimiter, ignoreCase, limit) {
+function split_1(_this__u8e3s4, delimiter, ignoreCase, limit) {
   requireNonNegativeLimit(limit);
   var currentOffset = 0;
   var nextIndex = indexOf_1(_this__u8e3s4, delimiter, currentOffset, ignoreCase);
@@ -9917,6 +9952,14 @@ function split_0(_this__u8e3s4, delimiter, ignoreCase, limit) {
   var tmp$ret$1 = toString_1(charSequenceSubSequence(_this__u8e3s4, tmp2_0, endIndex_0));
   result.z(tmp$ret$1);
   return result;
+}
+function rangesDelimitedBy(_this__u8e3s4, delimiters, startIndex, ignoreCase, limit) {
+  startIndex = startIndex === VOID ? 0 : startIndex;
+  ignoreCase = ignoreCase === VOID ? false : ignoreCase;
+  limit = limit === VOID ? 0 : limit;
+  requireNonNegativeLimit(limit);
+  var delimitersList = asList(delimiters);
+  return new DelimitedRangesSequence(_this__u8e3s4, startIndex, limit, rangesDelimitedBy$lambda(delimitersList, ignoreCase));
 }
 function substring_1(_this__u8e3s4, range) {
   return toString_1(charSequenceSubSequence(_this__u8e3s4, range.kf(), range.lf() + 1 | 0));
@@ -9948,12 +9991,12 @@ var State_instance;
 function State_getInstance() {
   return State_instance;
 }
-function rangesDelimitedBy(_this__u8e3s4, delimiters, startIndex, ignoreCase, limit) {
+function rangesDelimitedBy_0(_this__u8e3s4, delimiters, startIndex, ignoreCase, limit) {
   startIndex = startIndex === VOID ? 0 : startIndex;
   ignoreCase = ignoreCase === VOID ? false : ignoreCase;
   limit = limit === VOID ? 0 : limit;
   requireNonNegativeLimit(limit);
-  return new DelimitedRangesSequence(_this__u8e3s4, startIndex, limit, rangesDelimitedBy$lambda(delimiters, ignoreCase));
+  return new DelimitedRangesSequence(_this__u8e3s4, startIndex, limit, rangesDelimitedBy$lambda_0(delimiters, ignoreCase));
 }
 function padStart_0(_this__u8e3s4, length, padChar) {
   padChar = padChar === VOID ? _Char___init__impl__6a9atx(32) : padChar;
@@ -10019,6 +10062,68 @@ function calcNext($this) {
     $this.yi_1 = 1;
   }
 }
+function findAnyOf(_this__u8e3s4, strings, startIndex, ignoreCase, last) {
+  if (!ignoreCase && strings.g1() === 1) {
+    var string = single_1(strings);
+    var index = !last ? indexOf_1(_this__u8e3s4, string, startIndex) : lastIndexOf(_this__u8e3s4, string, startIndex);
+    return index < 0 ? null : to(index, string);
+  }
+  var indices = !last ? numberRangeToNumber(coerceAtLeast(startIndex, 0), charSequenceLength(_this__u8e3s4)) : downTo(coerceAtMost(startIndex, get_lastIndex_4(_this__u8e3s4)), 0);
+  if (typeof _this__u8e3s4 === 'string') {
+    var inductionVariable = indices.r1_1;
+    var last_0 = indices.s1_1;
+    var step = indices.t1_1;
+    if (step > 0 && inductionVariable <= last_0 || (step < 0 && last_0 <= inductionVariable))
+      do {
+        var index_0 = inductionVariable;
+        inductionVariable = inductionVariable + step | 0;
+        var tmp$ret$0;
+        $l$block: {
+          // Inline function 'kotlin.collections.firstOrNull' call
+          var _iterator__ex2g4s = strings.b1();
+          while (_iterator__ex2g4s.c1()) {
+            var element = _iterator__ex2g4s.d1();
+            if (regionMatches(element, 0, _this__u8e3s4, index_0, element.length, ignoreCase)) {
+              tmp$ret$0 = element;
+              break $l$block;
+            }
+          }
+          tmp$ret$0 = null;
+        }
+        var matchingString = tmp$ret$0;
+        if (!(matchingString == null))
+          return to(index_0, matchingString);
+      }
+       while (!(index_0 === last_0));
+  } else {
+    var inductionVariable_0 = indices.r1_1;
+    var last_1 = indices.s1_1;
+    var step_0 = indices.t1_1;
+    if (step_0 > 0 && inductionVariable_0 <= last_1 || (step_0 < 0 && last_1 <= inductionVariable_0))
+      do {
+        var index_1 = inductionVariable_0;
+        inductionVariable_0 = inductionVariable_0 + step_0 | 0;
+        var tmp$ret$2;
+        $l$block_0: {
+          // Inline function 'kotlin.collections.firstOrNull' call
+          var _iterator__ex2g4s_0 = strings.b1();
+          while (_iterator__ex2g4s_0.c1()) {
+            var element_0 = _iterator__ex2g4s_0.d1();
+            if (regionMatchesImpl(element_0, 0, _this__u8e3s4, index_1, element_0.length, ignoreCase)) {
+              tmp$ret$2 = element_0;
+              break $l$block_0;
+            }
+          }
+          tmp$ret$2 = null;
+        }
+        var matchingString_0 = tmp$ret$2;
+        if (!(matchingString_0 == null))
+          return to(index_1, matchingString_0);
+      }
+       while (!(index_1 === last_1));
+  }
+  return null;
+}
 function lastIndexOf(_this__u8e3s4, string, startIndex, ignoreCase) {
   startIndex = startIndex === VOID ? get_lastIndex_4(_this__u8e3s4) : startIndex;
   ignoreCase = ignoreCase === VOID ? false : ignoreCase;
@@ -10056,7 +10161,20 @@ function substringAfter(_this__u8e3s4, delimiter, missingDelimiterValue) {
   var index = indexOf_0(_this__u8e3s4, delimiter);
   return index === -1 ? missingDelimiterValue : substring(_this__u8e3s4, index + 1 | 0, _this__u8e3s4.length);
 }
-function rangesDelimitedBy$lambda($delimiters, $ignoreCase) {
+function rangesDelimitedBy$lambda($delimitersList, $ignoreCase) {
+  return ($this$DelimitedRangesSequence, currentIndex) => {
+    var tmp0_safe_receiver = findAnyOf($this$DelimitedRangesSequence, $delimitersList, currentIndex, $ignoreCase, false);
+    var tmp;
+    if (tmp0_safe_receiver == null) {
+      tmp = null;
+    } else {
+      // Inline function 'kotlin.let' call
+      tmp = to(tmp0_safe_receiver.ih_1, tmp0_safe_receiver.jh_1.length);
+    }
+    return tmp;
+  };
+}
+function rangesDelimitedBy$lambda_0($delimiters, $ignoreCase) {
   return ($this$DelimitedRangesSequence, currentIndex) => {
     // Inline function 'kotlin.let' call
     var it = indexOfAny($this$DelimitedRangesSequence, $delimiters, currentIndex, $ignoreCase);
@@ -12376,24 +12494,24 @@ initMetadataForClass(AbstractCollection, 'AbstractCollection', VOID, VOID, [Coll
 initMetadataForClass(AbstractMutableCollection, 'AbstractMutableCollection', VOID, VOID, [Collection]);
 initMetadataForClass(IteratorImpl, 'IteratorImpl');
 initMetadataForClass(ListIteratorImpl, 'ListIteratorImpl');
-initMetadataForClass(AbstractMutableList, 'AbstractMutableList', VOID, VOID, [KtList, Collection]);
+initMetadataForClass(AbstractMutableList, 'AbstractMutableList', VOID, VOID, [Collection, KtList]);
 initMetadataForInterface(RandomAccess, 'RandomAccess');
 initMetadataForClass(SubList, 'SubList', VOID, VOID, [RandomAccess]);
 initMetadataForClass(AbstractMap, 'AbstractMap', VOID, VOID, [KtMap]);
 initMetadataForClass(AbstractMutableMap, 'AbstractMutableMap', VOID, VOID, [KtMutableMap]);
-initMetadataForClass(AbstractMutableSet, 'AbstractMutableSet', VOID, VOID, [KtSet, Collection]);
+initMetadataForClass(AbstractMutableSet, 'AbstractMutableSet', VOID, VOID, [Collection, KtSet]);
 initMetadataForCompanion(Companion_2);
-initMetadataForClass(ArrayList, 'ArrayList', ArrayList.r, VOID, [KtList, Collection, RandomAccess]);
+initMetadataForClass(ArrayList, 'ArrayList', ArrayList.r, VOID, [Collection, KtList, RandomAccess]);
 initMetadataForClass(HashMap, 'HashMap', HashMap.a7, VOID, [KtMutableMap]);
-initMetadataForClass(HashMapKeys, 'HashMapKeys', VOID, VOID, [KtSet, Collection]);
+initMetadataForClass(HashMapKeys, 'HashMapKeys', VOID, VOID, [Collection, KtSet]);
 initMetadataForClass(HashMapValues, 'HashMapValues', VOID, VOID, [Collection]);
-initMetadataForClass(HashMapEntrySetBase, 'HashMapEntrySetBase', VOID, VOID, [KtSet, Collection]);
+initMetadataForClass(HashMapEntrySetBase, 'HashMapEntrySetBase', VOID, VOID, [Collection, KtSet]);
 initMetadataForClass(HashMapEntrySet, 'HashMapEntrySet');
 initMetadataForClass(HashMapKeysDefault$iterator$1);
 initMetadataForClass(HashMapKeysDefault, 'HashMapKeysDefault');
 initMetadataForClass(HashMapValuesDefault$iterator$1);
 initMetadataForClass(HashMapValuesDefault, 'HashMapValuesDefault');
-initMetadataForClass(HashSet, 'HashSet', HashSet.q8, VOID, [KtSet, Collection]);
+initMetadataForClass(HashSet, 'HashSet', HashSet.q8, VOID, [Collection, KtSet]);
 initMetadataForCompanion(Companion_3);
 initMetadataForClass(Itr, 'Itr');
 initMetadataForClass(KeysItr, 'KeysItr');
@@ -12404,7 +12522,7 @@ initMetadataForInterface(InternalMap, 'InternalMap');
 protoOf(InternalHashMap).k8 = containsAllEntries;
 initMetadataForClass(InternalHashMap, 'InternalHashMap', InternalHashMap.l7, VOID, [InternalMap]);
 initMetadataForClass(LinkedHashMap, 'LinkedHashMap', LinkedHashMap.ra, VOID, [KtMutableMap]);
-initMetadataForClass(LinkedHashSet, 'LinkedHashSet', LinkedHashSet.i1, VOID, [KtSet, Collection]);
+initMetadataForClass(LinkedHashSet, 'LinkedHashSet', LinkedHashSet.i1, VOID, [Collection, KtSet]);
 initMetadataForInterface(Continuation, 'Continuation');
 initMetadataForObject(CompletedContinuation, 'CompletedContinuation', VOID, VOID, [Continuation]);
 initMetadataForClass(InterceptedCoroutine, 'InterceptedCoroutine', VOID, VOID, [Continuation]);
@@ -12818,8 +12936,9 @@ export {
   repeat as repeat2w4c6j8zoq09o,
   replace_0 as replace3le3ie7l9k8aq,
   replace as replaceqbix900hl8kl,
-  single_1 as single29ec4rh52687r,
-  split as split3d3yeauc4rm2n,
+  single_2 as single29ec4rh52687r,
+  split_0 as split3d3yeauc4rm2n,
+  split as split2bvyvnrlcifjv,
   startsWith as startsWith26w8qjqapeeq6,
   startsWith_1 as startsWith1bgirhbedtv2y,
   substringAfter as substringAfter1hku067gwr5ve,
@@ -12832,6 +12951,7 @@ export {
   toDouble as toDouble1kn912gjoizjp,
   toIntOrNull as toIntOrNull3w2d066r9pvwm,
   toInt as toInt2q8uldh7sc951,
+  toLongOrNull_0 as toLongOrNull12l1gfztrukv1,
   toLongOrNull as toLongOrNullutqivezb0wx1,
   toString_3 as toString1h6jjoch8cjt8,
   toUByte as toUByteh6p4wmqswkrs,

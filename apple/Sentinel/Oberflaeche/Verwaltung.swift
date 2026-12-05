@@ -300,31 +300,30 @@ private struct Instanzen: View {
         let stand = modell.stand
         NavigationStack {
             List {
+                if !stand.imDienst {
+                    Section {
+                        Label("Außer Dienst", systemImage: "moon.zzz.fill").foregroundStyle(.secondary)
+                    } footer: {
+                        Text("Eine Instanz öffnen oder beitreten, um in den Dienst zu gehen. Lage, Ziele, Kräfte und Chat gibt es nur innerhalb einer Instanz.")
+                    }
+                }
                 Section {
                     ForEach(stand.eigeneInstanzen, id: \.id) { i in
-                        let offen = i.id == stand.instanz && stand.imDienst
+                        // Antippen öffnet, nach links wischen verlässt (geht überall, auch bei der Standardinstanz; wer
+                        // keine Instanz mehr hat, ist außer Dienst). Gelöscht wird erst nach dem Verlassen, darunter.
+                        let offen = i.id == stand.instanz && stand.imDienst && !modell.dauerhaftOffen
                         Button {
                             if !offen { _ = modell.lage.instanzWechseln(id: i.id) }
                             schliessen()
                         } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: "map.fill").foregroundStyle(Color.primary).frame(width: 28)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(i.data.name).font(.headline).foregroundStyle(Color.primary)
-                                    let b = Verwaltung.shared.beschreibung(stand: stand, i: i)
-                                    if offen { Text("Geöffnet").font(.caption.weight(.semibold)).foregroundStyle(.green) }
-                                    else if !b.isEmpty { Text(b).font(.caption).foregroundStyle(.secondary) }
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                            }
+                            Instanzzeile(i: i, offen: offen)
                         }
                         .tint(Color.primary)
                         .accessibilityIdentifier("instanz-oeffnen")
-                        .contextMenu { instanzMenue(stand, i) }
-                        .swipeActions {
-                            if Verwaltung.shared.darfVerlassen(i: i) { Button("Verlassen") { _ = modell.lage.instanzVerlassen(id: i.id) }.tint(.orange) }
+                        .swipeActions(edge: .trailing) {
+                            Button("Verlassen", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { _ = modell.lage.instanzVerlassen(id: i.id) }
                         }
+                        .contextMenu { instanzMenue(stand, i) }
                     }
                     Button("Neue Instanz", systemImage: "plus.circle.fill") {
                         neu = NamenAuswahl(id: "neu", titel: "Neue Instanz", paket: false, name: "", beschreibung: "")
@@ -332,22 +331,40 @@ private struct Instanzen: View {
                 } header: {
                     Text("Meine Instanzen")
                 } footer: {
-                    Text("Antippen öffnet, nach links wischen verlässt. Jede Instanz hat ihre eigene Lage, eigene Ziele, A-Position und Notrufe. Geöffnet ist immer genau eine. Löschen lässt sich eine Instanz nach dem Verlassen unter „Weitere Instanzen“.")
+                    Text("Antippen öffnet, nach links wischen verlässt. Jede Instanz hat ihre eigene Lage, eigene Ziele, Chats, A-Position und Notrufe. Geöffnet ist immer genau eine. Aus den anderen kommen A-Position und Notruf als Hinweis. Löschen lässt sich eine Instanz nach dem Verlassen unter „Weitere Instanzen“.")
                 }
                 if !stand.andereInstanzen.isEmpty {
-                    Section("Weitere Instanzen") {
+                    Section {
                         ForEach(stand.andereInstanzen, id: \.id) { i in
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(i.data.name)
-                                    let b = Verwaltung.shared.beschreibung(stand: stand, i: i)
-                                    if !b.isEmpty { Text(b).font(.caption).foregroundStyle(.secondary) }
+                            // Antippen tritt bei, nach links wischen löscht.
+                            Button { _ = modell.lage.instanzBeitreten(id: i.id) } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(i.data.name)
+                                        Text(Verwaltung.shared.mitglieder(i: i)).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Zeilenpfeil()
                                 }
-                                Spacer()
-                                Button("Beitreten") { _ = modell.lage.instanzBeitreten(id: i.id) }
-                                    .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                                .contentShape(.rect)
+                            }
+                            .tint(Color.primary)
+                            .accessibilityHint("Tritt der Instanz bei")
+                            .swipeActions(edge: .trailing) {
+                                if Verwaltung.shared.darfLoeschen(i: i) {
+                                    Button("Löschen", systemImage: "trash", role: .destructive) { loeschen = i }
+                                }
+                            }
+                            .contextMenu {
+                                if Verwaltung.shared.darfLoeschen(i: i) {
+                                    Button("Löschen", systemImage: "trash", role: .destructive) { loeschen = i }
+                                }
                             }
                         }
+                    } header: {
+                        Text("Weitere Instanzen")
+                    } footer: {
+                        Text("Antippen tritt bei, nach links wischen löscht.")
                     }
                 }
                 Section {
@@ -355,13 +372,13 @@ private struct Instanzen: View {
                         modell.dauerhaftOffen = true
                         schliessen()
                     } label: {
-                        Sonderzeile(titel: "Dauerhafte Orte bearbeiten", text: "Gilt in allen Instanzen. Nur Werkzeuge für Markierungen.", symbol: "pin.fill")
+                        Sonderzeile(titel: "Dauerhafte Orte bearbeiten", text: "Gilt in allen Instanzen. Nur Werkzeuge für Markierungen.", symbol: "pin.fill", offen: modell.dauerhaftOffen)
                     }
                     .tint(Color.primary)
                     NavigationLink {
                         PaketListe(schliessen: schliessen)
                     } label: {
-                        Sonderzeile(titel: "Paket vorbereiten", text: "Pakete anlegen und bearbeiten, dann in einen Einsatz übernehmen.", symbol: "shippingbox.fill")
+                        Sonderzeile(titel: "Paket vorbereiten", text: "Pakete anlegen und bearbeiten, dann in einen Einsatz übernehmen.", symbol: "shippingbox.fill", offen: stand.istPaketbereich)
                     }
                 } header: {
                     Label("Sonderbereiche", systemImage: "wrench.and.screwdriver")
@@ -381,28 +398,64 @@ private struct Instanzen: View {
                     _ = modell.lage.instanzBearbeiten(id: a.id, name: name, beschreibung: beschreibung)
                 }
             }
-            .confirmationDialog("„\(loeschen?.data.name ?? "")“ löschen?", isPresented: Binding(get: { loeschen != nil }, set: { if !$0 { loeschen = nil } }), titleVisibility: .visible) {
+            .alert("„\(loeschen?.data.name ?? "")“ löschen?", isPresented: Binding(get: { loeschen != nil }, set: { if !$0 { loeschen = nil } })) {
+                Button("Abbrechen", role: .cancel) {}
                 Button("Löschen", role: .destructive) {
                     if let l = loeschen { _ = modell.lage.instanzLoeschen(id: l.id) }
-                    loeschen = nil
                 }
             } message: {
-                Text("Alle Inhalte darin werden für alle entfernt.")
+                Text("Lage, Ziele, Chats und Bestreifung dieser Instanz werden für alle Mitglieder gelöscht. Das lässt sich nicht rückgängig machen.")
             }
         }
     }
 
+    /// Wie bisher: Umbenennen (nicht bei der Standardinstanz) und Verlassen; Löschen erst unter „Weitere Instanzen“.
     @ViewBuilder
     private func instanzMenue(_ stand: LageStand, _ i: Versioniert<Instanz>) -> some View {
-        if Verwaltung.shared.darfBearbeiten(stand: stand, i: i) {
+        if Verwaltung.shared.darfLoeschen(i: i) {
             Button("Umbenennen", systemImage: "pencil") {
-                umbenennen = NamenAuswahl(id: i.id, titel: "Umbenennen", paket: i.data.istPaket, name: i.data.name, beschreibung: i.data.beschreibung)
+                umbenennen = NamenAuswahl(id: i.id, titel: "Instanz bearbeiten", paket: i.data.istPaket, name: i.data.name, beschreibung: i.data.beschreibung)
             }
-            Button("Löschen", systemImage: "trash", role: .destructive) { loeschen = i }
         }
-        if !i.data.istPaket, Verwaltung.shared.darfVerlassen(i: i) {
-            Button("Verlassen", systemImage: "rectangle.portrait.and.arrow.right") { _ = modell.lage.instanzVerlassen(id: i.id) }
+        Button("Verlassen", systemImage: "rectangle.portrait.and.arrow.right") { _ = modell.lage.instanzVerlassen(id: i.id) }
+    }
+}
+
+/// Zeile einer eigenen Instanz wie bisher: Symbol (Karte für die Standardinstanz, sonst Fadenkreuz), Name, darunter
+/// „Geöffnet“ in Grün oder die Beschreibung, rechts der Pfeil.
+private struct Instanzzeile: View {
+    let i: Versioniert<Instanz>
+    let offen: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: i.id == Instanz.companion.HAUPT ? "map.fill" : "scope")
+                .foregroundStyle(.tint)
+                .frame(width: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(i.data.name).font(.body.weight(offen ? .semibold : .regular))
+                if offen {
+                    Text("Geöffnet").font(.caption.weight(.semibold)).foregroundStyle(.green)
+                } else if !i.data.beschreibung.isEmpty {
+                    Text(i.data.beschreibung).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+            }
+            Spacer(minLength: 6)
+            Zeilenpfeil()
         }
+        .lineLimit(1)
+        .contentShape(.rect)
+        .accessibilityHint("Öffnet die Instanz")
+    }
+}
+
+/// Pfeil am rechten Rand einer Zeile, die beim Antippen weiterführt (wie in den Einstellungen).
+struct Zeilenpfeil: View {
+    var body: some View {
+        Image(systemName: "chevron.right")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.tertiary)
+            .accessibilityHidden(true)
     }
 }
 
@@ -411,14 +464,17 @@ private struct Sonderzeile: View {
     let titel: String
     let text: String
     let symbol: String
+    var offen = false
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol).foregroundStyle(.purple).frame(width: 28)
+            Image(systemName: symbol).font(.title3).foregroundStyle(.purple).frame(width: 26)
             VStack(alignment: .leading, spacing: 2) {
-                Text(titel).font(.headline).foregroundStyle(Color.primary)
+                Text(titel).font(.body.weight(.semibold))
                 Text(text).font(.caption).foregroundStyle(.secondary)
             }
+            Spacer()
+            if offen { Text("Geöffnet").font(.caption.weight(.semibold)).foregroundStyle(.purple) }
         }
     }
 }

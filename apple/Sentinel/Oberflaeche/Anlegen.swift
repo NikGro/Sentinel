@@ -29,11 +29,6 @@ struct PlusMenue: View {
                     ForEach(gruppen.indices, id: \.self) { i in
                         abschnitt((gruppen[i].first as String?) ?? "", (gruppen[i].second as? [Anlegbar]) ?? [])
                     }
-                    if let dauerhaftBearbeiten {
-                        Button("Dauerhafte Orte bearbeiten", systemImage: "mappin.and.ellipse", action: dauerhaftBearbeiten)
-                            .buttonStyle(.glass)
-                            .frame(maxWidth: .infinity)
-                    }
                 }
                 .padding(16)
             }
@@ -63,9 +58,10 @@ struct PlusMenue: View {
                             // Wie bisher: Ziele mit dynamischer Standortquelle (Person, Fahrzeug) tragen das Funksymbol.
                             if let z = e as? AnlegbarNeuesZiel, z.art != .objekt {
                                 Image(systemName: "dot.radiowaves.left.and.right")
-                                    .font(.caption2.weight(.semibold))
+                                    .font(.caption2.weight(.bold))
                                     .foregroundStyle(.secondary)
-                                    .padding(10)
+                                    .padding(8)
+                                    .accessibilityLabel("mit dynamischem Standort")
                             }
                         }
                         .contentShape(.rect(cornerRadius: 18))

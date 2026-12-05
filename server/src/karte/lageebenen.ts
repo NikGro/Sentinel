@@ -331,22 +331,17 @@ export function lageEbenen(variante: Variante): Ebene[] {
       filter: ['all', ['!', ['has', 'point_count']], ['==', ['get', 'a'], true]],
       layout: { 'icon-image': 'zeichen-a', 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-offset': ['get', 'versatz'], 'icon-anchor': 'bottom-left' },
     },
-    // ÖPNV-Fahrzeuge: Linienschild in Linienfarbe
+    // ÖPNV-Fahrzeuge wie in der bisherigen App: Bild der Plattform (`bild` = „fz|stil|typ|#farbe|nummer“) mit
+    // Fahrzeugsymbol und Nummer (Lagekarte) bzw. Liniennummer im HVV-Stil (ÖPNV-Karte).
     {
       id: 'lage-oepnv-fahrzeuge',
       type: 'symbol',
       source: 's-oepnv-fahrzeuge',
       layout: {
-        'icon-image': ['concat', 'schild-', ['get', 'farbe']],
-        'icon-text-fit': 'both',
-        'icon-text-fit-padding': [2, 5, 2, 5],
+        'icon-image': ['get', 'bild'],
         'icon-allow-overlap': true,
-        'text-allow-overlap': true,
-        'text-field': ['get', 'titel'],
-        'text-font': SCHRIFT_FETT,
-        'text-size': 12,
+        'icon-ignore-placement': true,
       },
-      paint: { 'text-color': weiss },
     },
     // Auswahl: Ring um das angetippte Objekt bzw. den Punkt auf einer Strecke
     {

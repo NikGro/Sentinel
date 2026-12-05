@@ -293,11 +293,18 @@ class Szene {
     }
 
     private fun fahrzeugEigenschaften(id: String, d: Markierung): JsonObject = buildJsonObject {
+        val uebernommen = id.startsWith("markierung:")
+        val farbe = d.linie?.farbe ?: farbe(d.farbe)
+        val typ = d.linie?.typ ?: "bus"
         put("id", id)
-        put("art", if (id.startsWith("markierung:")) "markierung" else "oepnv")
+        put("art", if (uebernommen) "markierung" else "oepnv")
         put("titel", d.linie?.ref ?: "")
-        put("farbe", d.linie?.farbe ?: farbe(d.farbe))
-        put("typ", d.linie?.typ ?: "bus")
+        put("farbe", farbe)
+        put("typ", typ)
+        // Wie bisher: Kapsel mit Fahrzeugsymbol; im Takt nur geschätzte Fahrzeuge mit gestricheltem Rand.
+        put("bild", de.nglab.sentinel.kern.oepnv.Fahrzeugbild.name(
+            if (uebernommen) de.nglab.sentinel.kern.oepnv.Fahrzeugstil.Kapsel else de.nglab.sentinel.kern.oepnv.Fahrzeugstil.Takt,
+            typ, farbe, d.linie?.ref ?: ""))
     }
 
     /** Eigener Standort: Punkt, Richtung (Grad) und Darstellung (punkt, fahrzeug, pfeil). */
