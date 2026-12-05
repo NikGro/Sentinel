@@ -93,9 +93,11 @@ data class Kartenebenen(
         fun ebenenliste(stand: LageStand): List<Ebeneneintrag> = stand.ebenenSortiert.filter { it.data.istLive }.map { e ->
             val anzahl = stand.markierungen.values.count { it.data.layerId == e.id }
             val art = when (e.data.art) { "dauerhaft" -> "Bleibt dauerhaft"; "paket" -> "Paket"; "argus" -> "Argus Predict"; else -> "Laufender Einsatz" }
-            val symbol = when (e.data.art) { "dauerhaft" -> "pin"; "paket" -> "shippingbox"; "argus" -> "chart.bar.xaxis"; else -> "scope" }
-            Ebeneneintrag(e.id, e.data.name, "$art · $anzahl Objekte", symbol)
+            Ebeneneintrag(e.id, e.data.name, "$art · $anzahl Objekte", ebenensymbol(e.data.art))
         }
+
+        /** Symbol (SF) einer Ebene nach ihrer Art. */
+        fun ebenensymbol(art: String): String = when (art) { "dauerhaft" -> "pin"; "paket" -> "shippingbox"; "argus" -> "chart.bar.xaxis"; else -> "scope" }
 
         /** Markierungen der Ebene „Lage“ (für „Lage-Ebene leeren“). */
         fun lageObjekte(stand: LageStand): Int = stand.markierungen.values.count { it.data.layerId == de.nglab.sentinel.kern.modell.Ebene.LAGE }

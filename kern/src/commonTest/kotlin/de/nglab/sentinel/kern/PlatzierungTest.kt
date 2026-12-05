@@ -16,6 +16,25 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PlatzierungTest {
+    @Test
+    fun markierungseditorWieBisher() {
+        val stand = de.nglab.sentinel.kern.lage.LageStand(ebenen = mapOf(
+            "lage" to de.nglab.sentinel.kern.modell.Versioniert("lage", data = de.nglab.sentinel.kern.modell.Ebene("Lage", "lage", "live")),
+            "dauerhaft" to de.nglab.sentinel.kern.modell.Versioniert("dauerhaft", data = de.nglab.sentinel.kern.modell.Ebene("Dauerhafte Orte", "dauerhaft", "live")),
+            "argus" to de.nglab.sentinel.kern.modell.Versioniert("argus", data = de.nglab.sentinel.kern.modell.Ebene("Argus", "argus", "live")),
+        ))
+        assertEquals(listOf("lage"), Markierungseditor.ebenen(stand, de.nglab.sentinel.kern.lage.Bereich.Lage).map { it.id })
+        assertEquals(listOf("dauerhaft"), Markierungseditor.ebenen(stand, de.nglab.sentinel.kern.lage.Bereich.DauerhafteOrte).map { it.id })
+        val p = GeoPunkt(53.0, 10.0)
+        assertTrue(Markierungseditor.zeigtAnhaenge(Markierung("lage", Form.Marker, punkte = listOf(p))))
+        assertFalse(Markierungseditor.zeigtAnhaenge(Markierung("lage", Form.Text, punkte = listOf(p))))
+        val spur = Markierung("lage", Form.Verlauf, symbol = Markierung.STANDORTSPUR, punkte = listOf(p))
+        assertTrue(Markierungseditor.mitStandortspurNachHaeufigkeit(spur, true).standortspurNachHaeufigkeit)
+        assertEquals("1250", Markierungseditor.haltestellenText(1234.0))
+        val kreis = Markierung("lage", Form.Kreis, punkte = listOf(p))
+        assertEquals(100_000.0, Markierungseditor.radiusAusText(kreis, "999999"))
+    }
+
     private val a = GeoPunkt(52.5, 13.4)
     private val b = GeoPunkt(52.51, 13.41)
     private val c = GeoPunkt(52.52, 13.39)

@@ -146,7 +146,8 @@ struct MarkierungsEditor: View {
     @State private var notiz = ""
     @State private var farbe = ""
     @State private var symbol = ""
-    @State private var radius: Double = 150
+    /// Radius als Text wie bisher („Radius in Metern“, „Meter“); Haltestellen zusätzlich mit Regler.
+    @State private var radiusText = ""
     @State private var ebene = ""
     @State private var trackerId = ""
     @State private var ausloeser: Ausloeser = .verlassen
@@ -156,73 +157,77 @@ struct MarkierungsEditor: View {
     @State private var sichtung = Date.now
     @State private var haltestellen = false
     @State private var haltRadius = 500.0
+    /// Felder ohne eigenes Eingabefeld (Anhänge, ÖPNV, zugeordnete Haltestelle) direkt an der Markierung.
+    @State private var basis: Markierung?
+    @State private var naheHalte: [NaherHalt] = []
+    @State private var halteGeladen = false
 
     /// −1 = Ablauf unverändert lassen (nur bei bestehenden Markierungen).
     private static let unveraendert = -1
+    private var ed: Markierungseditor { Markierungseditor.shared }
+    private var jetztMs: Int64 { Int64(Date.now.timeIntervalSince1970 * 1000) }
 
     private var aktuell: Markierung {
-        let m = bearbeitung.markierung
-        let geaendert = Markierungseditor.shared.aendern(
-            m: m, titel: titel, notiz: notiz, farbe: farbe, symbol: symbol,
-            radius: Markierungseditor.shared.zeigtRadius(m: m) ? KotlinDouble(value: radius) : m.radius,
+        let m = basis ?? bearbeitung.markierung
+        let radius: KotlinDouble? = ed.zeigtRadius(m: m) ? KotlinDouble(value: ed.radiusAusText(m: m, text: radiusText)) : m.radius
+        let geaendert = ed.aendern(
+            m: m, titel: titel, notiz: notiz, farbe: farbe, symbol: symbol, radius: radius,
             layerId: ebene, ausloeser: m.typ == .geofence ? ausloeser : m.ausloeser, ziele: Array(ziele).sorted()
         )
-        let mitTracker = Markierungseditor.shared.mitTracker(m: geaendert, trackerId: trackerId)
-        guard Markierungseditor.shared.zeigtSichtung(m: m) else { return mitTracker }
-        return Markierungseditor.shared.mitSichtung(m: mitTracker, zeitMs: Int64(sichtung.timeIntervalSince1970 * 1000), jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000))
+        let mitTracker = ed.mitTracker(m: geaendert, trackerId: trackerId)
+        guard ed.zeigtSichtung(m: m) else { return mitTracker }
+        return ed.mitSichtung(m: mitTracker, zeitMs: Int64(sichtung.timeIntervalSince1970 * 1000), jetztMs: jetztMs)
     }
+
+    private func aendern(_ f: (Markierung) -> Markierung) { basis = f(basis ?? bearbeitung.markierung) }
 
     var body: some View {
         let m = aktuell
         let stand = modell.stand
-        let fehlt = Markierungseditor.shared.fehlt(m: m)
+        let fehlt = ed.fehlt(m: m)
         NavigationStack {
             Form {
-                if Markierungseditor.shared.zeigtSichtung(m: m) {
-                    Section {
-                        DatePicker("Datum und Uhrzeit", selection: $sichtung, in: ...Date.now, displayedComponents: [.date, .hourAndMinute])
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
-                            ForEach(Markierungseditor.shared.sichtungMinuten.map { $0.intValue }, id: \.self) { minuten in
-                                Button { sichtung = Date.now.addingTimeInterval(TimeInterval(-minuten * 60)) } label: {
-                                    Text(Markierungseditor.shared.sichtungTitel(minuten: Int32(minuten)))
-                                        .font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                                        .frame(maxWidth: .infinity)
-                                }
-                                .buttonStyle(.bordered)
-                                .buttonBorderShape(.capsule)
-                                .accessibilityLabel(minuten == 0 ? "Jetzt" : "vor \(minuten) Minuten")
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    } header: {
-                        Text("Letzte Sichtung")
-                    } footer: {
-                        Text("Knöpfe: Minuten vor jetzt. Ab diesem Zeitpunkt wächst der Raum, in dem sich die Zielperson zu Fuß, mit dem ÖPNV oder dem Fahrzeug befinden kann.")
-                    }
-                    if bearbeitung.neu {
-                        Section {
-                            Toggle("Haltestellen im Umkreis", systemImage: "bus.fill", isOn: $haltestellen)
-                            if haltestellen {
-                                Picker("Umkreis", selection: $haltRadius) {
-                                    ForEach(Markierungseditor.shared.haltestellenRadien.map { $0.doubleValue }, id: \.self) { meter in
-                                        Text(Format.shared.entfernung(meter: meter)).tag(meter)
-                                    }
-                                }
-                            }
-                        } footer: {
-                            Text("Zeigt zusätzlich alle Bus- und Bahnhaltestellen rund um den Ort der letzten Sichtung.")
-                        }
-                    }
-                }
+                if ed.zeigtSichtung(m: m) { sichtungAbschnitte }
+                if m.typ.istOepnv { oepnvAbschnitte(m) }
+                if ed.zeigtHaltZuordnung(m: m) { haltZuordnung(m) }
 
                 Section {
                     TextField(m.typ == .text ? "Text" : "Bezeichnung", text: $titel)
-                    TextField("Notiz", text: $notiz, axis: .vertical).lineLimit(2...6)
+                    TextField("Notiz", text: $notiz, axis: .vertical).lineLimit(1...5)
                 } footer: {
                     if let fehlt { Text(fehlt) }
                 }
 
-                if Markierungseditor.shared.zeigtFarbe(m: m) {
+                if ed.zeigtAnhaenge(m: m) {
+                    Section("Fotos und Dateien") {
+                        AnhangListe(
+                            anhaenge: m.anhaenge,
+                            hinzufuegen: { a in aendern { ed.mitAnhaengen(m: $0, anhaenge: Anhaenge.shared.mit(liste: $0.anhaenge, a: a)) } },
+                            entfernen: { id in aendern { ed.mitAnhaengen(m: $0, anhaenge: Anhaenge.shared.ohne(liste: $0.anhaenge, blobId: id)) } }
+                        )
+                    }
+                }
+
+                if ed.zeigtStandortspur(m: m) {
+                    // Einstellung der Standortspur: Farbe nach Alter oder nach Häufigkeit (über alle Fahnder).
+                    let haeufigkeit = symbol == Markierung.companion.STANDORTSPUR_HAEUFIGKEIT
+                    Section {
+                        Picker("Farbe nach", selection: Binding(
+                            get: { haeufigkeit },
+                            set: { symbol = $0 ? Markierung.companion.STANDORTSPUR_HAEUFIGKEIT : Markierung.companion.STANDORTSPUR }
+                        )) {
+                            Text("Alter").tag(false)
+                            Text("Häufigkeit").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                    } header: {
+                        Text("Standortspur")
+                    } footer: {
+                        Text(ed.standortspurHinweis(haeufigkeit: haeufigkeit))
+                    }
+                }
+
+                if ed.zeigtFarbe(m: m) {
                     Section("Farbe") {
                         HStack(spacing: 0) {
                             ForEach(Farben.shared.palette.indices, id: \.self) { i in
@@ -243,7 +248,7 @@ struct MarkierungsEditor: View {
                     }
                 }
 
-                if Markierungseditor.shared.zeigtSymbol(m: m) {
+                if ed.zeigtSymbol(m: m) {
                     Section("Symbol") {
                         let gewaehltes = Symbol.companion.vonGespeichert(wert: symbol, ersatz: .nadel)
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8), spacing: 12) {
@@ -262,48 +267,41 @@ struct MarkierungsEditor: View {
                     }
                 }
 
-                if Markierungseditor.shared.zeigtRadius(m: m) {
-                    Section(m.typ == .haltestellen ? "Umkreis" : "Radius") {
+                if m.typ == .haltestellen {
+                    Section("Umkreis") {
                         HStack(spacing: 12) {
-                            Slider(value: $radius, in: Markierungseditor.shared.radiusMin(m: m)...Markierungseditor.shared.reglerMax(m: m), step: 10)
-                            Text(Format.shared.entfernung(meter: radius)).monospacedDigit().frame(width: 72, alignment: .trailing)
+                            Slider(value: Binding(
+                                get: { ed.haltestellenRegler(text: radiusText) },
+                                set: { radiusText = ed.haltestellenText(regler: $0) }
+                            ), in: 100...3000)
+                            TextField("Meter", text: $radiusText)
+                                .keyboardType(.numberPad)
+                                .multilineTextAlignment(.trailing)
+                                .frame(width: 64)
+                            Text("m").foregroundStyle(.secondary)
                         }
                     }
                 }
 
-                if Markierungseditor.shared.zeigtZiele(m: m) {
-                    Section("Alarm beim") {
-                        Picker("Alarm beim", selection: $ausloeser) {
-                            Text("Verlassen").tag(Ausloeser.verlassen)
-                            Text("Betreten").tag(Ausloeser.betreten)
-                        }
-                        .pickerStyle(.segmented)
-                    }
-                    Section("Überwachte Ziele") {
-                        ForEach(stand.zieleSortiert, id: \.id) { z in
-                            Button {
-                                if ziele.contains(z.id) { ziele.remove(z.id) } else { ziele.insert(z.id) }
-                            } label: {
-                                HStack {
-                                    Text(z.data.anzeigename).foregroundStyle(Color.primary)
-                                    Spacer()
-                                    if ziele.contains(z.id) { Image(systemName: "checkmark").foregroundStyle(.tint) }
-                                }
-                            }
-                        }
+                if ed.zeigtZiele(m: m) { geofenceAbschnitte(m, stand) }
+
+                if m.typ == .kreis {
+                    Section("Radius in Metern") {
+                        TextField("Radius", text: $radiusText).keyboardType(.numberPad)
                     }
                 }
 
-                let ebenen = stand.ebenenSortiert.filter { $0.data.art == Ebene.companion.LAGE || $0.data.art == Ebene.companion.DAUERHAFT }
-                if ebenen.count > 1 {
-                    Section {
-                        Picker("Ebene", selection: $ebene) {
-                            ForEach(ebenen, id: \.id) { e in Text(e.data.name).tag(e.id) }
+                Section {
+                    Picker("Ebene", selection: $ebene) {
+                        ForEach(ed.ebenen(stand: stand, b: modell.bereich), id: \.id) { e in
+                            Label(e.name, systemImage: e.symbol).tag(e.id)
                         }
                     }
+                } footer: {
+                    Text(Markierungseditor.shared.EBENE_HINWEIS)
                 }
 
-                if Markierungseditor.shared.zeigtTracker(m: m) && !stand.tracker.isEmpty {
+                if ed.zeigtTracker(m: m) && !stand.tracker.isEmpty {
                     Section {
                         Picker("Tracker", systemImage: "sensor.tag.radiowaves.forward", selection: $trackerId) {
                             Text("Kein Tracker").tag("")
@@ -314,20 +312,19 @@ struct MarkierungsEditor: View {
                     }
                 }
 
-                if Markierungseditor.shared.zeigtLebensdauer(m: m) {
+                if ed.zeigtLebensdauer(m: m) {
                     Section {
                         Picker("Lebensdauer", systemImage: "timer", selection: $lebensdauer) {
-                            if !bearbeitung.neu {
-                                Text(bearbeitung.markierung.ablauf.map { "Bis \(Date(timeIntervalSince1970: Double($0.int64Value) / 1000).formatted(date: .abbreviated, time: .shortened))" } ?? "Unverändert")
+                            if !bearbeitung.neu, let ablauf = bearbeitung.markierung.ablauf {
+                                Text("Bis \(Date(timeIntervalSince1970: Double(ablauf.int64Value) / 1000).formatted(date: .abbreviated, time: .shortened))")
                                     .tag(Self.unveraendert)
                             }
-                            ForEach(Markierungseditor.shared.lebensdauern, id: \.sekunden) { l in
+                            ForEach(ed.lebensdauern, id: \.sekunden) { l in
                                 Text(l.titel).tag(Int(l.sekunden))
                             }
                         }
                     } footer: {
-                        Text(lebensdauer == 0 || (lebensdauer == Self.unveraendert && bearbeitung.markierung.ablauf == nil)
-                             ? "Bleibt, bis sie jemand löscht." : "Löscht sich danach von selbst, damit die Karte übersichtlich bleibt.")
+                        Text(lebensdauer == 0 ? "Bleibt, bis sie jemand löscht." : "Löscht sich danach von selbst, damit die Karte übersichtlich bleibt.")
                     }
                 }
 
@@ -344,7 +341,10 @@ struct MarkierungsEditor: View {
                             schliessen()
                         }
                     } footer: {
-                        if let v = stand.markierungen[bearbeitung.id] { Text("Zuletzt geändert von \(stand.name(akteurId: v.updatedBy))") }
+                        if let v = stand.markierungen[bearbeitung.id] {
+                            let wann = Date(timeIntervalSince1970: Double(v.updatedAt) / 1000).formatted(.relative(presentation: .named))
+                            Text("Zuletzt geändert von \(stand.name(akteurId: v.updatedBy)), \(wann)")
+                        }
                     }
                 }
             }
@@ -355,10 +355,10 @@ struct MarkierungsEditor: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern") {
                         let dauer: KotlinInt? = lebensdauer == Self.unveraendert ? nil : KotlinInt(int: Int32(lebensdauer))
-                        let fertig = Markierungseditor.shared.sichern(m: m, lebensdauerSekunden: dauer, jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000))
+                        let fertig = ed.sichern(m: m, lebensdauerSekunden: dauer, jetztMs: jetztMs)
                         _ = modell.lage.markierungSichern(m: fertig, id: bearbeitung.id)
-                        if bearbeitung.neu && haltestellen && Markierungseditor.shared.zeigtSichtung(m: fertig) {
-                            _ = modell.lage.markierungSichern(m: Markierungseditor.shared.haltestellenZu(raum: fertig, radius: haltRadius), id: Lage.companion.neueId())
+                        if bearbeitung.neu && haltestellen && ed.zeigtSichtung(m: fertig) {
+                            _ = modell.lage.markierungSichern(m: ed.haltestellenZu(raum: fertig, radius: haltRadius), id: Lage.companion.neueId())
                         }
                         schliessen()
                     }
@@ -369,17 +369,255 @@ struct MarkierungsEditor: View {
         }
         .onAppear {
             let m = bearbeitung.markierung
+            basis = m
             titel = m.titel
             notiz = m.notiz
             farbe = m.farbe
             symbol = m.symbol
-            radius = Markierungseditor.shared.radius(m: m)
+            radiusText = ed.radiusText(m: m)
             ebene = m.layerId
             trackerId = m.trackerId ?? ""
             if let z = m.zeit { sichtung = Date(timeIntervalSince1970: Double(z.int64Value) / 1000) }
             ausloeser = m.ausloeser ?? .verlassen
             ziele = Set(m.ziele)
-            lebensdauer = bearbeitung.neu ? 0 : Self.unveraendert
+            lebensdauer = bearbeitung.neu || m.ablauf == nil ? 0 : Self.unveraendert
+        }
+    }
+
+    // MARK: Fahndungsraum
+
+    @ViewBuilder private var sichtungAbschnitte: some View {
+        Section {
+            DatePicker("Datum und Uhrzeit", selection: $sichtung, in: ...Date.now, displayedComponents: [.date, .hourAndMinute])
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                ForEach(ed.sichtungMinuten.map { $0.intValue }, id: \.self) { minuten in
+                    // Einmalige Aktion: setzt die Zeit, bleibt aber nicht ausgewählt.
+                    Button { sichtung = Date.now.addingTimeInterval(TimeInterval(-minuten * 60)) } label: {
+                        Text(ed.sichtungTitel(minuten: Int32(minuten)))
+                            .font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .tint(.accentColor)
+                    .accessibilityLabel(minuten == 0 ? "Jetzt" : "vor \(minuten) Minuten")
+                }
+            }
+            .padding(.vertical, 4)
+        } header: {
+            Text("Letzte Sichtung")
+        } footer: {
+            Text("Knöpfe: Minuten vor jetzt. Ab diesem Zeitpunkt wächst der Raum, in dem sich die Zielperson zu Fuß, mit dem ÖPNV oder dem Fahrzeug befinden kann.")
+        }
+        if bearbeitung.neu {
+            Section {
+                Toggle("Haltestellen im Umkreis", systemImage: "bus.fill", isOn: $haltestellen)
+                if haltestellen {
+                    Picker("Umkreis", selection: $haltRadius) {
+                        ForEach(ed.haltestellenRadien.map { $0.doubleValue }, id: \.self) { meter in
+                            Text(Format.shared.entfernung(meter: meter)).tag(meter)
+                        }
+                    }
+                }
+            } footer: {
+                Text("Zeigt zusätzlich alle Bus- und Bahnhaltestellen rund um den Ort der letzten Sichtung.")
+            }
+        }
+    }
+
+    // MARK: Geofence
+
+    @ViewBuilder private func geofenceAbschnitte(_ m: Markierung, _ stand: LageStand) -> some View {
+        Section {
+            Picker("Alarm beim", selection: $ausloeser) {
+                Text("Verlassen").tag(Ausloeser.verlassen)
+                Text("Betreten").tag(Ausloeser.betreten)
+            }
+            .pickerStyle(.segmented)
+            if m.radius != nil {
+                HStack {
+                    Text("Radius")
+                    Spacer()
+                    TextField("Meter", text: $radiusText)
+                        .keyboardType(.numberPad)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 80)
+                    Text("m").foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            Text("Alarm")
+        } footer: {
+            Text(ausloeser == .betreten
+                 ? "Betritt eines der Ziele den Bereich, bekommen alle in der Instanz einen Alarm."
+                 : "Verlässt eines der Ziele den Bereich, bekommen alle in der Instanz einen Alarm.")
+        }
+        Section {
+            if stand.zieleSortiert.isEmpty {
+                Text("Noch keine Ziele angelegt.").foregroundStyle(.secondary)
+            }
+            ForEach(stand.zieleSortiert, id: \.id) { z in
+                Button {
+                    if ziele.contains(z.id) { ziele.remove(z.id) } else { ziele.insert(z.id) }
+                } label: {
+                    HStack {
+                        Label(z.data.anzeigename, systemImage: Self.zielSymbol(z.data.art)).foregroundStyle(.primary)
+                        Spacer()
+                        if ziele.contains(z.id) { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+                    }
+                }
+                .accessibilityAddTraits(ziele.contains(z.id) ? .isSelected : [])
+            }
+        } header: {
+            Text("Überwachte Ziele")
+        } footer: {
+            Text("Ausgewertet auf dem Server, der Alarm erreicht alle Verbundenen in der Instanz.")
+        }
+    }
+
+    private static func zielSymbol(_ art: Zielart) -> String {
+        switch art {
+        case .person: "person.fill"
+        case .fahrzeug: "car.fill"
+        default: "house.fill"
+        }
+    }
+
+    // MARK: ÖPNV
+
+    @ViewBuilder private func oepnvAbschnitte(_ m: Markierung) -> some View {
+        if ed.istEchteFahrt(m: m) {
+            // Aus der ÖPNV-Karte übernommen: Halte und Zeiten kommen aus dem Fahrplan, nichts von Hand einzustellen.
+            Section {
+                if let l = m.linie {
+                    HStack(spacing: 10) {
+                        Linienschild(name: l.ref, mode: l.typ, eigene: l.farbe, groesse: 15)
+                        Text("Richtung \(l.richtung)")
+                    }
+                }
+                if let erster = m.haltNamen.first, let letzter = m.haltNamen.last {
+                    LabeledContent("Strecke", value: "\(erster) → \(letzter)")
+                }
+            } header: {
+                Text("Echte Fahrt")
+            } footer: {
+                Text("Zeiten und Verspätungen führt der Server laufend nach (Transitous).")
+            }
+            if m.typ == .oepnvLinie {
+                Section {
+                    Teilwahl(teile: Binding(
+                        get: { Set(ed.oepnvTeile(m: m)) },
+                        set: { neu in aendern { ed.mitOepnvTeilen(m: $0, teile: Array(neu)) } }
+                    ))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets())
+                } header: {
+                    Text("Auf der Karte zeigen")
+                }
+            }
+        } else {
+            if let l = m.linie {
+                Section("Linie") {
+                    HStack(spacing: 12) {
+                        Linienschild(name: l.ref, mode: l.typ, eigene: l.farbe, groesse: 15)
+                            .frame(minWidth: 52, alignment: .leading)
+                        Text("Richtung \(l.richtung)").lineLimit(2)
+                    }
+                }
+            }
+            if m.typ == .oepnvLinie, let erster = m.haltNamen.first, let letzter = m.haltNamen.last {
+                Section("Strecke") {
+                    LabeledContent("Ganze Linie", value: "\(erster) → \(letzter)")
+                    LabeledContent("Halte", value: "\(m.haltNamen.count)")
+                }
+            }
+            oepnvZeiten(m)
+        }
+    }
+
+    private func abfahrt(_ m: Markierung) -> Binding<Date> {
+        Binding(
+            get: { m.zeit.map { Date(timeIntervalSince1970: Double($0.int64Value) / 1000) } ?? .now },
+            set: { neu in aendern { ed.mitAbfahrt(m: $0, ms: Int64(neu.timeIntervalSince1970 * 1000)) } }
+        )
+    }
+
+    @ViewBuilder private func oepnvZeiten(_ m: Markierung) -> some View {
+        if m.typ == .oepnvFahrzeug {
+            Section {
+                HStack {
+                    DatePicker("Abfahrt am Start", selection: abfahrt(m), displayedComponents: [.hourAndMinute])
+                    Button("Jetzt") { abfahrt(m).wrappedValue = .now }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                }
+                if let an = ed.ankunftMs(m: m) {
+                    LabeledContent("Ankunft Endhalt", value: Date(timeIntervalSince1970: Double(an.int64Value) / 1000).formatted(date: .omitted, time: .shortened))
+                }
+            } footer: {
+                Text("Die Position wird nach typischem Tempo geschätzt (keine Echtzeitdaten). Das Fahrzeug löscht sich nach der Ankunft selbst.")
+            }
+        } else {
+            Section {
+                Toggle("Fahrzeuge im Takt einblenden", isOn: Binding(
+                    get: { m.takt != nil },
+                    set: { an in aendern { ed.mitTakt(m: $0, minuten: an ? KotlinInt(int: 10) : nil, jetztMs: jetztMs) } }
+                ))
+                if let takt = m.takt?.intValue {
+                    Stepper("Alle \(takt) Minuten", value: Binding(
+                        get: { takt },
+                        set: { neu in aendern { ed.mitTakt(m: $0, minuten: KotlinInt(int: Int32(neu)), jetztMs: jetztMs) } }
+                    ), in: 2...60)
+                    DatePicker("Eine Abfahrt am Start", selection: abfahrt(m), displayedComponents: [.hourAndMinute])
+                }
+            } footer: {
+                Text("Eingeblendete Fahrzeuge sind nach Takt und typischem Tempo geschätzt (keine Echtzeitdaten). Antippen legt eines als ÖPNV-Fahrzeug an.")
+            }
+        }
+    }
+
+    // MARK: Haltestelle zuordnen
+
+    private func haltZuordnung(_ m: Markierung) -> some View {
+        Section {
+            if !halteGeladen {
+                ProgressView()
+            } else if naheHalte.isEmpty {
+                Text("Keine bekannte Haltestelle in der Nähe.").foregroundStyle(.secondary)
+            }
+            ForEach(naheHalte.indices, id: \.self) { i in
+                let h = naheHalte[i]
+                Button {
+                    titel = h.name
+                    aendern { ed.mitHalt(m: $0, h: h) }
+                } label: {
+                    HStack(spacing: 10) {
+                        Haltzeichen(groesse: 18)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(h.name)
+                            HStack(spacing: 3) {
+                                ForEach(h.linien.prefix(8).indices, id: \.self) { j in
+                                    Linienschild(name: h.linien[j].ref, mode: h.linien[j].typ, eigene: h.linien[j].farbe)
+                                }
+                            }
+                        }
+                        Spacer()
+                        Text(Format.shared.entfernung(meter: h.meter)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        if titel == h.name { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                    }
+                }
+                .tint(.primary)
+            }
+        } header: {
+            Text("Echte Haltestelle zuordnen")
+        } footer: {
+            Text("Übernimmt Name, genaue Lage und Linien der gewählten Haltestelle.")
+        }
+        .task {
+            guard let api = modell.api, let p = bearbeitung.markierung.punkte.first else { halteGeladen = true; return }
+            naheHalte = (try? await NaherHalt.companion.laden(api: api, punkt: p, radius: 400)) ?? []
+            halteGeladen = true
         }
     }
 }

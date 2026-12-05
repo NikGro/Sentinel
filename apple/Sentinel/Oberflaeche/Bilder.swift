@@ -58,11 +58,31 @@ struct ServerBild: View {
 /// Fotos und Dateien eines Ziels: Vorschaubilder, Antippen zeigt das Bild groß, das Menü bietet Titelfoto und
 /// Entfernen. Änderungen wirken sofort (`aendern` erhält eine Änderung am jeweils aktuellen Stand).
 struct AnhaengeAbschnitt: View {
-    @Environment(AppModell.self) private var modell
     let ziel: Ziel
     let aendern: (@escaping (Ziel) -> Ziel) -> Void
     /// Nur ansehen (Zielansicht): ohne Hinzufügen und Entfernen.
     var nurAnsehen = false
+
+    var body: some View {
+        AnhangListe(
+            anhaenge: ziel.anhaenge, titelfoto: Anhaenge.shared.titelfoto(z: ziel), nurAnsehen: nurAnsehen,
+            hinzufuegen: { a in aendern { Anhaenge.shared.hinzufuegen(z: $0, a: a) } },
+            entfernen: { id in aendern { Anhaenge.shared.entfernen(z: $0, blobId: id) } },
+            alsTitelfoto: { id in aendern { Anhaenge.shared.alsTitelfoto(z: $0, blobId: id) } }
+        )
+    }
+}
+
+/// Fotos und Dateien als reine Liste (Ziele und Markierungen): Raster mit gestrichelter Kachel „Hinzufügen“,
+/// Dateien darunter. Ohne `alsTitelfoto` gibt es kein Titelfoto.
+struct AnhangListe: View {
+    @Environment(AppModell.self) private var modell
+    let anhaenge: [Anhang]
+    var titelfoto: String? = nil
+    var nurAnsehen = false
+    let hinzufuegen: (Anhang) -> Void
+    let entfernen: (String) -> Void
+    var alsTitelfoto: ((String) -> Void)? = nil
     @State private var auswahl: PhotosPickerItem?
     @State private var laedt = false
     @State private var fehler: String?
@@ -71,9 +91,7 @@ struct AnhaengeAbschnitt: View {
     struct GrossesBild: Identifiable { let id: String }
 
     var body: some View {
-        let bilder = Anhaenge.shared.bilder(z: ziel)
-        let titel = Anhaenge.shared.titelfoto(z: ziel)
-        // Wie bisher: Vorschaubilder und die gestrichelte Kachel „Hinzufügen“ im selben Raster.
+        let bilder = Anhaenge.shared.bilderIn(liste: anhaenge)
         if !bilder.isEmpty || !nurAnsehen {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 8)], spacing: 8) {
                 ForEach(bilder, id: \.blobId) { a in
@@ -81,12 +99,12 @@ struct AnhaengeAbschnitt: View {
                         .frame(height: 88)
                         .clipShape(.rect(cornerRadius: 12))
                         .overlay(alignment: .topTrailing) {
-                            if titel == a.blobId { Image(systemName: "star.fill").foregroundStyle(.yellow).padding(5).shadow(radius: 2) }
+                            if titelfoto == a.blobId { Image(systemName: "star.fill").foregroundStyle(.yellow).padding(5).shadow(radius: 2) }
                         }
                         .onTapGesture { gross = GrossesBild(id: a.blobId) }
                         .contextMenu(menuItems: { if !nurAnsehen {
-                            Button("Als Titelfoto", systemImage: "star") { aendern { Anhaenge.shared.alsTitelfoto(z: $0, blobId: a.blobId) } }
-                            Button("Entfernen", systemImage: "trash", role: .destructive) { aendern { Anhaenge.shared.entfernen(z: $0, blobId: a.blobId) } }
+                            if let alsTitelfoto { Button("Als Titelfoto", systemImage: "star") { alsTitelfoto(a.blobId) } }
+                            Button("Entfernen", systemImage: "trash", role: .destructive) { entfernen(a.blobId) }
                         } })
                 }
                 if !nurAnsehen {
@@ -114,13 +132,13 @@ struct AnhaengeAbschnitt: View {
                 .onTapGesture { gross = nil }
             }
         }
-        ForEach(Anhaenge.shared.dateien(z: ziel), id: \.blobId) { a in
+        ForEach(Anhaenge.shared.dateienIn(liste: anhaenge), id: \.blobId) { a in
             HStack {
                 Label(a.name.isEmpty ? "Datei" : a.name, systemImage: "doc")
                 Spacer()
                 Text(Anhaenge.shared.groesseText(bytes: a.groesse)).foregroundStyle(.secondary)
             }
-            .swipeActions { if !nurAnsehen { Button("Entfernen", role: .destructive) { aendern { Anhaenge.shared.entfernen(z: $0, blobId: a.blobId) } } } }
+            .swipeActions { if !nurAnsehen { Button("Entfernen", role: .destructive) { entfernen(a.blobId) } } }
         }
         if let fehler { Text(fehler).foregroundStyle(.red) }
     }
@@ -136,8 +154,7 @@ struct AnhaengeAbschnitt: View {
                 return
             }
             let d = try await api.hochladen(daten: Bruecke.shared.ausData(d: klein), mime: "image/jpeg")
-            let a = Anhaenge.shared.aus(d: d, name: "Foto.jpg")
-            aendern { Anhaenge.shared.hinzufuegen(z: $0, a: a) }
+            hinzufuegen(Anhaenge.shared.aus(d: d, name: "Foto.jpg"))
         } catch {
             fehler = "Hochladen fehlgeschlagen."
         }

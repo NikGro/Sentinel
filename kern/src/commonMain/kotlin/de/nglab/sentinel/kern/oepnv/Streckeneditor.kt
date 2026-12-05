@@ -31,6 +31,24 @@ data class LinienHalt(val name: String, val lat: Double, val lon: Double) {
     val punkt: GeoPunkt get() = GeoPunkt(lat, lon)
 }
 
+/** Linie an einer Haltestelle (Nummer, Verkehrsmittel, Farbe aus OpenStreetMap). */
+@Serializable
+data class HaltLinie(val ref: String, val typ: String, val farbe: String? = null)
+
+/** Bekannte Haltestelle in der Nähe eines Punkts, nächste zuerst. */
+@Serializable
+data class NaherHalt(val name: String, val lat: Double, val lon: Double, val meter: Double = 0.0, val linien: List<HaltLinie> = emptyList()) {
+    val punkt: GeoPunkt get() = GeoPunkt(lat, lon)
+
+    companion object {
+        /** Echte Haltestellen im Umkreis (eigene Daten); höchstens acht. */
+        @Throws(Exception::class)
+        suspend fun laden(api: Api, punkt: GeoPunkt, radius: Double = 400.0): List<NaherHalt> = runCatching {
+            json.decodeFromJsonElement(ListSerializer(serializer()), api.oepnvHaltestellenNahe(punkt, radius).jsonObject["haltestellen"]!!).take(8)
+        }.getOrDefault(emptyList())
+    }
+}
+
 /** Linie mit allen Halten einer Richtung und dem Fahrweg. */
 @Serializable
 data class OsmLinie(

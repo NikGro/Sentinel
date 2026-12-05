@@ -47,6 +47,12 @@ object Anhaenge {
     fun bilder(z: Ziel): List<Anhang> = z.anhaenge.filter { it.art == Anhangart.Bild }
     fun dateien(z: Ziel): List<Anhang> = z.anhaenge.filter { it.art != Anhangart.Bild }
 
+    /** Dieselben Schritte für eine reine Liste (Anhänge an Markierungen). */
+    fun mit(liste: List<Anhang>, a: Anhang): List<Anhang> = liste.filter { it.blobId != a.blobId } + a
+    fun ohne(liste: List<Anhang>, blobId: String): List<Anhang> = liste.filter { it.blobId != blobId }
+    fun bilderIn(liste: List<Anhang>): List<Anhang> = liste.filter { it.art == Anhangart.Bild }
+    fun dateienIn(liste: List<Anhang>): List<Anhang> = liste.filter { it.art != Anhangart.Bild }
+
     fun groesseText(bytes: Long): String = when {
         bytes >= 1_000_000 -> "${(bytes / 100_000) / 10.0} MB"
         bytes >= 1_000 -> "${bytes / 1_000} kB"

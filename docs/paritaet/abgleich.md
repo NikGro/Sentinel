@@ -69,3 +69,20 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | U2 | Lageübersicht | Titel „Lageübersicht“, „Fertig“; Abschnitte Einsatz (Lage, Funkkanal antippbar, Hinweise, „Titel und Hinweise bearbeiten“), A-Position (Name, seit, Linie und nächste Halte mit Zuweisungen), Kräfte (Bild, Name, Fortbewegung/Ruhemodus, Anrufen) | eine Textzeile, Kräfte ohne Bild, Titel = Einsatz | iOS behoben |
 | U3 | Funkkanal-Editor | Ziffernfeld 1–5, „Setzen“, Fußzeile | fehlte (nur unter Mehr) | iOS behoben |
 | U4 | Einsatzhinweise | Blatt „Einsatzinformationen“, Feld „Auftrag, Treffpunkt, Eigensicherung …“ | fehlte | iOS behoben |
+
+## Markierungs-Editor (MapObjectEditor, TransitObjectSection)
+
+| # | Element | Soll (alt) | Neu vorher | Stand |
+|---|---|---|---|---|
+| M1 | Standortspur | Abschnitt „Standortspur“, „Farbe nach“ Alter/Häufigkeit (segmentiert), Fußzeile je Wahl; ohne Farbabschnitt | fehlte | iOS behoben |
+| M2 | Fotos und Dateien | Raster mit „Hinzufügen“ bei allem außer Text, Haltestellen, Fahndungsraum, Geofence, Verlauf | fehlte | iOS behoben (Kern: `zeigtAnhaenge`, `Anhaenge.mit/ohne`) |
+| M3 | Ebene | immer sichtbar, Ebenen mit Symbol (ohne Argus; dauerhafte Orte nur im Bereich „Dauerhafte Orte“), Fußzeile „Dauerhafte Orte bleiben erhalten …“ | nur bei mehr als einer Ebene, ohne Symbol und Fußzeile | iOS behoben |
+| M4 | Radius | Haltestellen: Regler 100–3000 m (50er-Schritte) + Feld „Meter“ + „m“; Kreis: „Radius in Metern“ als Zahlenfeld; Geofence: Feld im Abschnitt „Alarm“ | nur Regler | iOS behoben |
+| M5 | Geofence | Abschnitt „Alarm“ mit Fußzeile je Auslöser; „Überwachte Ziele“ mit Symbol je Zielart, Häkchen in Akzentfarbe, „Noch keine Ziele angelegt.“, Fußzeile | ohne Fußzeilen und Symbole | iOS behoben |
+| M6 | Fußzeile | „Zuletzt geändert von X, vor …“ | ohne Zeit | iOS behoben |
+| M7 | Sichtungsknöpfe | Akzentfarbe | grau | iOS behoben |
+| M8 | Notiz | 1–5 Zeilen | 2–6 | iOS behoben |
+| M9 | ÖPNV echte Fahrt | „Echte Fahrt“ (Schild, Richtung, Strecke, Transitous-Hinweis), bei Strecken „Auf der Karte zeigen“ als Pillen (mind. eine) | fehlte | iOS behoben |
+| M10 | ÖPNV simuliert | „Linie“, „Strecke“ (ganze Linie, Halte), Takt (Schalter, Stepper 2–60, Abfahrt) bzw. Fahrzeug (Abfahrt + „Jetzt“, Ankunft Endhalt) | fehlte | iOS behoben; „Andere Linie“ entfällt, neue Strecken entstehen über „ÖPNV-Strecke“ |
+| M11 | Haltestelle | „Echte Haltestelle zuordnen“: bis 8 Halte im Umkreis von 400 m mit H-Zeichen, Linienschildern, Entfernung, Häkchen | fehlte | iOS behoben (Kern: `NaherHalt`) |
+| M12 | Gesperrt | dauerhafte Orte außerhalb ihres Bereichs ohne Bearbeiten; Hinweis mit Schloss | Kurzübersicht zeigt Schloss-Hinweis, kein Bearbeiten | gleichwertig |

@@ -239,6 +239,10 @@ class Api(private val client: HttpClient, val server: String, private val token:
         nahe?.let { parameter("lat", it.lat); parameter("lon", it.lon) }
     }
     @Throws(Exception::class)
+    suspend fun oepnvHaltestellenNahe(punkt: GeoPunkt, radius: Double): JsonElement = element(HttpMethod.Get, "api/v1/oepnv/haltestellen") {
+        parameter("lat", punkt.lat); parameter("lon", punkt.lon); parameter("radius", radius.toInt())
+    }
+    @Throws(Exception::class)
     suspend fun oepnvLinien(text: String, nahe: GeoPunkt?): JsonElement = element(HttpMethod.Get, "api/v1/oepnv/linien") {
         parameter("q", text)
         nahe?.let { parameter("lat", it.lat); parameter("lon", it.lon) }

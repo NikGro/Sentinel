@@ -310,6 +310,74 @@ object Markierungseditor {
     )
 
     fun zeigtSymbol(m: Markierung) = m.typ == Form.Marker
+    /** Fotos und Dateien wie bisher an allem außer Text, Haltestellen, Fahndungsraum, Geofence und Verlauf. */
+    fun zeigtAnhaenge(m: Markierung) = m.typ !in setOf(Form.Text, Form.Haltestellen, Form.Fahndungsraum, Form.Geofence, Form.Verlauf)
+    /** Standortspur: Farbe nach Alter oder nach Häufigkeit (über alle Fahnder). */
+    fun zeigtStandortspur(m: Markierung) = m.istStandortspur
+    fun mitStandortspurNachHaeufigkeit(m: Markierung, haeufigkeit: Boolean): Markierung =
+        m.copy(symbol = if (haeufigkeit) Markierung.STANDORTSPUR_HAEUFIGKEIT else Markierung.STANDORTSPUR)
+    fun standortspurHinweis(haeufigkeit: Boolean): String =
+        if (haeufigkeit) "Blau einmal gefahren, Rot fünfmal und öfter; Fahrten aller Fahnder mit Standortspur zählen zusammen." else "Blau alt, Rot neu."
+    const val EBENE_HINWEIS = "„Dauerhafte Orte“ bleiben erhalten, wenn die Lage zurückgesetzt wird."
+    /** Radius als Zahlenfeld (Kreis „Radius in Metern“, Geofence „Meter“); Haltestellen mit Regler 100–3000 m in 50er-Schritten. */
+    fun radiusText(m: Markierung): String = radius(m).toLong().toString()
+    fun radiusAusText(m: Markierung, text: String): Double =
+        (text.trim().replace(",", ".").toDoubleOrNull() ?: (Formen.radius(m.typ) ?: if (m.typ == Form.Haltestellen) 500.0 else 150.0)).coerceIn(radiusMin(m), radiusMax(m))
+    fun haltestellenRegler(text: String): Double = (text.trim().toDoubleOrNull() ?: 500.0).coerceIn(100.0, 3000.0)
+    fun haltestellenText(regler: Double): String = (kotlin.math.round(regler / 50.0) * 50).toLong().toString()
+
+    /**
+     * Wählbare Ebenen wie bisher: ohne Argus; die dauerhaften Orte nur in „Dauerhafte Orte bearbeiten“, dort nur sie.
+     */
+    fun ebenen(stand: de.nglab.sentinel.kern.lage.LageStand, b: de.nglab.sentinel.kern.lage.Bereich): List<Ebeneneintrag> =
+        stand.ebenenSortiert.filter { e ->
+            val dauerhaft = e.id == de.nglab.sentinel.kern.modell.Ebene.DAUERHAFT || e.data.art == de.nglab.sentinel.kern.modell.Ebene.DAUERHAFT
+            e.data.art != "argus" && dauerhaft == (b == de.nglab.sentinel.kern.lage.Bereich.DauerhafteOrte)
+        }.map { Ebeneneintrag(it.id, it.data.name, "", Kartenebenen.ebenensymbol(it.data.art)) }
+
+    /** Haltestelle von Hand gesetzt: echte Haltestelle zuordnen (Name, genaue Lage, erste Linie). */
+    fun zeigtHaltZuordnung(m: Markierung) = m.typ == Form.Haltestelle
+    fun mitHalt(m: Markierung, h: de.nglab.sentinel.kern.oepnv.NaherHalt): Markierung = m.copy(
+        titel = h.name,
+        punkte = listOf(h.punkt),
+        linie = h.linien.firstOrNull()?.let { de.nglab.sentinel.kern.modell.Linienverweis(id = "", ref = it.ref, typ = it.typ, richtung = "", farbe = it.farbe) } ?: m.linie,
+    )
+
+    /** Aus der ÖPNV-Karte übernommen: Halte und Zeiten kommen aus dem Fahrplan, nichts von Hand einzustellen. */
+    fun istEchteFahrt(m: Markierung): Boolean = m.typ.istOepnv && (m.fahrt != null || (m.linie?.id?.let { id -> id.isNotEmpty() && !id.all { it.isDigit() } } ?: false))
+
+    /** Sichtbare Teile einer ÖPNV-Strecke als Schlüssel der Pillen („fahrzeug“, „strecke“, „halte“). */
+    fun oepnvTeile(m: Markierung): List<String> = listOfNotNull(
+        "fahrzeug".takeIf { m.zeigtFahrzeug }, "strecke".takeIf { m.zeigtStrecke }, "halte".takeIf { m.zeigtHalte },
+    )
+
+    /**
+     * Teile ändern; mindestens einer bleibt an. Mit Strecke oder Haltestellen bleibt sie stehen, nur das Fahrzeug
+     * verschwindet fünf Minuten nach der Ankunft.
+     */
+    fun mitOepnvTeilen(m: Markierung, teile: List<String>): Markierung {
+        if (teile.isEmpty()) return m
+        val e = de.nglab.sentinel.kern.modell.OepnvEbenen(fahrzeug = "fahrzeug" in teile, strecke = "strecke" in teile, halte = "halte" in teile)
+        val ablauf = if (e.strecke || e.halte) null else m.fahrt?.zeiten?.filterNotNull()?.lastOrNull()?.plus(300_000) ?: m.ablauf
+        return m.copy(ebenen = e, ablauf = ablauf)
+    }
+
+    /** Geschätzte Ankunft am Endhalt (nach typischem Tempo), `null` ohne Abfahrt. */
+    fun ankunftMs(m: Markierung): Long? = m.zeit?.let {
+        it + (de.nglab.sentinel.kern.oepnv.OepnvSimulation.dauer(m.punkte, m.weg, m.linie?.typ ?: "bus") * 1000).toLong()
+    }
+
+    /** Abfahrt am Start; ein Fahrzeug löscht sich fünf Minuten nach der geschätzten Ankunft. */
+    fun mitAbfahrt(m: Markierung, ms: Long): Markierung {
+        val r = m.copy(zeit = ms)
+        return if (m.typ == Form.OepnvFahrzeug) r.copy(ablauf = ankunftMs(r)?.plus(300_000)) else r
+    }
+
+    /** Fahrzeuge im Takt (2–60 Minuten); beim Einschalten gilt jetzt als Abfahrt, falls noch keine gesetzt ist. */
+    fun mitTakt(m: Markierung, minuten: Int?, jetztMs: Long): Markierung =
+        m.copy(takt = minuten?.coerceIn(2, 60), zeit = if (minuten != null && m.zeit == null) jetztMs else m.zeit)
+
+    fun mitAnhaengen(m: Markierung, anhaenge: List<de.nglab.sentinel.kern.modell.Anhang>): Markierung = m.copy(anhaenge = anhaenge)
     fun zeigtFarbe(m: Markierung) = !m.istStandortspur && !m.typ.istOepnv
     fun zeigtRadius(m: Markierung) = m.typ == Form.Kreis || m.typ == Form.Haltestellen || (m.typ == Form.Geofence && m.radius != null)
     fun zeigtLebensdauer(m: Markierung) = m.typ != Form.OepnvFahrzeug
