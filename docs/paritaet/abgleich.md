@@ -158,3 +158,13 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 |---|---|---|---|---|
 | H1 | Hauptmenü-Zeile | „Im Dienst · Geöffnet: X“ bzw. „Paket: X“ / „Dauerhafte Orte bearbeiten“; bei verweigertem Standort orange „Standortzugriff in den Einstellungen erlauben“ | nur „Geöffnet“, kein Standorthinweis | iOS behoben |
 | H2 | Funkkanal und Einsatzinformationen | eigene Seite „Einsatz“: Funkkanal (Kanal bzw. „nicht gesetzt“, antippen öffnet die Eingabe), Einsatzinformationen mit „Für alle übernehmen“ und Fußzeile | Blatt mit drei Feldern | iOS behoben |
+
+## Hauptmenü: Instanzen und Pakete (InstancesScreen, PackagesScreen)
+
+| # | Element | Soll (alt) | Neu vorher | Stand |
+|---|---|---|---|---|
+| P1 | Instanzen, Weitere Instanzen, Sonderbereiche | Zeilen, Wischen, Kontextmenü, Rückfrage, Texte | gleich | gleich |
+| P2 | Paketzeile | Paket-Symbol in Lila, Name fett, Beschreibung, „In Bearbeitung“; Kapseln „Bearbeiten“ und „In „X“ übernehmen“ | Menü je Zeile | iOS behoben |
+| P3 | Übernehmen | Rückfrage „„P“ übernehmen?“ mit Erklärung; aus einem offenen Paket zuerst zurück in den Einsatz | sofort ohne Rückfrage | iOS behoben |
+| P4 | Wischen, Leer, Fußzeile | Wischen „Löschen“ (Rückfrage mit Hinweis) und „Umbenennen“ („Paket bearbeiten“); „Noch keine Pakete.“; Fußzeile zur Bibliothek | fehlte bzw. Aktionsblatt | iOS behoben |
+| P5 | Namensfenster | Name und Beschreibung mit Löschen-Knopf, Beschreibung zwei bis fünf Zeilen | einzeilig | iOS behoben |

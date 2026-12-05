@@ -526,63 +526,106 @@ private struct Sonderzeile: View {
     }
 }
 
-/// Pakete: vorbereiten (öffnet das Paket auf der Karte), in den Einsatz übernehmen, umbenennen, löschen.
+/// Pakete wie bisher: je Paket Name und Beschreibung, darunter die Kapseln „Bearbeiten“ und „In „X“ übernehmen“
+/// (mit Rückfrage); Wischen löscht oder benennt um.
 private struct PaketListe: View {
     @Environment(AppModell.self) private var modell
     let schliessen: () -> Void
     @State private var neu = false
     @State private var umbenennen: Versioniert<Instanz>?
     @State private var loeschen: Versioniert<Instanz>?
+    @State private var uebernehmen: Versioniert<Instanz>?
+
+    /// Einsatz, in den übernommen wird: der geöffnete, oder beim Bearbeiten eines Pakets der vorherige.
+    private func zielInstanz(_ stand: LageStand) -> Versioniert<Instanz>? {
+        stand.istPaketbereich ? stand.instanzen[Sonderbereich.shared.zurueck(stand: stand, vorher: modell.vorherigeInstanz)] : stand.aktuelleInstanz
+    }
 
     var body: some View {
         let stand = modell.stand
+        let ziel = zielInstanz(stand)
+        let sonder = Color(hex: Farben.shared.SONDERBEREICH)
         List {
-                Section("Pakete") {
-                    ForEach(stand.pakete, id: \.id) { p in
-                        Menu {
-                            Button("Vorbereiten", systemImage: "pencil.and.outline") {
+            Section {
+                if stand.pakete.isEmpty {
+                    Text("Noch keine Pakete.").foregroundStyle(.secondary)
+                }
+                ForEach(stand.pakete, id: \.id) { p in
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Image(systemName: "shippingbox.fill").foregroundStyle(sonder)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(p.data.name).font(.headline)
+                                if !p.data.beschreibung.isEmpty {
+                                    Text(p.data.beschreibung).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                            if p.id == stand.instanz {
+                                Text("In Bearbeitung").font(.caption.weight(.semibold)).foregroundStyle(sonder)
+                            }
+                        }
+                        HStack {
+                            Button("Bearbeiten", systemImage: "pencil.and.outline") {
                                 if !stand.istPaketbereich { modell.vorherigeInstanz = stand.instanz }
                                 _ = modell.lage.instanzWechseln(id: p.id)
                                 schliessen()
                             }
-                            if let ziel = stand.aktuelleInstanz, !ziel.data.istPaket {
-                                Button("In „\(ziel.data.name)“ übernehmen", systemImage: "square.and.arrow.down") { _ = modell.lage.paketUebernehmen(paketId: p.id) }
-                            }
-                            if Verwaltung.shared.darfBearbeiten(stand: stand, i: p) {
-                                Button("Umbenennen", systemImage: "pencil") { umbenennen = p }
-                                Button("Löschen", systemImage: "trash", role: .destructive) { loeschen = p }
-                            }
-                        } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(p.data.name).foregroundStyle(Color.primary)
-                                if !p.data.beschreibung.isEmpty { Text(p.data.beschreibung).font(.caption).foregroundStyle(.secondary) }
+                            Spacer()
+                            if let ziel {
+                                Button("In „\(ziel.data.name)“ übernehmen", systemImage: "square.and.arrow.down") { uebernehmen = p }
                             }
                         }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                        .font(.subheadline)
                     }
-                    Button("Neues Paket", systemImage: "plus.circle.fill") {
-                        neu = true
+                    .swipeActions(edge: .trailing) {
+                        if Verwaltung.shared.darfBearbeiten(stand: stand, i: p) {
+                            Button("Löschen", systemImage: "trash", role: .destructive) { loeschen = p }
+                            Button("Umbenennen", systemImage: "pencil") { umbenennen = p }
+                        }
                     }
                 }
+                Button("Neues Paket", systemImage: "plus.circle.fill") { neu = true }
+            } footer: {
+                Text("Pakete liegen in einer Bibliothek auf dem Server und stehen in allen Instanzen zur Verfügung. Beim Bearbeiten sind nur die Werkzeuge zum Anlegen sichtbar.")
+            }
         }
         .navigationTitle("Pakete")
-        .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $neu) {
             NamenEditor(titel: "Neues Paket", name0: "", beschreibung0: "") { name, beschreibung in
+                if !stand.istPaketbereich { modell.vorherigeInstanz = stand.instanz }
                 _ = modell.lage.instanzErstellen(name: name, beschreibung: beschreibung, paket: true)
+                schliessen()
             }
         }
         .sheet(isPresented: Binding(get: { umbenennen != nil }, set: { if !$0 { umbenennen = nil } })) {
             if let p = umbenennen {
-                NamenEditor(titel: "Umbenennen", name0: p.data.name, beschreibung0: p.data.beschreibung) { name, beschreibung in
+                NamenEditor(titel: "Paket bearbeiten", name0: p.data.name, beschreibung0: p.data.beschreibung) { name, beschreibung in
                     _ = modell.lage.instanzBearbeiten(id: p.id, name: name, beschreibung: beschreibung)
                 }
             }
         }
-        .confirmationDialog("„\(loeschen?.data.name ?? "")“ löschen?", isPresented: Binding(get: { loeschen != nil }, set: { if !$0 { loeschen = nil } }), titleVisibility: .visible) {
+        .alert("„\(uebernehmen?.data.name ?? "")“ übernehmen?", isPresented: Binding(get: { uebernehmen != nil }, set: { if !$0 { uebernehmen = nil } })) {
+            Button("Abbrechen", role: .cancel) {}
+            Button("Übernehmen") {
+                guard let p = uebernehmen, let ziel else { return }
+                // Aus einem geöffneten Paket heraus zuerst zurück in den Einsatz, dann übernehmen (gleiche Verbindung,
+                // also in dieser Reihenfolge).
+                if stand.istPaketbereich { _ = modell.lage.instanzWechseln(id: ziel.id) }
+                _ = modell.lage.paketUebernehmen(paketId: p.id)
+            }
+        } message: {
+            Text("Alle Objekte des Pakets werden in „\(ziel?.data.name ?? "")“ kopiert und sind danach eigenständige Objekte dieser Instanz. Das lässt sich nicht rückgängig machen.")
+        }
+        .alert("Paket „\(loeschen?.data.name ?? "")“ löschen?", isPresented: Binding(get: { loeschen != nil }, set: { if !$0 { loeschen = nil } })) {
+            Button("Abbrechen", role: .cancel) {}
             Button("Löschen", role: .destructive) {
                 if let l = loeschen { _ = modell.lage.instanzLoeschen(id: l.id) }
-                loeschen = nil
             }
+        } message: {
+            Text("Bereits übernommene Objekte bleiben in ihren Instanzen erhalten.")
         }
     }
 }
@@ -600,7 +643,10 @@ private struct NamenEditor: View {
         NavigationStack {
             Form {
                 TextField("Name", text: $name)
+                    .leerbar($name)
                 TextField("Beschreibung (optional)", text: $beschreibung, axis: .vertical)
+                    .lineLimit(2...5)
+                    .leerbar($beschreibung)
             }
             .navigationTitle(titel)
             .navigationBarTitleDisplayMode(.inline)
@@ -608,7 +654,7 @@ private struct NamenEditor: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { schliessen() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern") {
-                        sichern(name.trimmingCharacters(in: .whitespaces), beschreibung.trimmingCharacters(in: .whitespaces))
+                        sichern(String(name.trimmingCharacters(in: .whitespaces).prefix(60)), String(beschreibung.prefix(500)))
                         schliessen()
                     }
                     .disabled(Verwaltung.shared.nameFehlt(name: name) != nil)
