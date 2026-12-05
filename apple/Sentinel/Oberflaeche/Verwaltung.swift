@@ -140,7 +140,6 @@ struct Kraftbild: View {
 /// Mehr im Hauptmenü: eigenes Profil, Verwaltung, Sicherheit, Verbindung.
 private struct HauptmenueMehr: View {
     @Environment(AppModell.self) private var modell
-    @State private var profil = false
     @State private var abmelden = false
 
     var body: some View {
@@ -150,34 +149,28 @@ private struct HauptmenueMehr: View {
             List {
                 if let ich = stand.ich {
                     Section {
-                        Button { profil = true } label: {
-                            HStack(spacing: 12) {
-                                Kraftbild(spitzname: ich.data.spitzname, foto: ich.data.fotoBlob, groesse: 52)
+                        NavigationLink {
+                            ProfilEditor(id: ich.id, f: ich.data)
+                        } label: {
+                            HStack(spacing: 14) {
+                                Kraftbild(spitzname: ich.data.spitzname, foto: ich.data.fotoBlob, groesse: 56)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(ich.data.spitzname).font(.title3.weight(.semibold)).foregroundStyle(Color.primary)
-                                    Text([ich.data.name, ich.data.dienststelle].filter { !$0.isEmpty }.joined(separator: ", ")).font(.subheadline).foregroundStyle(.secondary)
+                                    Text(ich.data.spitzname).font(.title3.weight(.bold))
+                                    Text(Kraefteansicht.shared.nameZeile(f: ich.data)).font(.subheadline).foregroundStyle(.secondary)
                                 }
-                                Spacer()
-                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                             }
                         }
-                        .tint(Color.primary)
                     } footer: {
                         Text("Profil bearbeiten: Spitzname, Name, Dienststelle und Foto.")
                     }
                 }
                 Section("Verwaltung") {
-                    NavigationLink { ZentraleAnsicht(teil: .geraete) } label: { Label("Geräte und Zugangscode", systemImage: "iphone") }
+                    NavigationLink { ZentraleAnsicht(teil: .geraete) } label: { Label("Geräte und Zugangscode", systemImage: "iphone.gen3") }
                     NavigationLink { TrackerListe() } label: { Label("GPS-Tracker", systemImage: "dot.radiowaves.left.and.right") }
                     NavigationLink { ZentraleAnsicht(teil: .argus) } label: { Label("Argus Predict", systemImage: "chart.bar.xaxis") }
                 }
                 Section {
                     Toggle(isOn: $m.sperreAn) { Label("App-Sperre", systemImage: "faceid") }
-                    if modell.sperreAn {
-                        Picker("Sperren", selection: $m.sperreFrist) {
-                            ForEach(AppSperre.shared.fristen, id: \.sekunden) { f in Text(f.titel).tag(Int(f.sekunden)) }
-                        }
-                    }
                 } header: {
                     Text("Sicherheit")
                 } footer: {
@@ -187,18 +180,20 @@ private struct HauptmenueMehr: View {
                     LabeledContent("Server", value: modell.zugang.flatMap { URL(string: $0.server)?.host() } ?? "–")
                     LabeledContent("Zustand", value: modell.verbindungszustand == .verbunden ? "Verbunden" : (modell.verbindungszustand == .verbinde ? "Verbindet" : "Getrennt"))
                 }
-                Section("Über") {
+                Section {
                     LabeledContent("Version", value: Bundle.main.versionMitBuild)
                     Button("Gerät abmelden", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { abmelden = true }
+                } header: {
+                    Text("Über")
                 }
             }
             .navigationTitle("Mehr")
             .tabkopf(Tabkopf(titel: "Mehr"))
-            .sheet(isPresented: $profil) { if let ich = stand.ich { ProfilEditor(id: ich.id, f: ich.data) } }
-            .confirmationDialog("Abmelden?", isPresented: $abmelden, titleVisibility: .visible) {
+            .alert("Dieses Gerät vom Server abmelden?", isPresented: $abmelden) {
+                Button("Abbrechen", role: .cancel) {}
                 Button("Abmelden", role: .destructive) { modell.abmelden() }
             } message: {
-                Text("Die Anmeldung und alle Einsatzdaten werden von diesem Gerät entfernt.")
+                Text("Für eine erneute Anmeldung wird der Zugangscode benötigt.")
             }
         }
     }
@@ -218,11 +213,11 @@ private struct ProfilEditor: View {
     @State private var foto: String?
     @State private var kontakte = false
     @State private var abmelden = false
+    @State private var geladen = false
 
     var body: some View {
-        let fehlt = Verwaltung.shared.profilFehlt(spitzname: spitzname)
-        NavigationStack {
-            Form {
+        let vollstaendig = Verwaltung.shared.profilVollstaendig(name: name, spitzname: spitzname, dienststelle: dienststelle)
+        Form {
                 Section {
                     TextField("Name", text: $name).textContentType(.name).leerbar($name)
                     TextField("Spitzname", text: $spitzname).autocorrectionDisabled().leerbar($spitzname)
@@ -256,13 +251,12 @@ private struct ProfilEditor: View {
             .navigationTitle("Profil")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { schliessen() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern") {
                         _ = modell.lage.setzen(art: .fahnder, id: id, daten: Verwaltung.shared.profilMitFoto(f: Verwaltung.shared.profil(f: f, name: name, spitzname: spitzname, dienststelle: dienststelle, telefon: Kontaktwahl.nummer(telefon)), blobId: foto))
                         schliessen()
                     }
-                    .disabled(fehlt != nil)
+                    .disabled(!vollstaendig)
                 }
             }
             .sheet(isPresented: $kontakte) {
@@ -274,8 +268,11 @@ private struct ProfilEditor: View {
             } message: {
                 Text("Alle Einsatzdaten werden von diesem Gerät entfernt. Für eine erneute Anmeldung wird der Zugangscode benötigt.")
             }
-            .onAppear { name = f.name; spitzname = f.spitzname; dienststelle = f.dienststelle; telefon = f.telefon; foto = f.fotoBlob }
-        }
+            .onAppear {
+                guard !geladen else { return }
+                geladen = true
+                name = f.name; spitzname = f.spitzname; dienststelle = f.dienststelle; telefon = f.telefon; foto = f.fotoBlob
+            }
     }
 }
 
@@ -321,7 +318,7 @@ struct Hauptmenue: View {
 
     var body: some View {
         TabView {
-            Tab("Instanzen", systemImage: "square.stack.3d.up.fill") { Instanzen(schliessen: schliessen) }
+            Tab("Instanzen", systemImage: "square.stack.3d.up") { Instanzen(schliessen: schliessen) }
             Tab("Mehr", systemImage: "ellipsis") { HauptmenueMehr() }
         }
     }

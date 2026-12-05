@@ -41,5 +41,9 @@ object Verwaltung {
     /** Profilfoto setzen oder mit null entfernen. */
     fun profilMitFoto(f: Fahnder, blobId: String?): Fahnder = f.copy(fotoBlob = blobId)
 
+    /** Wie bisher: Name, Spitzname und Dienststelle sind Pflicht. */
+    fun profilVollstaendig(name: String, spitzname: String, dienststelle: String): Boolean =
+        listOf(name, spitzname, dienststelle).all { it.isNotBlank() }
+
     fun profilFehlt(spitzname: String): String? = if (spitzname.isBlank()) "Spitznamen eingeben (so erscheinen Sie auf der Karte)" else null
 }

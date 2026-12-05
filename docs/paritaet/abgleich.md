@@ -168,3 +168,15 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | P3 | Übernehmen | Rückfrage „„P“ übernehmen?“ mit Erklärung; aus einem offenen Paket zuerst zurück in den Einsatz | sofort ohne Rückfrage | iOS behoben |
 | P4 | Wischen, Leer, Fußzeile | Wischen „Löschen“ (Rückfrage mit Hinweis) und „Umbenennen“ („Paket bearbeiten“); „Noch keine Pakete.“; Fußzeile zur Bibliothek | fehlte bzw. Aktionsblatt | iOS behoben |
 | P5 | Namensfenster | Name und Beschreibung mit Löschen-Knopf, Beschreibung zwei bis fünf Zeilen | einzeilig | iOS behoben |
+
+## Hauptmenü: Mehr und Profil (HomeMoreScreen, ProfileEditor)
+
+| # | Element | Soll (alt) | Neu vorher | Stand |
+|---|---|---|---|---|
+| G1 | Tab-Symbol Instanzen | `square.stack.3d.up` (ohne Füllung) | gefüllt | iOS behoben |
+| G2 | Profilzeile | Unterseite (Pfeil des Systems), Bild 56, Spitzname fett, „Name, Dienststelle“ | Blatt, Bild 52, halbfett | iOS behoben |
+| G3 | Profil | Unterseite ohne Abbrechen; „Sichern“ erst mit Name, Spitzname und Dienststelle | Blatt mit Abbrechen, nur Spitzname Pflicht | iOS behoben (Kern: `Verwaltung.profilVollstaendig`) |
+| G4 | Verwaltung | „Geräte und Zugangscode“ mit `iphone.gen3`, GPS-Tracker, Argus Predict | Symbol `iphone` | iOS behoben |
+| G5 | Sicherheit | nur Schalter „App-Sperre“ mit Fußzeile | zusätzlich Auswahl „Sperren nach“ | iOS entfernt |
+| G6 | Abmelden | Rückfrage „Dieses Gerät vom Server abmelden?“ mit „Für eine erneute Anmeldung wird der Zugangscode benötigt.“ | Aktionsblatt „Abmelden?“ | iOS behoben |
+| G7 | Verbindung: „Weg-Zeit und Sonderrechte“ (Wegenetz/Näherungsmodell), Entwickler (Kamerawerte) | vorhanden | fehlt (neue App rechnet anders, keine Kamerawerte-Anzeige) | offen, bewusst nicht übernommen |
