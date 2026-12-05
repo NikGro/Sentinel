@@ -46,5 +46,16 @@
             android:name=".dienst.StandortDienst"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <!-- Kamerafotos (Profil, Fahrzeug): die Kamera-App schreibt in eine Datei im Cache. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.dateien"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/dateipfade" />
+        </provider>
     </application>
 </manifest>

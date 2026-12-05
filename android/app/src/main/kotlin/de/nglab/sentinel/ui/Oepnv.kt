@@ -1,6 +1,9 @@
 package de.nglab.sentinel.ui
 
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,12 +47,21 @@ import de.nglab.sentinel.kern.oepnv.LiveHalt
 import de.nglab.sentinel.kern.oepnv.Linienart
 import de.nglab.sentinel.kern.oepnv.OepnvLive
 
-/** Liniennummer im Schild (Farbe nach Art bzw. Linie, wie auf der Karte). */
+/**
+ * Liniennummer im Schild wie auf iOS (LineBadge): S-Bahn rund, sonst eckig wie auf den HVV-Plänen; helle Farben mit
+ * schwarzer Schrift. `groesse` ist die Schriftgröße in sp (9 klein, 15 in Listen, 20 in der Übersicht).
+ */
 @Composable
-fun Linienschild(name: String, mode: String, eigene: String? = null) {
-    val farbe = hexFarbe(Linienart.farbe(Linienart.typ(mode), name, eigene))
-    Box(Modifier.background(farbe, RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 2.dp)) {
-        Text(name, color = if (farbe.luminanz() > 0.65f) Color.Black else Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+fun Linienschild(name: String, mode: String, eigene: String? = null, groesse: Float = 9f) {
+    val typ = Linienart.typ(mode)
+    val hex = Linienart.farbe(typ, name, eigene)
+    val s = groesse / 9f
+    val form = RoundedCornerShape(((if (Linienart.art(typ, name) == "s") 7f else 1.5f) * s).dp)
+    Box(
+        Modifier.defaultMinSize(minWidth = (18 * s).dp, minHeight = (14 * s).dp).background(hexFarbe(hex), form).padding(horizontal = (4 * s).dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(name, color = if (Linienart.hell(hex)) Color.Black else Color.White, fontWeight = FontWeight.Black, fontSize = groesse.sp, maxLines = 1, lineHeight = (groesse * 1.15f).sp)
     }
 }
 
@@ -74,7 +88,7 @@ fun FahrtAnsicht(modell: AppModell, tripId: String, zweck: de.nglab.sentinel.ker
             f == null -> Text("Fahrt konnte nicht geladen werden.", color = MaterialTheme.colorScheme.error)
             else -> {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Linienschild(f.name, f.mode, f.color)
+                    Linienschild(f.name, f.mode, f.color, groesse = 15f)
                     Text(f.headsign.ifBlank { Linienart.titel(Linienart.typ(f.mode), f.name) }, style = MaterialTheme.typography.titleMedium)
                 }
                 Text(if (f.realTime) "Mit Echtzeit" else "Nach Fahrplan", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -165,5 +179,128 @@ fun AbfahrtenAnsicht(modell: AppModell, halt: LiveHalt, fahrtWaehlen: (String) -
                 }
             }
         }
+    }
+}
+
+/** Auswahl auf der ÖPNV-Karte: Fahrzeug (Fahrt) oder Haltestelle. */
+sealed class OepnvAuswahl {
+    data class Fahrzeug(val tripId: String) : OepnvAuswahl()
+    data class Halt(val halt: LiveHalt) : OepnvAuswahl()
+}
+
+/**
+ * Karte unten auf der ÖPNV-Karte wie auf iOS: angetipptes Fahrzeug mit Linienschild, Richtung und Echtzeitstand, Teilen
+ * und „Übernehmen“ bzw. „Einsteigen“; angetippte Haltestelle mit den nächsten Abfahrten.
+ */
+@Composable
+fun OepnvAuswahlKarte(
+    modell: AppModell, auswahl: OepnvAuswahl, live: OepnvLive, zweck: de.nglab.sentinel.kern.oepnv.OepnvZweck?,
+    waehlen: (OepnvAuswahl?) -> Unit, fertig: () -> Unit,
+) {
+    var fahrt by remember(auswahl) { mutableStateOf<Fahrt?>(null) }
+    var abfahrten by remember(auswahl) { mutableStateOf<List<Abfahrt>>(emptyList()) }
+    var teile by remember(auswahl) { mutableStateOf(setOf("fahrzeug")) }
+    LaunchedEffect(auswahl) {
+        val api = modell.api ?: return@LaunchedEffect
+        when (auswahl) {
+            is OepnvAuswahl.Fahrzeug -> fahrt = OepnvLive.fahrt(api, auswahl.tripId)
+            is OepnvAuswahl.Halt -> abfahrten = runCatching { OepnvLive.abfahrten(api, auswahl.halt.stopId) }.getOrDefault(emptyList())
+        }
+    }
+    val einsteigen = de.nglab.sentinel.kern.oepnv.Einsteigen
+    val gross = Modifier.fillMaxWidth().height(48.dp)
+    androidx.compose.material3.Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val schliessen: @Composable () -> Unit = {
+                androidx.compose.material3.FilledTonalIconButton(onClick = { waehlen(null) }) {
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, "Auswahl aufheben")
+                }
+            }
+            when (auswahl) {
+                is OepnvAuswahl.Fahrzeug -> {
+                    val a = live.abschnitt(auswahl.tripId)
+                    val f = fahrt
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (a != null) Linienschild(a.name, a.mode, groesse = 15f) else if (f != null) Linienschild(f.name, f.mode, f.color, groesse = 15f)
+                        Column(Modifier.weight(1f)) {
+                            Text(f?.headsign?.ifBlank { null } ?: a?.to?.name ?: "Fahrt", style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                            if (a != null) {
+                                val st = Linienart.livestand(a)
+                                Text(st.text, style = MaterialTheme.typography.bodySmall, color = when (st.art) {
+                                    "verspaetet" -> Color(0xFFFF9500)
+                                    "puenktlich" -> Color(0xFF34C759)
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                })
+                            }
+                        }
+                        schliessen()
+                    }
+                    if (f == null) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for ((k, titel) in de.nglab.sentinel.kern.oepnv.OepnvZweck.teile) {
+                            FilterChip(selected = k in teile, onClick = { teile = if (k in teile) teile - k else teile + k }, label = { Text(titel) })
+                        }
+                    }
+                    val jetzt = System.currentTimeMillis()
+                    val stand = modell.lage.stand.value
+                    when (zweck) {
+                        is de.nglab.sentinel.kern.oepnv.OepnvZweck.Einsteigen -> Button(onClick = {
+                            f ?: return@Button
+                            if ("strecke" in teile || "halte" in teile) OepnvLive.alsStrecke(f, fahrzeug = true, strecke = "strecke" in teile, halte = "halte" in teile, jetztMs = jetzt)?.let { modell.lage.markierungSichern(it, Lage.neueId()) }
+                            modell.lage.fortbewegungSetzen(de.nglab.sentinel.kern.modell.Fortbewegung.Oepnv, oepnv = einsteigen.eigeneFahrt(f))
+                            fertig()
+                        }, enabled = f != null, modifier = gross) { Text("Einsteigen") }
+                        is de.nglab.sentinel.kern.oepnv.OepnvZweck.Zielperson -> Button(onClick = {
+                            f ?: return@Button
+                            einsteigen.zielEinsteigen(modell.lage, stand, f, zweck.zielId, "strecke" in teile, "halte" in teile, jetzt)
+                            fertig()
+                        }, enabled = f != null, modifier = gross) { Text("Einsteigen lassen") }
+                        else -> Button(onClick = {
+                            f ?: return@Button
+                            OepnvLive.alsStrecke(f, fahrzeug = "fahrzeug" in teile, strecke = "strecke" in teile, halte = "halte" in teile, jetztMs = jetzt)?.let { modell.lage.markierungSichern(it, Lage.neueId()) }
+                            fertig()
+                        }, enabled = f != null && teile.isNotEmpty(), modifier = gross) { Text("Übernehmen") }
+                    }
+                }
+                is OepnvAuswahl.Halt -> {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Haltzeichen(22)
+                        Text(auswahl.halt.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.weight(1f))
+                        schliessen()
+                    }
+                    if (abfahrten.isEmpty()) Text("Abfahrten werden geladen …", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else LazyColumn(Modifier.heightIn(max = 180.dp)) {
+                        items(abfahrten.take(8)) { d ->
+                            Row(Modifier.fillMaxWidth().clickable { waehlen(OepnvAuswahl.Fahrzeug(d.tripId)) }.padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Linienschild(d.name, d.mode, d.color)
+                                Text(d.headsign, maxLines = 1, modifier = Modifier.weight(1f))
+                                Text(Format.uhrzeit(d.time), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                                val min = ((d.time - d.scheduled) / 60_000).toInt()
+                                if (d.realTime && min > 0) Text("+$min", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color(0xFFFF9500))
+                            }
+                        }
+                    }
+                    val mitfahren = zweck is de.nglab.sentinel.kern.oepnv.OepnvZweck.Einsteigen || zweck is de.nglab.sentinel.kern.oepnv.OepnvZweck.Zielperson
+                    if (!mitfahren) Button(onClick = {
+                        modell.lage.markierungSichern(OepnvLive.alsHaltestelle(auswahl.halt), Lage.neueId())
+                        fertig()
+                    }, modifier = gross) { Text("Haltestelle übernehmen") }
+                }
+            }
+        }
+    }
+}
+
+/** Haltestellenzeichen wie auf iOS: grünes H auf gelbem Kreis. */
+@Composable
+fun Haltzeichen(groesse: Int = 24) {
+    val gruen = Color(0xFF0B5D1E)
+    Box(
+        Modifier.size(groesse.dp).background(Color(0xFFF5C400), androidx.compose.foundation.shape.CircleShape)
+            .border(2.dp, gruen, androidx.compose.foundation.shape.CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("H", color = gruen, fontWeight = FontWeight.Black, fontSize = (groesse * 0.55f).sp, lineHeight = (groesse * 0.6f).sp)
     }
 }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -135,7 +136,7 @@ fun Hauptansicht(modell: AppModell) {
                     hinfuehren = { id -> auftrag = Anlegeauftrag(ziel = Naviziel.Objekt(KartenObjekt(Objektart.Ziel, id))); tab = Tab.Lage },
                     oepnvEinsteigen = { id -> auftrag = Anlegeauftrag(oepnv = de.nglab.sentinel.kern.oepnv.OepnvZweck.Zielperson(id)); tab = Tab.Lage },
                 )
-                Tab.Kraefte -> Kraefteliste(modell, stand) { fokus = it; tab = Tab.Lage }
+                Tab.Kraefte -> Kraefteliste(modell, stand, hinfuehren = { o -> auftrag = Anlegeauftrag(ziel = Naviziel.Objekt(o)); tab = Tab.Lage }) { fokus = it; tab = Tab.Lage }
                 Tab.Mehr -> Mehr(modell, stand) { hauptmenue = true }
             }
         }
@@ -195,6 +196,8 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
     // Linienfilter der Live-Ansicht (aus der Suche), mit Chip zum Aufheben.
     var linienFilter by remember { mutableStateOf<String?>(null) }
     var fahrtAnsicht by remember { mutableStateOf<String?>(null) }
+    var fahrzeugBearbeitung by remember { mutableStateOf<String?>(null) }
+    var oepnvAuswahl by remember { mutableStateOf<OepnvAuswahl?>(null) }
     // ÖPNV-Karte (wie auf iOS eine Ansicht über der Lagekarte): Zweck, solange offen; Live-Ebene davor.
     var oepnvZweck by remember { mutableStateOf<de.nglab.sentinel.kern.oepnv.OepnvZweck?>(null) }
     var liveVorher by remember { mutableStateOf(false) }
@@ -207,6 +210,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
     fun oepnvKarteSchliessen() {
         if (oepnvZweck == null) return
         oepnvZweck = null
+        oepnvAuswahl = null
         if (!liveVorher) ebenen = ebenen.copy(oepnvLive = false)
     }
     // Verlauf eines Objekts und Spur-Markierungen
@@ -357,11 +361,11 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
             wegZeitJson = remember(flaechenStand) { flaechen.wegZeitGeoJson() },
             bestreifungJson = remember(flaechenStand) { flaechen.bestreifungGeoJson(System.currentTimeMillis()) },
         ) { o ->
-            // Auf der ÖPNV-Karte: Fahrzeug öffnet die Fahrt, Haltestelle die Abfahrten (nur beim Übernehmen)
+            // Auf der ÖPNV-Karte: Fahrzeug bzw. Haltestelle zeigt die Karte unten (wie auf iOS)
             when {
                 oepnvZweck == null -> auswahl = o
-                o.art == Objektart.OepnvLive -> fahrtAnsicht = o.id
-                o.art == Objektart.HaltLive && oepnvZweck == de.nglab.sentinel.kern.oepnv.OepnvZweck.Uebernehmen -> abfahrten = live.halt(o.id)
+                o.art == Objektart.OepnvLive -> oepnvAuswahl = OepnvAuswahl.Fahrzeug(o.id)
+                o.art == Objektart.HaltLive -> live.halt(o.id)?.let { oepnvAuswahl = OepnvAuswahl.Halt(it) }
             }
         }
 
@@ -495,7 +499,10 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
                 )
             }
         }
-        if (oepnvZweck != null) Surface(
+        val oa = oepnvAuswahl
+        if (oepnvZweck != null && oa != null) Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(Mass.rand)) {
+            OepnvAuswahlKarte(modell, oa, live, oepnvZweck, waehlen = { oepnvAuswahl = it }) { oepnvKarteSchliessen() }
+        } else if (oepnvZweck != null) Surface(
             shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f),
             modifier = Modifier.align(Alignment.BottomStart).padding(Mass.rand),
         ) {
@@ -601,7 +608,8 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
                         Objektart.OepnvLive, Objektart.HaltLive -> info.ort?.let { hinfuehren(Naviziel.Ort(it, info.titel)) }
                         else -> hinfuehren(if (stand.einsatz.a?.memberId == a.id && a.art == Objektart.Kraft) Naviziel.APosition else Naviziel.Objekt(a))
                     }
-                    Kurzaktion.Bearbeiten -> stand.markierungen[a.id]?.let { editor = Markierungsbearbeitung(a.id, it.data, neu = false) }
+                    Kurzaktion.Bearbeiten -> if (a.art == Objektart.Fahrzeug) fahrzeugBearbeitung = a.id
+                        else stand.markierungen[a.id]?.let { editor = Markierungsbearbeitung(a.id, it.data, neu = false) }
                     Kurzaktion.Verschieben -> platzierung = Platzierung(Platzierung.Zweck.Verschieben(a.id))
                     Kurzaktion.StandortSetzen -> platzierung = Platzierung(Platzierung.Zweck.ZielOrt(a.id))
                     Kurzaktion.Verlauf -> {
@@ -644,6 +652,8 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
         auswahl = f
         fokusErledigt()
     }
+
+    fahrzeugBearbeitung?.let { id -> FahrzeugEditor(modell, stand, id, neu = false) { fahrzeugBearbeitung = null } }
 
     fahrtAnsicht?.let { id ->
         ModalBottomSheet(onDismissRequest = { fahrtAnsicht = null }) { FahrtAnsicht(modell, id, oepnvZweck) { fahrtAnsicht = null; oepnvKarteSchliessen() } }
@@ -835,6 +845,10 @@ private fun Kurzuebersicht(modell: AppModell, stand: LageStand, a: KartenObjekt,
                 Modifier.size(44.dp).background(hexFarbe(info.farbe).copy(alpha = 0.6f), RoundedCornerShape(6.dp))
                     .border(2.dp, hexFarbe(info.farbe), RoundedCornerShape(6.dp)),
             )
+            else if (form != null && form.istOepnv && stand.markierungen[a.id]?.data?.linie != null) {
+                val l = stand.markierungen[a.id]!!.data.linie!!
+                Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { Linienschild(l.ref, l.typ, l.farbe, groesse = 20f) }
+            }
             else Box(Modifier.size(44.dp).background(hexFarbe(info.farbe), CircleShape), contentAlignment = Alignment.Center) {
                 Icon(info.symbol.bild(), null, tint = Color.White)
             }
@@ -856,22 +870,56 @@ private fun Kurzuebersicht(modell: AppModell, stand: LageStand, a: KartenObjekt,
         }
         // Straßenbild bei festen Orten (Ziele, Markierungen), nicht bei bewegten Kräften und Fahrzeugen
         if (a.art == Objektart.Ziel || a.art == Objektart.Markierung) info.ort?.let { StrassenbildVorschau(modell, it) }
-        // Abschnitte wie auf iOS (Status, Fahrzeug, Standort, Alarm, Notiz …), darunter „Zuletzt geändert“.
-        for ((titel, zeilen) in infoMitStelle.zeilen.groupBy { it.abschnitt }) {
-            if (titel.isNotEmpty()) Text(titel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-                    zeilen.forEachIndexed { i, z ->
-                        if (i > 0) androidx.compose.material3.HorizontalDivider()
-                        Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (z.titel.isNotEmpty()) Text(z.titel, color = if (z.wert.isEmpty()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, modifier = if (z.wert.isEmpty()) Modifier.weight(1f) else Modifier.width(110.dp))
-                            if (z.wert.isNotEmpty()) Text(z.wert, modifier = Modifier.weight(1f))
-                        }
-                    }
+        // Fahrzeug: Bild und Einsatzschalter wie auf iOS
+        if (a.art == Objektart.Fahrzeug) stand.fahrzeuge[a.id]?.let { FahrzeugKopf(modell, stand, it) }
+        // Abschnitte wie auf iOS (Status, Fahrzeug, Standort, Fahrt, Alarm, Notiz …), darunter „Zuletzt geändert“.
+        Kurzabschnitte(infoMitStelle)
+        info.fusszeile?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
+/** Abschnitte einer Kurzinfo wie auf iOS: Titel, Zeilen in einer Fläche, Fußnote; Sonderzeilen (Echtzeit, Countdown). */
+@Composable
+fun Kurzabschnitte(info: Kurzinfo) {
+    for ((titel, zeilen) in info.zeilen.groupBy { it.abschnitt }) {
+        if (titel.isNotEmpty()) Text(titel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                zeilen.forEachIndexed { i, z ->
+                    if (i > 0) androidx.compose.material3.HorizontalDivider()
+                    Kurzzeilenansicht(z)
                 }
             }
         }
-        info.fusszeile?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        info.fussnoten[titel]?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
+@Composable
+private fun Kurzzeilenansicht(z: de.nglab.sentinel.kern.lage.Kurzzeile) {
+    val grau = MaterialTheme.colorScheme.onSurfaceVariant
+    val sonder = when (z.wert.takeIf { z.titel.isEmpty() }) {
+        Kurzinfo.ECHTZEIT -> Color(0xFF34C759)
+        Kurzinfo.FAHRPLAN -> grau
+        Kurzinfo.GESCHAETZT -> Color(0xFFFF9500)
+        else -> null
+    }
+    when {
+        sonder != null -> Text(z.wert, style = MaterialTheme.typography.bodySmall, color = sonder, modifier = Modifier.padding(vertical = 10.dp))
+        z.titel.isEmpty() && z.wert == Kurzinfo.KEIN_STANDORT -> Text(z.wert, color = grau, modifier = Modifier.padding(vertical = 10.dp))
+        z.titel == Kurzinfo.VERSCHWINDET && z.wert.toLongOrNull() != null -> {
+            var jetzt by remember { mutableStateOf(System.currentTimeMillis()) }
+            androidx.compose.runtime.LaunchedEffect(z.wert) { while (true) { jetzt = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) } }
+            Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(z.titel, color = grau, modifier = Modifier.width(110.dp))
+                Text(de.nglab.sentinel.kern.format.Format.countdown(z.wert.toLong(), jetzt), modifier = Modifier.weight(1f), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+            }
+        }
+        else -> Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (z.titel.isNotEmpty()) Text(z.titel, color = if (z.wert.isEmpty()) MaterialTheme.colorScheme.onSurface else grau, modifier = if (z.wert.isEmpty()) Modifier.weight(1f) else Modifier.width(110.dp))
+            if (z.wert.isNotEmpty()) Text(z.wert, modifier = Modifier.weight(1f), fontWeight = if (z.titel == "Kennzeichen") FontWeight.SemiBold else null,
+                fontFamily = if (z.titel == "Kennzeichen") androidx.compose.ui.text.font.FontFamily.Monospace else null)
+        }
     }
 }
 

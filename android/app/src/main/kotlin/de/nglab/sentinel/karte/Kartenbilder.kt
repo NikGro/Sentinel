@@ -48,6 +48,9 @@ import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.Gesture
 import androidx.compose.material.icons.filled.Title
 import androidx.compose.material.icons.filled.Tram
+import androidx.compose.material.icons.filled.Subway
+import androidx.compose.material.icons.filled.Train
+import androidx.compose.material.icons.filled.DirectionsBoat
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Work

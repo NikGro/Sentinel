@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -211,6 +212,8 @@ private fun HauptmenueMehr(modell: AppModell, stand: LageStand) {
     }
 }
 
+/** Eigenes Profil wie auf iOS: Pflichtangaben, optional Profilbild und Handynummer, darunter „Dieses Gerät abmelden“. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun ProfilDialog(modell: AppModell, id: String, f: de.nglab.sentinel.kern.modell.Fahnder, schliessen: () -> Unit) {
     var name by remember { mutableStateOf(f.name) }
@@ -218,48 +221,45 @@ private fun ProfilDialog(modell: AppModell, id: String, f: de.nglab.sentinel.ker
     var dienststelle by remember { mutableStateOf(f.dienststelle) }
     var telefon by remember { mutableStateOf(f.telefon) }
     var foto by remember { mutableStateOf(f.fotoBlob) }
-    var laedt by remember { mutableStateOf(false) }
-    val kontext = androidx.compose.ui.platform.LocalContext.current
-    val bereich = androidx.compose.runtime.rememberCoroutineScope()
-    val fotoWaehlen = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
-        val api = modell.api
-        if (uri == null || api == null) return@rememberLauncherForActivityResult
-        laedt = true
-        bereich.launch {
-            runCatching {
-                val daten = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Bildspeicher.verkleinern(kontext, uri) } ?: error("Foto")
-                api.hochladen(daten, "image/jpeg").id
-            }.onSuccess { foto = it }
-            laedt = false
+    var abmelden by remember { mutableStateOf(false) }
+    val fehlt = Verwaltung.profilFehlt(spitzname)
+    androidx.compose.ui.window.Dialog(onDismissRequest = schliessen, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxSize()) {
+                androidx.compose.material3.TopAppBar(
+                    title = { Text("Profil") },
+                    navigationIcon = { TextButton(onClick = schliessen) { Text("Abbrechen") } },
+                    actions = {
+                        androidx.compose.material3.Button(
+                            onClick = { modell.lage.setzen(Art.Fahnder, id, Verwaltung.profilMitFoto(Verwaltung.profil(f, name, spitzname, dienststelle, telefon), foto)); schliessen() },
+                            enabled = fehlt == null, modifier = Modifier.padding(end = 8.dp),
+                        ) { Text("Sichern") }
+                    },
+                )
+                Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Abschnittstitel("Pflichtangaben")
+                    OutlinedTextField(name, { name = it }, placeholder = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(spitzname, { spitzname = it }, placeholder = { Text("Spitzname") }, singleLine = true, isError = fehlt != null, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(dienststelle, { dienststelle = it }, placeholder = { Text("Dienststelle") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Fusszeile("Der Spitzname erscheint auf der Karte, solange Sie zu Fuß unterwegs sind. Im Fahrzeug steht dort dessen Funkrufname.")
+                    Abschnittstitel("Optional")
+                    Fotofeld(modell, "Profilbild", foto) { foto = it }
+                    OutlinedTextField(
+                        telefon, { telefon = it }, placeholder = { Text("Handynummer") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone),
+                    )
+                    androidx.compose.material3.HorizontalDivider()
+                    TextButton(onClick = { abmelden = true }, modifier = Modifier.fillMaxWidth()) { Text("Dieses Gerät abmelden", color = MaterialTheme.colorScheme.error) }
+                }
+            }
         }
     }
-    val fehlt = Verwaltung.profilFehlt(spitzname)
-    AlertDialog(
-        onDismissRequest = schliessen,
-        title = { Text("Mein Profil") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Kraftbild(modell, spitzname.ifBlank { "?" }, foto, 88.dp)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { fotoWaehlen.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !laedt) {
-                            Text(if (foto == null) "Foto hinzufügen" else "Foto ändern")
-                        }
-                        if (foto != null) TextButton(onClick = { foto = null }) { Text("Entfernen", color = MaterialTheme.colorScheme.error) }
-                        if (laedt) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    }
-                }
-                OutlinedTextField(spitzname, { spitzname = it }, label = { Text("Spitzname") }, singleLine = true, isError = fehlt != null)
-                OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
-                OutlinedTextField(dienststelle, { dienststelle = it }, label = { Text("Dienststelle") }, singleLine = true)
-                OutlinedTextField(telefon, { telefon = it }, label = { Text("Telefon") }, singleLine = true)
-                fehlt?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { modell.lage.setzen(Art.Fahnder, id, Verwaltung.profilMitFoto(Verwaltung.profil(f, name, spitzname, dienststelle, telefon), foto)); schliessen() }, enabled = fehlt == null) { Text("Sichern") }
-        },
-        dismissButton = { TextButton(onClick = schliessen) { Text("Abbrechen") } },
+    if (abmelden) AlertDialog(
+        onDismissRequest = { abmelden = false },
+        title = { Text("Dieses Gerät vom Server abmelden?") },
+        text = { Text("Alle Einsatzdaten werden von diesem Gerät entfernt. Für eine erneute Anmeldung wird der Zugangscode benötigt.") },
+        confirmButton = { TextButton(onClick = { abmelden = false; modell.abmelden() }) { Text("Abmelden", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { abmelden = false }) { Text("Abbrechen") } },
     )
 }
 
@@ -485,7 +485,7 @@ private fun InstanzZeile(stand: LageStand, i: Versioniert<Instanz>, oeffnen: () 
 /** Zeile mit Wischaktion nach links (rot), wie die Wischaktionen in iOS-Listen; die Zeile bleibt stehen. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WischAktion(titel: String, bild: androidx.compose.ui.graphics.vector.ImageVector, aktion: () -> Unit, inhalt: @Composable () -> Unit) {
+fun WischAktion(titel: String, bild: androidx.compose.ui.graphics.vector.ImageVector, aktion: () -> Unit, inhalt: @Composable () -> Unit) {
     val zustand = androidx.compose.material3.rememberSwipeToDismissBoxState(
         confirmValueChange = { wert ->
             if (wert == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart) aktion()

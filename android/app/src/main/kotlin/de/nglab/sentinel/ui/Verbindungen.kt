@@ -95,7 +95,7 @@ fun VerbindungenAnsicht(modell: AppModell, von: GeoPunkt?, nach: GeoPunkt?, schl
                         )
                         if (s.zusatz.isNotBlank()) Text(s.zusatz, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    s.linie?.let { Linienschild(it, s.mode) }
+                    s.linie?.let { Linienschild(it, s.mode, groesse = 12f) }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

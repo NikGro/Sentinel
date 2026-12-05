@@ -3,6 +3,8 @@ package de.nglab.sentinel.ui
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Directions
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.alpha
 import android.content.Intent
@@ -79,7 +81,7 @@ import de.nglab.sentinel.kern.modell.Fortbewegung
 /** Kräfte-Tab: Kräfte, eigenes Fahrzeug, Fahrzeuge der Lage (gleich aufgebaut wie auf iOS). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Kraefteliste(modell: AppModell, stand: LageStand, aufKarte: (KartenObjekt) -> Unit) {
+fun Kraefteliste(modell: AppModell, stand: LageStand, hinfuehren: (KartenObjekt) -> Unit = {}, aufKarte: (KartenObjekt) -> Unit) {
     var offen by rememberSaveable { mutableStateOf<String?>(null) }
     var fahrzeug by rememberSaveable { mutableStateOf<String?>(null) }
     var suche by rememberSaveable { mutableStateOf("") }
@@ -89,9 +91,11 @@ fun Kraefteliste(modell: AppModell, stand: LageStand, aufKarte: (KartenObjekt) -
             return
         }
     }
+    var neuesFahrzeug by remember { mutableStateOf<String?>(null) }
+    neuesFahrzeug?.let { id -> FahrzeugEditor(modell, stand, id, neu = true) { neuesFahrzeug = null } }
     fahrzeug?.let { id ->
-        if (id == NEU || stand.fahrzeuge[id] != null) {
-            Fahrzeugansicht(modell, stand, id.takeIf { it != NEU }, zurueck = { fahrzeug = null }) { aufKarte(KartenObjekt(Objektart.Fahrzeug, id)) }
+        if (stand.fahrzeuge[id] != null) {
+            FahrzeugDetail(modell, stand, id, zurueck = { fahrzeug = null }) { hinfuehren(KartenObjekt(Objektart.Fahrzeug, id)) }
             return
         }
     }
@@ -99,7 +103,7 @@ fun Kraefteliste(modell: AppModell, stand: LageStand, aufKarte: (KartenObjekt) -
     val kraefte = Kraeftesuche.kraefte(stand, suche)
     val fahrzeuge = Kraeftesuche.fahrzeuge(stand, suche)
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text("Kräfte") }, actions = { IconButton(onClick = { fahrzeug = NEU }) { Icon(Icons.Filled.Add, "Neues Fahrzeug") } })
+        TopAppBar(title = { Text("Kräfte") }, actions = { IconButton(onClick = { neuesFahrzeug = Lage.neueId() }) { Icon(Icons.Filled.Add, "Fahrzeug anlegen") } })
         OutlinedTextField(
             value = suche, onValueChange = { suche = it },
             placeholder = { Text("Spitzname, Funkrufname, Kennzeichen") },
@@ -143,6 +147,7 @@ fun Kraefteliste(modell: AppModell, stand: LageStand, aufKarte: (KartenObjekt) -
             if (fahrzeuge.isNotEmpty()) {
                 item { Abschnittstitel("Fahrzeuge") }
                 items(fahrzeuge, key = { "v-${it.id}" }) { v ->
+                    WischAktion("Löschen", Icons.Filled.Delete, { modell.lage.loeschen(Art.Fahrzeug, v.id) }) {
                     ListItem(
                         headlineContent = { Text(v.data.funkrufname, fontWeight = FontWeight.SemiBold) },
                         supportingContent = { Text(Kraefteansicht.fahrzeugStatus(stand, v), maxLines = 2) },
@@ -156,6 +161,7 @@ fun Kraefteliste(modell: AppModell, stand: LageStand, aufKarte: (KartenObjekt) -
                         },
                         modifier = Modifier.clickable { fahrzeug = v.id }.testTag("Fahrzeug ${v.data.funkrufname}"),
                     )
+                    }
                 }
                 item { Fusszeile("Fahrzeuge bleiben dauerhaft angelegt; mit dem Schalter kommen sie in den heutigen Einsatz. Steigt der letzte Insasse aus, bleibt das Fahrzeug an Ort und Stelle.") }
             }
@@ -163,97 +169,142 @@ fun Kraefteliste(modell: AppModell, stand: LageStand, aufKarte: (KartenObjekt) -
     }
 }
 
-private const val NEU = "\u0000neu"
+
+/** Bild und Einsatzschalter des Fahrzeugs (oben in Detail und Kurzübersicht, wie auf iOS). */
+@Composable
+fun FahrzeugKopf(modell: AppModell, stand: LageStand, v: de.nglab.sentinel.kern.modell.Versioniert<de.nglab.sentinel.kern.modell.Fahrzeug>) {
+    v.data.fotoBlob?.let { ServerBild(modell, it, Modifier.fillMaxWidth().height(190.dp)) }
+    androidx.compose.material3.Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Im heutigen Einsatz", modifier = Modifier.weight(1f))
+            Switch(checked = stand.imEinsatz(v), onCheckedChange = { modell.lage.fahrzeugImEinsatz(v.id, it) })
+        }
+    }
+}
 
 /**
- * Fahrzeug der Flotte anlegen bzw. bearbeiten: Funkrufname, Kennzeichen, Bezeichnung, Foto, Tracker, Aufzeichnung.
- * Felder und Regeln aus dem Kern (gleich wie auf iOS); Änderungen gelten mit „Sichern“.
+ * Fahrzeug wie auf iOS: Hinführen, Bild, Einsatzschalter, Abschnitte „Fahrzeug“ und „Standort“ (aus dem Kern);
+ * „Bearbeiten“ öffnet den Editor.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Fahrzeugansicht(modell: AppModell, stand: LageStand, id: String?, zurueck: () -> Unit, aufKarte: () -> Unit) {
-    val vorhanden = id?.let { stand.fahrzeuge[it] }
-    var v by remember(id) { mutableStateOf(vorhanden?.data ?: Fahrzeugeditor.neu()) }
-    val geaendert = v != (vorhanden?.data ?: Fahrzeugeditor.neu())
-    val fehlt = Fahrzeugeditor.fehlt(v)
-    var loeschen by remember { mutableStateOf(false) }
-    val kontext = LocalContext.current
-    val bereich = rememberCoroutineScope()
-    var laedt by remember { mutableStateOf(false) }
-    val fotoWaehlen = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        val api = modell.api
-        if (uri == null || api == null) return@rememberLauncherForActivityResult
-        laedt = true
-        bereich.launch {
-            runCatching {
-                val daten = withContext(Dispatchers.IO) { Bildspeicher.verkleinern(kontext, uri) } ?: error("Foto")
-                api.hochladen(daten, "image/jpeg").id
-            }.onSuccess { blob -> v = Fahrzeugeditor.mitFoto(v, blob) }
-            laedt = false
-        }
-    }
+private fun FahrzeugDetail(modell: AppModell, stand: LageStand, id: String, zurueck: () -> Unit, hinfuehren: () -> Unit) {
+    val v = stand.fahrzeuge[id] ?: return
+    val info = Kurzinfo.fuer(stand, KartenObjekt(Objektart.Fahrzeug, id), System.currentTimeMillis(), null) ?: return
+    var bearbeiten by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(vorhanden?.data?.funkrufname ?: "Neues Fahrzeug", maxLines = 1) },
+            title = { Text(v.data.funkrufname, maxLines = 1) },
             navigationIcon = { IconButton(onClick = zurueck) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") } },
-            actions = {
-                Button(
-                    onClick = {
-                        modell.lage.setzen(Art.Fahrzeug, id ?: Lage.neueId(), Fahrzeugeditor.fertig(v))
-                        if (id == null) zurueck()
-                    },
-                    enabled = geaendert && fehlt == null,
-                    modifier = Modifier.padding(end = 8.dp).testTag("Sichern"),
-                ) { Text(if (id == null) "Anlegen" else "Sichern") }
-            },
+            actions = { TextButton(onClick = { bearbeiten = true }) { Text("Bearbeiten") } },
         )
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            v.fotoBlob?.let { ServerBild(modell, it, Modifier.fillMaxWidth().height(200.dp)) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { fotoWaehlen.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !laedt) { Text(if (v.fotoBlob == null) "Foto hinzufügen" else "Foto ändern") }
-                if (v.fotoBlob != null) TextButton(onClick = { v = Fahrzeugeditor.mitFoto(v, null) }) { Text("Foto entfernen") }
-                if (laedt) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            if (stand.ortung(v) != null) Button(onClick = hinfuehren, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                Icon(Icons.Filled.Directions, null)
+                Text("Hinführen", modifier = Modifier.padding(start = 8.dp), fontWeight = FontWeight.SemiBold)
             }
-            for (f in Fahrzeugeditor.felder()) {
-                OutlinedTextField(
-                    value = Fahrzeugeditor.wert(v, f.schluessel),
-                    onValueChange = { v = Fahrzeugeditor.setzen(v, f.schluessel, it) },
-                    label = { Text(f.titel) },
-                    placeholder = { if (f.hinweis.isNotBlank()) Text(f.hinweis) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = if (f.grossbuchstaben) KeyboardCapitalization.Characters else KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth(),
+            FahrzeugKopf(modell, stand, v)
+            Kurzabschnitte(info)
+        }
+    }
+    if (bearbeiten) FahrzeugEditor(modell, stand, id, neu = false) { bearbeiten = false }
+}
+
+/**
+ * Fahrzeug anlegen bzw. bearbeiten wie auf iOS: Funkrufname, Kennzeichen, Beschreibung, Fahrzeugbild, Einsatz und
+ * GPS-Tracker; Regeln (Format des Funkrufnamens, Sichern) aus dem Kern.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FahrzeugEditor(modell: AppModell, stand: LageStand, id: String, neu: Boolean, schliessen: () -> Unit) {
+    val vorhanden = stand.fahrzeuge[id]
+    var funkrufname by remember(id) { mutableStateOf(vorhanden?.data?.funkrufname ?: "") }
+    var kennzeichen by remember(id) { mutableStateOf(vorhanden?.data?.kennzeichen ?: "") }
+    var beschreibung by remember(id) { mutableStateOf(vorhanden?.data?.let { Fahrzeugeditor.beschreibung(it) } ?: "") }
+    var foto by remember(id) { mutableStateOf(vorhanden?.data?.fotoBlob) }
+    var trackerId by remember(id) { mutableStateOf(vorhanden?.data?.trackerId) }
+    var imEinsatz by remember(id) { mutableStateOf(vorhanden?.let { stand.imEinsatz(it) } ?: true) }
+    var loeschen by remember { mutableStateOf(false) }
+    var trackerWahl by remember { mutableStateOf(false) }
+    val entwurf = (vorhanden?.data ?: Fahrzeugeditor.neu()).let {
+        Fahrzeugeditor.mitTracker(Fahrzeugeditor.mitFoto(Fahrzeugeditor.mitBeschreibung(Fahrzeugeditor.mitKennzeichen(Fahrzeugeditor.mitFunkrufname(it, funkrufname), kennzeichen), beschreibung), foto), trackerId)
+    }
+    androidx.compose.ui.window.Dialog(onDismissRequest = schliessen, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxSize()) {
+                TopAppBar(
+                    title = { Text(if (neu) "Neues Fahrzeug" else "Fahrzeug bearbeiten") },
+                    navigationIcon = { TextButton(onClick = schliessen) { Text("Abbrechen") } },
+                    actions = {
+                        Button(
+                            onClick = {
+                                if (modell.lage.setzen(Art.Fahrzeug, id, Fahrzeugeditor.fertig(entwurf))) {
+                                    val vorher = vorhanden?.let { stand.imEinsatz(it) } ?: false
+                                    if (imEinsatz != vorher || neu) modell.lage.fahrzeugImEinsatz(id, imEinsatz)
+                                    schliessen()
+                                }
+                            },
+                            enabled = Fahrzeugeditor.fehlt(entwurf) == null,
+                            modifier = Modifier.padding(end = 8.dp).testTag("Sichern"),
+                        ) { Text("Sichern") }
+                    },
                 )
-            }
-            val tracker = stand.tracker.values.sortedBy { it.data.name }
-            if (tracker.isNotEmpty()) {
-                Auswahl("Tracker", listOf<Pair<String?, String>>(null to "Kein Tracker") + tracker.map { it.id to it.data.name }, v.trackerId) { t -> v = Fahrzeugeditor.mitTracker(v, t) }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Standort aufzeichnen")
-                    Text("Für den Verlauf", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = funkrufname, onValueChange = { funkrufname = it }, singleLine = true,
+                        placeholder = { Text("Funkrufname, z. B. P 35/24") },
+                        trailingIcon = { if (funkrufname.isNotEmpty()) IconButton(onClick = { funkrufname = "" }) { Icon(Icons.Filled.Close, "Feld leeren") } },
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = kennzeichen, onValueChange = { kennzeichen = it }, singleLine = true,
+                        placeholder = { Text("Kennzeichen") },
+                        trailingIcon = { if (kennzeichen.isNotEmpty()) IconButton(onClick = { kennzeichen = "" }) { Icon(Icons.Filled.Close, "Feld leeren") } },
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = beschreibung, onValueChange = { beschreibung = it }, minLines = 1, maxLines = 4,
+                        placeholder = { Text("Beschreibung, z. B. Golf grau, Dachbox") },
+                        trailingIcon = { if (beschreibung.isNotEmpty()) IconButton(onClick = { beschreibung = "" }) { Icon(Icons.Filled.Close, "Feld leeren") } },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Fotofeld(modell, "Fahrzeugbild", foto) { foto = it }
+                    Fahrzeugeditor.formatHinweis(entwurf)?.let { Fusszeile(it) }
+                    HorizontalDivider()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Im heutigen Einsatz", modifier = Modifier.weight(1f))
+                        Switch(checked = imEinsatz, onCheckedChange = { imEinsatz = it })
+                    }
+                    val tracker = stand.tracker.values.sortedBy { it.data.name }
+                    Box {
+                        Row(Modifier.fillMaxWidth().clickable { trackerWahl = true }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("GPS-Tracker", modifier = Modifier.weight(1f))
+                            Text(trackerId?.let { t -> stand.tracker[t]?.let { de.nglab.sentinel.kern.lage.Trackeranzeige.titel(it.data) } } ?: "Keiner", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        androidx.compose.material3.DropdownMenu(expanded = trackerWahl, onDismissRequest = { trackerWahl = false }) {
+                            androidx.compose.material3.DropdownMenuItem(text = { Text("Keiner") }, onClick = { trackerId = null; trackerWahl = false })
+                            for (t in tracker) androidx.compose.material3.DropdownMenuItem(text = { Text(de.nglab.sentinel.kern.lage.Trackeranzeige.titel(t.data)) }, onClick = { trackerId = t.id; trackerWahl = false })
+                        }
+                    }
+                    Fusszeile("Mit Tracker meldet das Fahrzeug seinen Standort selbst, auch wenn niemand eingetragen ist.")
+                    if (!neu) {
+                        HorizontalDivider()
+                        TextButton(onClick = { loeschen = true }, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error)
+                            Text("Fahrzeug löschen", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
                 }
-                Switch(checked = v.aufzeichnung, onCheckedChange = { v = Fahrzeugeditor.mitAufzeichnung(v, it) })
-            }
-            if (vorhanden != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Im Einsatz", modifier = Modifier.weight(1f))
-                    Switch(checked = stand.imEinsatz(vorhanden), onCheckedChange = { modell.lage.fahrzeugImEinsatz(vorhanden.id, it) })
-                }
-                Text(Kraefteansicht.fahrzeugStatus(stand, vorhanden), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (stand.ortung(vorhanden) != null) OutlinedButton(onClick = aufKarte) { Text("Auf der Karte") }
-                HorizontalDivider()
-                OutlinedButton(onClick = { loeschen = true }, modifier = Modifier.fillMaxWidth()) { Text("Fahrzeug löschen", color = MaterialTheme.colorScheme.error) }
             }
         }
     }
-    if (loeschen && id != null) {
+    if (loeschen) {
         AlertDialog(
             onDismissRequest = { loeschen = false },
-            title = { Text("Fahrzeug löschen?") },
-            text = { Text("„${v.funkrufname}“ wird aus der Flotte entfernt.") },
-            confirmButton = { TextButton(onClick = { modell.lage.loeschen(Art.Fahrzeug, id); loeschen = false; zurueck() }) { Text("Löschen", color = MaterialTheme.colorScheme.error) } },
+            title = { Text("Fahrzeug für alle löschen?") },
+            confirmButton = { TextButton(onClick = { modell.lage.loeschen(Art.Fahrzeug, id); loeschen = false; schliessen() }) { Text("Löschen", color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { loeschen = false }) { Text("Abbrechen") } },
         )
     }

@@ -103,7 +103,7 @@ fun StreckenEditor(modell: AppModell, nahe: GeoPunkt?, ebene: String, schliessen
                 ListItem(
                     headlineContent = { Text(t.titel) },
                     supportingContent = { Text(t.untertitel) },
-                    leadingContent = { Linienschild(t.ref, t.typ, t.farbe) },
+                    leadingContent = { Linienschild(t.ref, t.typ, t.farbe, groesse = 15f) },
                     modifier = Modifier.clickable { waehlen(t) },
                 )
             }
