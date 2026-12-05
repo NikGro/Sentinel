@@ -64,6 +64,11 @@ Kotlin-Kern) wird nicht weitergeführt. Sicherung des Neubau-Stands auf dem NAS:
 - **Dynamic Island:** Die dauerhafte Anzeige bleibt genau wie sie ist. Nur der rote Navigationspfeil wird durch das
   rote SENTINEL-Schild ersetzt, in der zugeklappten Ansicht und in der kleinen Blase. Nach 0.41 gibt es das bereits
   (Commit `6198bc8`, `SentinelStatus.swift`), nur übernehmen.
+- **Fahndungsraum wird „Weg-Zeit-Berechnung“:** überall umbenennen, in Plus-Menü, Editor, Kurzübersicht und Texten.
+  Die Flächen Zu Fuß, ÖPNV und Kfz nicht mehr über Schalter im Ebenen-Menü ein- und ausschalten. Stattdessen dieselbe
+  Pillen-Auswahl wie bei der Standortspur und bei ÖPNV (Fahrzeug, Haltestelle, Linie): mit Plus eine Pille
+  hinzufügen, mit dem kleinen X an der Pille wieder entfernen. Baustein: `Shared/PillPicker.swift`. Die bisherigen
+  Schalter im Ebenen-Menü entfallen dann.
 - **Live-Aktivität auf dem Sperrbildschirm:**
   - Einsatzinformationen wie in der Lageleiste anzeigen: wie viele online, Funkkanal, Modus bzw. A-Position.
   - Einen Knopf „Sitzung verlassen“, der die Instanz direkt verlässt. Danach endet die Live-Aktivität.
