@@ -409,6 +409,15 @@ struct Lagebildschirm: View {
             ortKarte(o)
         } else if oepnvZweck != nil, let a = oepnvAuswahl {
             OepnvAuswahlKarte(auswahl: a, live: live, zweck: oepnvZweck, waehlen: { oepnvAuswahl = $0 }, fertig: { oepnvKarteSchliessen() })
+        } else if oepnvZweck != nil, live.zuGross {
+            // Wie bisher: Hinweis als Karte unten, wenn der Ausschnitt zu groß ist.
+            VStack(alignment: .leading, spacing: 4) {
+                Label("Zum Anzeigen der Fahrzeuge näher heranzoomen.", systemImage: "plus.magnifyingglass").font(.subheadline)
+                Text(OepnvZweckCompanion.shared.QUELLE).font(.caption2).foregroundStyle(.secondary)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassEffect(.regular, in: .rect(cornerRadius: 22))
         } else if oepnvZweck != nil {
             Text(OepnvZweckCompanion.shared.QUELLE)
                 .font(.caption2)
@@ -550,8 +559,18 @@ struct Lagebildschirm: View {
                         return GeoPunkt(lat: o.coordinate.latitude, lon: o.coordinate.longitude).distanz(zu: z.punkt)
                     }())
                 } else if oepnvZweck != nil {
-                    Suchleiste(titel: "Linie oder Haltestelle suchen", suchen: { sucht = true }, objekte: nil)
-                        .padding(.horizontal, Mass.rand)
+                    OepnvSuchfeld(
+                        live: live, stand: liveStand, filter: linienFilter,
+                        nahe: { steuerung.ausschnitt().map { GeoPunkt(lat: ($0.sued + $0.nord) / 2, lon: ($0.west + $0.ost) / 2) } },
+                        linie: { linieZeigen($0) },
+                        halt: { steuerung.zeigen($0, zoom: 16) },
+                        zuruecksetzen: {
+                            live.linienFilter = nil
+                            linienFilter = nil
+                            liveStand += 1
+                        }
+                    )
+                    .padding(.horizontal, Mass.rand)
                     oepnvLeiste
                 } else if let p = platzierung {
                     Suchleiste(titel: "Ort oder Adresse suchen", suchen: { sucht = true }, objekte: nil)
@@ -565,7 +584,7 @@ struct Lagebildschirm: View {
                 Suchleiste(suchen: { sucht = true }, objekte: modell.einsatzbetrieb ? { objekteOffen = true } : nil)
                     .padding(.horizontal, Mass.rand)
                 }
-                if let l = linienFilter, platzierung == nil {
+                if let l = linienFilter, platzierung == nil, oepnvZweck == nil {
                     Button {
                         live.linienFilter = nil
                         linienFilter = nil

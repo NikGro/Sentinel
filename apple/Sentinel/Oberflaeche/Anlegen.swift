@@ -508,7 +508,7 @@ struct MarkierungsEditor: View {
                     Teilwahl(teile: Binding(
                         get: { Set(ed.oepnvTeile(m: m)) },
                         set: { neu in aendern { ed.mitOepnvTeilen(m: $0, teile: Array(neu)) } }
-                    ))
+                    ), minimum: 1)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets())

@@ -70,7 +70,7 @@ struct FahrtAnsicht: View {
         if zweck is OepnvZweckEinsteigen {
             hauptknopf("Einsteigen", "tram.fill") { selbstEinsteigen(f) }
         } else if let z = zweck as? OepnvZweckZielperson {
-            hauptknopf("Einsteigen lassen", "tram.fill") { zielEinsteigen(f, z.zielId) }
+            hauptknopf("Einsteigen", "tram.fill") { zielEinsteigen(f, z.zielId) }
         } else {
             hauptknopf("Übernehmen", "checkmark") { uebernehmen(f) }
                 .disabled(teile.isEmpty)
@@ -216,26 +216,152 @@ struct Fahrtaktionen {
     }
 }
 
-/// Was auf die Lagekarte kommt, als Pillen wie bisher (Fahrzeug, Strecke, Haltestellen; mehrere wählbar).
+/// Was auf die Lagekarte kommt, als Pillen wie bisher (PillPicker): gewählte Teile als Kapseln mit Symbol und
+/// Kreuz, die übrigen über das Plus; `minimum` Teile bleiben immer an.
 struct Teilwahl: View {
     @Binding var teile: Set<String>
+    var minimum = 0
+
+    static func symbol(_ k: String) -> String {
+        switch k {
+        case "fahrzeug": "bus.fill"
+        case "strecke": "point.bottomleft.forward.to.point.topright.scurvepath"
+        default: "h.circle.fill"
+        }
+    }
 
     var body: some View {
-        HStack(spacing: 8) {
-            ForEach(OepnvZweckCompanion.shared.teile, id: \.self) { t in
-                let k = (t.first as? String) ?? ""
-                let an = teile.contains(k)
-                Button {
-                    if an { teile.remove(k) } else { teile.insert(k) }
-                } label: {
-                    Text((t.second as? String) ?? "").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
+        let alle = OepnvZweckCompanion.shared.teile.map { ((($0.first as? String) ?? ""), (($0.second as? String) ?? "")) }
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(alle.filter { teile.contains($0.0) }, id: \.0) { e in
+                    let k = e.0, titel = e.1
+                    HStack(spacing: 5) {
+                        Image(systemName: Self.symbol(k))
+                        Text(titel).lineLimit(1)
+                        if teile.count > minimum {
+                            Button { teile.remove(k) } label: {
+                                Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(titel) entfernen")
+                        }
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .glassEffect(.regular, in: .capsule)
                 }
-                .buttonStyle(.plain)
-                .padding(.vertical, 8)
-                .foregroundStyle(an ? Color.white : Color.primary)
-                .background(an ? Color.accentColor : Color.secondary.opacity(0.15), in: .capsule)
-                .accessibilityAddTraits(an ? .isSelected : [])
+                let fehlen = alle.filter { !teile.contains($0.0) }
+                if !fehlen.isEmpty {
+                    Menu {
+                        ForEach(fehlen, id: \.0) { e in
+                            Button(e.1, systemImage: Self.symbol(e.0)) { teile.insert(e.0) }
+                        }
+                    } label: {
+                        Group {
+                            if teile.isEmpty { Label("Hinzufügen", systemImage: "plus") } else { Image(systemName: "plus") }
+                        }
+                        .font(.subheadline.weight(.bold))
+                        .padding(.horizontal, 10)
+                        .frame(minWidth: 32, minHeight: 30)
+                        .contentShape(.capsule)
+                    }
+                    .glassEffect(.regular.interactive(), in: .capsule)
+                }
             }
+        }
+    }
+}
+
+/// Suchfeld der ÖPNV-Karte wie bisher direkt auf der Karte: Linien im Ausschnitt („Alle Fahrzeuge der Linie 4“) und
+/// Haltestellen; Zurücksetzen hebt auch den Linienfilter auf.
+struct OepnvSuchfeld: View {
+    @Environment(AppModell.self) private var modell
+    let live: OepnvLive
+    /// Zählt bei neuen Live-Daten hoch (die Linien kommen aus dem Ausschnitt).
+    let stand: Int
+    let filter: String?
+    let nahe: () -> GeoPunkt?
+    let linie: (String) -> Void
+    let halt: (GeoPunkt) -> Void
+    let zuruecksetzen: () -> Void
+    @State private var text = ""
+    @State private var halte: [HaltTreffer] = []
+    @FocusState private var sucht: Bool
+
+    var body: some View {
+        let _ = stand
+        let linien = live.linienTreffer(text: text)
+        VStack(spacing: 6) {
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Linie oder Haltestelle, z. B. 4, U3, S1, Hauptbahnhof", text: $text)
+                    .focused($sucht)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                if filter != nil || !text.isEmpty {
+                    Button("Zurücksetzen", systemImage: "xmark.circle.fill") {
+                        text = ""
+                        zuruecksetzen()
+                    }
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(.secondary)
+                }
+            }
+            .font(.body)
+            .padding(.horizontal, 18)
+            .frame(height: Mass.knopf)
+            .glassEffect(.regular.interactive(), in: .capsule)
+
+            if sucht, !(linien.isEmpty && halte.isEmpty) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(linien, id: \.name) { l in
+                            Button {
+                                text = l.name
+                                sucht = false
+                                linie(l.name)
+                            } label: {
+                                HStack(spacing: 10) {
+                                    Linienschild(name: l.name, mode: l.typ, eigene: l.farbe)
+                                    Text("Alle Fahrzeuge der Linie \(l.name)")
+                                    Spacer()
+                                }
+                                .padding(.vertical, 8)
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        ForEach(halte.indices, id: \.self) { i in
+                            let h = halte[i]
+                            Button {
+                                sucht = false
+                                halt(h.punkt)
+                            } label: {
+                                HStack(spacing: 10) {
+                                    Haltzeichen(groesse: 18)
+                                    Text(h.name)
+                                    Spacer()
+                                }
+                                .padding(.vertical, 8)
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                }
+                .frame(maxHeight: 260)
+                .glassEffect(.regular, in: .rect(cornerRadius: 18))
+            }
+        }
+        .task(id: text) {
+            halte = []
+            guard text.count >= 3, let api = modell.api else { return }
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            halte = (try? await OepnvLive.companion.haltestellen(api: api, text: text, nahe: nahe())) ?? []
         }
     }
 }
@@ -347,7 +473,7 @@ struct OepnvAuswahlKarte: View {
             hauptknopf("Einsteigen", "tram.fill") { if let f = fahrt { aktion.selbstEinsteigen(f); fertig() } }
                 .disabled(fahrt == nil)
         } else if let z = zweck as? OepnvZweckZielperson {
-            hauptknopf("Einsteigen lassen", "tram.fill") { if let f = fahrt { aktion.zielEinsteigen(f, z.zielId); fertig() } }
+            hauptknopf("Einsteigen", "tram.fill") { if let f = fahrt { aktion.zielEinsteigen(f, z.zielId); fertig() } }
                 .disabled(fahrt == nil)
         } else {
             hauptknopf("Übernehmen", "checkmark") { if let f = fahrt { aktion.uebernehmen(f); fertig() } }

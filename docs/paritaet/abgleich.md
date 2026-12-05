@@ -86,3 +86,13 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | M10 | ÖPNV simuliert | „Linie“, „Strecke“ (ganze Linie, Halte), Takt (Schalter, Stepper 2–60, Abfahrt) bzw. Fahrzeug (Abfahrt + „Jetzt“, Ankunft Endhalt) | fehlte | iOS behoben; „Andere Linie“ entfällt, neue Strecken entstehen über „ÖPNV-Strecke“ |
 | M11 | Haltestelle | „Echte Haltestelle zuordnen“: bis 8 Halte im Umkreis von 400 m mit H-Zeichen, Linienschildern, Entfernung, Häkchen | fehlte | iOS behoben (Kern: `NaherHalt`) |
 | M12 | Gesperrt | dauerhafte Orte außerhalb ihres Bereichs ohne Bearbeiten; Hinweis mit Schloss | Kurzübersicht zeigt Schloss-Hinweis, kein Bearbeiten | gleichwertig |
+
+## ÖPNV-Karte (TransitExplorer)
+
+| # | Element | Soll (alt) | Neu vorher | Stand |
+|---|---|---|---|---|
+| T1 | Suchfeld | direkt auf der Karte: „Linie oder Haltestelle, z. B. 4, U3, S1, Hauptbahnhof“, Liste darunter („Alle Fahrzeuge der Linie …“, Haltestellen mit H), Zurücksetzen hebt den Linienfilter auf | Suchleiste öffnet Suchblatt, Filter als eigene Kapsel | iOS behoben |
+| T2 | Teile wählen | Kapseln mit Symbol (Bus, Strecke, H) und Kreuz, Plus-Menü für die übrigen | Textschalter nebeneinander | iOS behoben |
+| T3 | Einsteigen lassen | Knopf „Einsteigen“ | „Einsteigen lassen“ | iOS behoben |
+| T4 | Zu großer Ausschnitt | Karte unten „Zum Anzeigen der Fahrzeuge näher heranzoomen.“ mit Quelle | nur Quelle | iOS behoben |
+| T5 | Fahrzeug-/Haltkarte | Schild, Richtung, Echtzeitstand, Schließen 36, Abfahrten (8), „Übernehmen“/„Haltestelle übernehmen“ | gleich | gleich |
