@@ -601,6 +601,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
                     return@Suche
                 }
                 when (e) {
+                    is Suchergebnis.Navi -> hinfuehren(e.ziel)
                     is Suchergebnis.Objekt -> {
                         e.punkt?.let { steuerung.zeigen(it) }
                         auswahl = e.objekt

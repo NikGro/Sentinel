@@ -57,6 +57,8 @@ sealed interface Suchergebnis {
     data class Linie(val name: String) : Suchergebnis
     /** ÖPNV live: Haltestelle. */
     data class Halt(val halt: de.nglab.sentinel.kern.oepnv.HaltTreffer) : Suchergebnis
+    /** Gesprochenes Ziel: Objekt der Lage direkt ansteuern (wie auf iOS). */
+    data class Navi(val ziel: de.nglab.sentinel.kern.navi.Naviziel) : Suchergebnis
 }
 
 /**
@@ -95,7 +97,11 @@ fun Suche(modell: AppModell, stand: LageStand, live: de.nglab.sentinel.kern.oepn
     val objekte = remember(text, stand) { Objektsuche.treffer(stand, text, System.currentTimeMillis()) }
     // Spracheingabe (Spracherkennung des Systems, Deutsch)
     val sprache = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { text = it }
+        // Gesprochenes Ziel wie auf iOS: Objekt der Lage (A-Position, Kraft, Fahrzeug, Ziel) direkt ansteuern, sonst Adresse suchen.
+        r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { gesagt ->
+            val ziel = de.nglab.sentinel.kern.navi.Sprachziel.objekt(gesagt, stand)
+            if (ziel != null) waehlen(Suchergebnis.Navi(ziel)) else text = de.nglab.sentinel.kern.navi.Sprachziel.bereinigt(gesagt)
+        }
     }
     val kontext = LocalContext.current
     val spracheMoeglich = remember { RecognizerIntent.ACTION_RECOGNIZE_SPEECH.let { a -> android.content.Intent(a).resolveActivity(kontext.packageManager) != null } }
