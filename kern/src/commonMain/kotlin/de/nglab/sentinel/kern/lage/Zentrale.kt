@@ -40,7 +40,8 @@ data class Verwaltungsstand(
     val geraete: List<Geraet> = emptyList(),
     val tracker: TrackerEmpfang = TrackerEmpfang(),
     val argus: ArgusStand = ArgusStand(),
-    val release: ReleaseInfo? = null,
+    /** Aktuelle App-Version auf dem Server (Feld `release`; in Swift kollidiert der Name mit NSObject). */
+    @kotlinx.serialization.SerialName("release") val freigabe: ReleaseInfo? = null,
     val oepnv: OepnvDienst? = null,
     val sidestoreQuelle: String = "",
 )

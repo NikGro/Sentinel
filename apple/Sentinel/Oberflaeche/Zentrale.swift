@@ -112,7 +112,7 @@ private struct GeraeteSeite: View {
                     Text(s.sidestoreQuelle)
                         .font(.footnote.monospaced())
                         .textSelection(.enabled)
-                    if let r = s.release_ {
+                    if let r = s.freigabe {
                         LabeledContent("Aktuelle Version", value: z.versionText(r: r))
                     }
                     if let o = s.oepnv {
