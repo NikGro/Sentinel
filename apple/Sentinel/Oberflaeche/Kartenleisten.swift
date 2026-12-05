@@ -162,7 +162,7 @@ struct AKnopf: View {
             if haelt { _ = modell.lage.aFreigeben() } else if scharf { scharf = false; _ = modell.lage.aUebernehmen() } else { scharf = true }
         } label: {
             HStack(spacing: 7) {
-                Image(systemName: "a.circle.fill").font(.system(size: 22, weight: .semibold))
+                Image(systemName: "a.circle.fill").font(.system(size: 22, weight: .semibold)).symbolRenderingMode(.monochrome)
                 Text(haelt ? "abgeben" : (scharf ? "übernehmen?" : "übernehmen"))
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
@@ -178,7 +178,9 @@ struct AKnopf: View {
         .glassEffect(haelt ? .regular.interactive() : .regular.tint(scharf ? Color.aPosition : .accentColor).interactive(), in: .capsule)
         .sensoryFeedback(.warning, trigger: scharf) { _, an in an }
         .accessibilityLabel(haelt ? "A abgeben" : (scharf ? "A wirklich übernehmen?" : "A übernehmen"))
+        .accessibilityHint(haelt || scharf ? "" : "Zweimal drücken zum Übernehmen")
         .animation(.snappy, value: scharf)
+        .animation(.snappy, value: haelt)
         .onChange(of: haelt) { scharf = false }
         .task(id: scharf) {
             guard scharf else { return }
@@ -228,7 +230,7 @@ struct ZurAKnopf: View {
             }
             .buttonStyle(.plain)
             .glassEffect(.regular.interactive(), in: .circle)
-            .accessibilityLabel("Zur A-Position von \(halter.data.spitzname) führen")
+            .accessibilityLabel("Zur A-Position von \(modell.stand.beschriftung(f: halter.data)) führen")
         }
     }
 }
