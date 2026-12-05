@@ -34,6 +34,9 @@ data class PlanAbschnitt(
 @Serializable
 data class Oepnvverbindung(val start: Long, val end: Long, val transfers: Int = 0, val legs: List<PlanAbschnitt> = emptyList())
 
+/** Schritt in der Navi-Leiste (siehe `Verbindungen.naviSchritte`); `linie` null heißt zu Fuß. */
+data class Navischritt(val linie: String?, val mode: String, val titel: String, val ab: String, val an: String, val echtzeit: Boolean)
+
 /** Ein Schritt der Schrittfolge: Uhrzeit, was zu tun ist, Zusatz (Halte, Dauer). */
 data class Verbindungsschritt(val zeit: String, val titel: String, val zusatz: String, val linie: String?, val mode: String, val farbe: String, val bisMs: Long)
 
@@ -78,6 +81,23 @@ object Verbindungen {
         }
         ergebnis += Verbindungsschritt(Format.uhrzeit(v.end), "Ankunft am Ziel", "", null, "WALK", FUSS_FARBE, Long.MAX_VALUE)
         return ergebnis
+    }
+
+    /** Dauer eines Abschnitts in ganzen Minuten (gerundet, mindestens 1) wie bisher. */
+    fun minuten(a: PlanAbschnitt): Long = ((a.to.time - a.from.time + 30_000) / 60_000).coerceAtLeast(1)
+
+    /**
+     * Schritte in der Navi-Leiste wie bisher (aufgeklappte Verbindung): Fußweg „5 Min. zu Fuß bis X“ bzw. „… zum
+     * Ziel“; Fahrt mit „Richtung …“, „08:12 ab X“, „08:30 an Y · 6 Halte“ und Echtzeit-Zeichen.
+     */
+    fun naviSchritte(v: Oepnvverbindung): List<Navischritt> = v.legs.mapIndexed { i, a ->
+        if (a.zuFuss) {
+            val minuten = minuten(a)
+            Navischritt(null, a.mode, "$minuten Min. zu Fuß" + if (i == v.legs.lastIndex) " zum Ziel" else " bis ${a.to.name}", "", "", false)
+        } else {
+            Navischritt(a.name, a.mode, "Richtung ${a.headsign}", "${Format.uhrzeit(a.from.time)} ab ${a.from.name}",
+                "${Format.uhrzeit(a.to.time)} an ${a.to.name} · ${a.stops} ${if (a.stops == 1) "Halt" else "Halte"}", a.realTime)
+        }
     }
 
     /** Index des aktuellen Schritts: der erste, dessen Zeit noch nicht vorbei ist. */

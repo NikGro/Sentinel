@@ -503,7 +503,7 @@ struct Lagebildschirm: View {
         let art: Fortbewegung = stand.ich?.data.fortbewegung ?? .fahrzeug
         let hinweis = Ueberschlag.shared.hinweis(stand: stand)
         return NaviLeisteUnten(n: n, sonderrechte: sonder, modusWaehlen: { hinfuehren($0) }, zielImOepnv: imOepnv,
-                               ueberschlagHinweis: hinweis, fortbewegung: art,
+                               ueberschlagHinweis: hinweis, routing: stand.routing, fortbewegung: art,
                                fortbewegungWaehlen: { naviFortbewegung($0, n) }, beenden: naviBeenden)
     }
 

@@ -261,3 +261,12 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | E6 | ÖPNV-Fahrzeug: „Halte (n gewählt)“, Halt antippen setzt Start, fährt bis zum Endhalt | wie alt (fehlte) |
 | E7 | Fahrzeug im Takt antippen: Rückfrage „369 Richtung …“, „Als ÖPNV-Fahrzeug anlegen“, „Hinführen“, Hinweis mit Abfahrtszeit | wie alt (vorher „Nicht mehr vorhanden“) |
 | E8 | Offen: „Strecke nach Fahrplan“ in der ÖPNV-Leiste gab es früher nicht | bleibt bis zur Entscheidung |
+
+## Navigation
+
+| Nr | Alt | Jetzt |
+|---|---|---|
+| N1 | Fahrspuren immer (auch eine), 26 pt, nutzbare weiß, übrige gedämpft | wie alt (vorher erst ab zwei, weiß hinterlegt) |
+| N2 | Sonderrechte-Schalter auch im ÖPNV-Modus, gesperrt ohne Routing auf dem Server | wie alt |
+| N3 | Keine Zusatzzeilen „Umfährt Stau oder Sperrung“ und Überschlag-Hinweis | wie alt (entfernt) |
+| N4 | Verbindung aufgeklappt: „5 Min. zu Fuß bis X“/„zum Ziel“, Fahrt mit „Richtung …“, „08:12 ab X“, „08:30 an Y · 6 Halte“, Echtzeit | wie alt (`Verbindungen.naviSchritte`) |

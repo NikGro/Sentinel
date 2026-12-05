@@ -31,17 +31,20 @@ struct NaviLeisteOben: View {
                 .foregroundStyle(.white.opacity(0.85))
             }
             if let f {
-                if f.spuren.count > 1 {
+                if !f.spuren.isEmpty {
+                    // Fahrspuren wie bisher: nutzbare hell, übrige gedämpft.
                     HStack(spacing: 4) {
                         ForEach(f.spuren.indices, id: \.self) { i in
                             let s = f.spuren[i]
                             Image(systemName: (s.symbole.first ?? .geradeaus).sf)
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundStyle(s.aktiv ? farbe : .white)
-                                .frame(width: 30, height: 30)
-                                .background(s.aktiv ? Color.white : Color.white.opacity(0.18), in: .rect(cornerRadius: 6))
+                                .font(.system(size: 15, weight: .bold))
+                                .frame(width: 26, height: 26)
+                                .foregroundStyle(s.aktiv ? Color.white : Color.white.opacity(0.35))
+                                .background(Color.white.opacity(s.aktiv ? 0.18 : 0.06), in: .rect(cornerRadius: 5))
                         }
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Spuren: \(f.spuren.filter { $0.aktiv }.count) von \(f.spuren.count) nutzbar")
                 }
                 if let d = f.danach {
                     Label("Dann: \(d)", systemImage: f.danachManoever?.sf ?? "arrow.up")
@@ -69,6 +72,8 @@ struct NaviLeisteUnten: View {
     var modusWaehlen: (Naviziel) -> Void = { _ in }
     var zielImOepnv = false
     var ueberschlagHinweis: String?
+    /// Server bietet Routing an (sonst Sonderrechte gesperrt).
+    var routing = true
     /// Verkehrsmittel während der Navigation wechseln (wie auf der Karte).
     var fortbewegung: Fortbewegung = .fahrzeug
     var fortbewegungWaehlen: (Fortbewegung) -> Void = { _ in }
@@ -121,8 +126,6 @@ struct NaviLeisteUnten: View {
                             .foregroundStyle(.orange)
                             .lineLimit(2)
                     }
-                    if let ueberschlagHinweis { Text(ueberschlagHinweis).font(.caption.weight(.semibold)).foregroundStyle(.tint) }
-                    if n.info.verkehr { Text("Umfährt Stau oder Sperrung").font(.caption.weight(.semibold)).foregroundStyle(.tint) }
                 }
                 Spacer(minLength: 0)
                 Button(action: beenden) {
@@ -169,9 +172,9 @@ struct NaviLeisteUnten: View {
             }
             if fortbewegung == .oepnv {
                 NaviVerbindungskarte(nach: n.route.last)
-            } else if fortbewegung == .fuss {
-                EmptyView()
-            } else {
+            }
+            // Wie bisher: Sonderrechte außer zu Fuß, gesperrt ohne Routing auf dem Server.
+            if fortbewegung != .fuss {
                 Toggle(isOn: $sonderrechte) {
                     Label {
                         Text("Sonderrechte").font(.subheadline.weight(.semibold))
@@ -180,6 +183,8 @@ struct NaviLeisteUnten: View {
                     }
                 }
                 .tint(.red)
+                .disabled(!routing)
+                .accessibilityHint(routing ? "Einbahnstraßen und Abbiegeverbote werden ignoriert" : "Auf diesem Server nicht verfügbar")
             }
         }
         .padding(14)
@@ -230,15 +235,23 @@ struct NaviVerbindungskarte: View {
                 .buttonStyle(.plain)
                 if offen {
                     VStack(alignment: .leading, spacing: 10) {
-                        ForEach(Array(v.schritte(v: c).enumerated()), id: \.offset) { _, s in
+                        // Wie bisher: Fußweg in einer Zeile; Fahrt mit Richtung, Ab, An mit Halten und Echtzeit.
+                        ForEach(Array(v.naviSchritte(v: c).enumerated()), id: \.offset) { _, s in
                             HStack(alignment: .top, spacing: 10) {
                                 Group {
-                                    if let linie = s.linie { Linienschild(name: linie, mode: s.mode, groesse: 12) } else { Image(systemName: "figure.walk").font(.subheadline.weight(.semibold)) }
+                                    if let linie = s.linie { Linienschild(name: linie, mode: s.mode, groesse: 12).frame(minWidth: 28) } else { Image(systemName: "figure.walk").font(.subheadline.weight(.semibold)).frame(width: 28) }
                                 }
-                                .frame(minWidth: 28)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("\(s.zeit) \(s.titel)").font(.subheadline)
-                                    if !s.zusatz.isEmpty { Text(s.zusatz).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
+                                    if s.linie == nil {
+                                        Text(s.titel).font(.subheadline)
+                                    } else {
+                                        Text(s.titel).font(.subheadline.weight(.semibold)).lineLimit(1)
+                                        Text(s.ab).font(.caption.monospacedDigit())
+                                        Text(s.an).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                        if s.echtzeit {
+                                            Label("Echtzeit", systemImage: "dot.radiowaves.left.and.right").font(.caption2).foregroundStyle(.green)
+                                        }
+                                    }
                                 }
                                 Spacer(minLength: 0)
                             }
@@ -251,7 +264,7 @@ struct NaviVerbindungskarte: View {
                             ForEach(Array(c.legs.enumerated()), id: \.offset) { i, a in
                                 if i > 0 { Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary) }
                                 if a.zuFuss {
-                                    Label("\(max(1, (a.to.time - a.from.time) / 60_000)) Min.", systemImage: "figure.walk").font(.caption)
+                                    Label("\(v.minuten(a: a)) Min.", systemImage: "figure.walk").font(.caption)
                                 } else {
                                     HStack(spacing: 4) {
                                         Linienschild(name: a.name, mode: a.mode)
