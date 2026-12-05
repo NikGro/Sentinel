@@ -6605,7 +6605,7 @@ initMetadataForClass(DayDirective, 'DayDirective');
 initMetadataForObject(DateFields, 'DateFields');
 initMetadataForCompanion(Companion_9);
 initMetadataForInterface(AbstractWithTimeBuilder, 'AbstractWithTimeBuilder', VOID, VOID, [WithTime]);
-initMetadataForInterface(AbstractWithDateTimeBuilder, 'AbstractWithDateTimeBuilder', VOID, VOID, [AbstractWithDateBuilder, AbstractWithTimeBuilder, WithDate, WithTime]);
+initMetadataForInterface(AbstractWithDateTimeBuilder, 'AbstractWithDateTimeBuilder', VOID, VOID, [AbstractWithDateBuilder, AbstractWithTimeBuilder, WithTime, WithDate]);
 protoOf(Builder_0).z1m = appendAlternativeParsingImpl;
 protoOf(Builder_0).y1m = appendOptionalImpl;
 protoOf(Builder_0).g1m = chars;

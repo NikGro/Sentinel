@@ -18,6 +18,16 @@ object Kraefteansicht {
         return teile.joinToString(" · ")
     }
 
+    /** Dritte Zeile eines Fahnders wie bisher: Fortbewegung bzw. „Ruhemodus“. */
+    fun unterwegsZeile(stand: LageStand, f: Fahnder): String = if (f.aktiv) stand.fortbewegungText(f) else "Ruhemodus"
+
+    /** Zweite Zeile wie bisher: „Name, Dienststelle“. */
+    fun nameZeile(f: Fahnder): String = listOf(f.name, f.dienststelle).filter { it.isNotBlank() }.joinToString(", ")
+
+    /** Leere Abschnitte wie bisher: Fahnder immer mit Hinweis, Fahrzeuge nur bei einer Suche. */
+    fun fahnderLeer(suche: String): String = if (suche.isBlank()) "Noch keine Fahnder." else "Kein Treffer."
+    fun fahrzeugeLeer(suche: String): String? = if (suche.isBlank()) null else "Kein Treffer."
+
     /** „Im Einsatz · Besatzung: Adler, Bär“ bzw. „Nicht im Einsatz“. */
     fun fahrzeugStatus(stand: LageStand, v: Versioniert<Fahrzeug>): String {
         if (!stand.imEinsatz(v)) return "Nicht im Einsatz"

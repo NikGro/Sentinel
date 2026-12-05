@@ -875,6 +875,8 @@ struct KurzInhalt: View {
     let objekt: KartenObjekt
     let info: Kurzinfo
     let knoepfe: [Kurzaktion]
+    /// In der Kräfteliste: Fahrzeug des Fahnders öffnet die Fahrzeugansicht (wie bisher).
+    var fahrzeugLink = false
     let aktion: (Kurzaktion, Kurzinfo) -> Void
 
     /// Diese stehen in der Kopfzeile bzw. als eigener Knopf oben, nicht in der Liste.
@@ -1080,12 +1082,11 @@ struct KurzInhalt: View {
     @ViewBuilder private func fahrzeugDerKraft(_ stand: LageStand) -> some View {
         if objekt.art == .kraft, let f = stand.fahnder[objekt.id]?.data, let v = stand.fahrzeugVon(f: f) {
             Section("Fahrzeug") {
-                Label {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(v.data.funkrufname).font(.headline)
-                        if !v.data.bezeichnung.isEmpty { Text(v.data.bezeichnung).font(.subheadline).foregroundStyle(.secondary) }
-                    }
-                } icon: { Image(systemName: "car.fill").foregroundStyle(Color(hex: Farben.shared.KRAEFTE)) }
+                if fahrzeugLink {
+                    NavigationLink(value: FahrzeugWahl(id: v.id)) { FahrzeugZeile(v: v) }
+                } else {
+                    FahrzeugZeile(v: v)
+                }
             }
         }
     }

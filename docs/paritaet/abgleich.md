@@ -141,3 +141,13 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | E7 | Gruppe, Fotos und Dateien, Notizen mit Hinweis je Art, Standort-Menü | wie bisher | gleich | gleich |
 | E8 | Einsteigen (BoardingSheet) | „Fahrzeug wählen“/„Gebäude wählen“, Abschnitt „Zielfahrzeuge“/„Zielobjekte“ nach Entfernung, Zeile mit Name fett, „Darin: …“ bzw. Kennzeichen, Entfernung, Haken; „Sonstiges: Anderes Fahrzeug“; leer „Noch kein Zielfahrzeug angelegt.“; „Schließen“ | einfache Liste, „Abbrechen“ | iOS behoben (Kern: `Zieleditor.einstiegsKandidaten`) |
 | E9 | Unterwegs, Insassen mit rotem Aussteigen-Knopf, Standortquelle als drei Kacheln | wie bisher | gleich | gleich |
+
+## Kräfte-Tab (ForcesScreen, MemberQuickLook, VehicleDetail, VehicleEditor)
+
+| # | Element | Soll (alt) | Neu vorher | Stand |
+|---|---|---|---|---|
+| K1 | Abschnitte | „Fahnder“ immer (leer „Noch keine Fahnder.“, Suche „Kein Treffer.“), „Fahrzeuge“ immer (Suche „Kein Treffer.“), je mit Fußzeile | leere Abschnitte ausgeblendet, Such-Platzhalter über der Liste | iOS behoben |
+| K2 | Fahnderzeile | Bild 44, Spitzname, rote Kapsel „A“, „Sie“; „Name, Dienststelle“ (klein, einzeilig); Fortbewegung bzw. „Ruhemodus“ mit Mond; Ruhemodus blasser | rundes A, kein Ruhemodus, keine Blässe | iOS behoben (Kern: `Kraefteansicht.unterwegsZeile`, `nameZeile`) |
+| K3 | Fahrzeugzeile | Bild 44 bzw. Auto in Kräftefarbe, Funkrufname, „Besetzt: …“/„Unbesetzt“/„Nicht im Einsatz“; nicht im Einsatz blasser; Einsatzschalter; Wischen „Löschen“ | 40, Indigo, keine Blässe | iOS behoben |
+| K4 | Fahnderansicht | Anrufen, Profil 72, Status (Dienst, Unterwegs, Position, Geschwindigkeit, A, Handynummer), Abschnitt „Fahrzeug“ mit Fahrzeugzeile, antippbar | zusätzlich „Auf der Karte“, Fahrzeug nicht antippbar | iOS behoben (auf der Karte bleibt die Fahrzeugzeile ohne Weiterleitung, offen) |
+| K5 | Fahrzeugansicht, Fahrzeug-Editor | Hinführen, Bild 190, „Im heutigen Einsatz“, Fahrzeug, Standort; Editor mit Funkrufname/Kennzeichen/Beschreibung/Fahrzeugbild, Einsatz, GPS-Tracker, Löschen mit Rückfrage | gleich | gleich |
