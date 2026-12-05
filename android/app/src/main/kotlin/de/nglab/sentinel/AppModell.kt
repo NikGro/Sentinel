@@ -93,9 +93,9 @@ class AppModell(private val kontext: Context) {
         de.nglab.sentinel.dienst.Mitteilungen.einrichten(kontext)
         lage.beiEreignis = { e ->
             de.nglab.sentinel.kern.lage.Meldungen.aus(e, lage.stand.value)?.let { m ->
-                _meldung.value = m
-                // Im Vordergrund reicht das Banner, außer bei Alarmen; im Hintergrund die Systemmitteilung.
-                if (!imVordergrund || m.dringlichkeit == de.nglab.sentinel.kern.lage.Dringlichkeit.Alarm) de.nglab.sentinel.dienst.Mitteilungen.zeigen(kontext, m)
+                melden(m)
+                // Wie auf iOS: im Vordergrund das Banner, im Hintergrund zusätzlich die Systemmitteilung.
+                if (!imVordergrund) de.nglab.sentinel.dienst.Mitteilungen.zeigen(kontext, m)
             }
         }
         _zugang.value?.let { starten(it) }
@@ -169,8 +169,31 @@ class AppModell(private val kontext: Context) {
         _meldung.value = de.nglab.sentinel.kern.lage.Meldung("Hinweis", text, de.nglab.sentinel.kern.lage.Dringlichkeit.Hinweis, kennung = "hinweis")
     }
 
+    /** Wartende Meldungen: Dringenderes verdrängt Weniger-Wichtiges sofort, Weniger-Wichtiges wartet (wie auf iOS). */
+    private val warteschlange = ArrayDeque<de.nglab.sentinel.kern.lage.Meldung>()
+
+    private fun melden(m: de.nglab.sentinel.kern.lage.Meldung) {
+        vibrieren(m.dringlichkeit)
+        val jetzt = _meldung.value
+        if (jetzt != null && jetzt.dringlichkeit.ordinal > m.dringlichkeit.ordinal) { warteschlange.addLast(m); return }
+        _meldung.value = m
+    }
+
+    /** Vibration nach Stufe (wie auf iOS): kurz, doppelt, lang. */
+    private fun vibrieren(d: de.nglab.sentinel.kern.lage.Dringlichkeit) = runCatching {
+        val v = kontext.getSystemService(android.os.Vibrator::class.java) ?: return@runCatching
+        val muster = when (d) {
+            de.nglab.sentinel.kern.lage.Dringlichkeit.Hinweis -> longArrayOf(0, 30)
+            de.nglab.sentinel.kern.lage.Dringlichkeit.Wichtig -> longArrayOf(0, 40, 80, 40)
+            else -> longArrayOf(0, 60, 60, 60, 60, 200)
+        }
+        v.vibrate(android.os.VibrationEffect.createWaveform(muster, -1))
+    }
+
     fun meldungGelesen() {
         _meldung.value = null
+        val naechste = warteschlange.removeFirstOrNull() ?: return
+        bereich.launch { kotlinx.coroutines.delay(250); _meldung.value = naechste }
     }
 
     /** Meldet dieses Gerät mit dem Zugangscode am Server an. */

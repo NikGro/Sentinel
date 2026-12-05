@@ -48,7 +48,7 @@ class MainActivity : FragmentActivity() {
                             if (hinweis != null) de.nglab.sentinel.ui.VersionPasstNicht(hinweis) { modell.abmelden() } else Hauptansicht(modell)
                         }
                     }
-                    de.nglab.sentinel.ui.Banner(meldung) { modell.meldungGelesen() }
+                    de.nglab.sentinel.ui.Banner(meldung, oeffnen = { modell.lage.instanzWechseln(it) }) { modell.meldungGelesen() }
                     val gesperrt by modell.gesperrt.collectAsStateWithLifecycle()
                     if (gesperrt && phase != Phase.Einrichtung) de.nglab.sentinel.ui.Sperrbildschirm { entsperren() }
                 }

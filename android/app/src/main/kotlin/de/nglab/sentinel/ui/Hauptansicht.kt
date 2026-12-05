@@ -150,7 +150,11 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
     val steuerung = remember { KartenSteuerung() }
     var auswahl by remember { mutableStateOf<KartenObjekt?>(null) }
     // Zuschaltbare Ebenen (Verkehr, ÖPNV live, Bestreifung, Weg-Zeit)
-    var ebenen by remember { mutableStateOf(de.nglab.sentinel.kern.karte.Kartenebenen()) }
+    val kontextFuerEbenen = androidx.compose.ui.platform.LocalContext.current
+    // Auswahl der Kartenebenen bleibt auf dem Gerät gemerkt (wie auf iOS).
+    val einstellungen = remember { kontextFuerEbenen.getSharedPreferences("sentinel", android.content.Context.MODE_PRIVATE) }
+    var ebenen by remember { mutableStateOf(de.nglab.sentinel.kern.karte.Kartenebenen.ausText(einstellungen.getString("kartenebenen", null))) }
+    androidx.compose.runtime.LaunchedEffect(ebenen) { einstellungen.edit().putString("kartenebenen", ebenen.alsText()).apply() }
     var ebenenWahl by remember { mutableStateOf(false) }
     var objekteOffen by remember { mutableStateOf(false) }
     var fahrzeugWahl by remember { mutableStateOf(false) }
