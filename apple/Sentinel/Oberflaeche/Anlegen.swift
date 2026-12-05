@@ -503,7 +503,7 @@ struct MarkierungsEditor: View {
             } footer: {
                 Text("Zeiten und Verspätungen führt der Server laufend nach (Transitous).")
             }
-            if m.typ == .oepnvLinie {
+            if m.typ.name == "OepnvLinie" {
                 Section {
                     Teilwahl(teile: Binding(
                         get: { Set(ed.oepnvTeile(m: m)) },
@@ -544,7 +544,7 @@ struct MarkierungsEditor: View {
     }
 
     @ViewBuilder private func oepnvZeiten(_ m: Markierung) -> some View {
-        if m.typ == .oepnvFahrzeug {
+        if m.typ.name == "OepnvFahrzeug" {
             Section {
                 HStack {
                     DatePicker("Abfahrt am Start", selection: abfahrt(m), displayedComponents: [.hourAndMinute])

@@ -99,10 +99,36 @@ final class AppModell {
 
     private func ereignis(_ e: LageEreignis) {
         guard let m = Meldungen.shared.aus(e: e, stand: stand) else { return }
+        melden(m)
+    }
+
+    /// Wie bisher: Vibration nach Stufe, im Hintergrund zusätzlich die Systemmitteilung; Dringenderes verdrängt
+    /// Weniger-Wichtiges sofort, Weniger-Wichtiges wartet, bis das aktuelle Banner weg ist.
+    @ObservationIgnored private var warteschlange: [Meldung] = []
+
+    func melden(_ m: Meldung) {
+        let rueckmeldung = UINotificationFeedbackGenerator()
+        switch m.dringlichkeit {
+        case .hinweis: rueckmeldung.notificationOccurred(.success)
+        case .wichtig: rueckmeldung.notificationOccurred(.warning)
+        default: rueckmeldung.notificationOccurred(.error)
+        }
+        if UIApplication.shared.applicationState != .active { Mitteilungen.zeigen(m) }
+        if let jetzt = meldung, jetzt.dringlichkeit.ordinal > m.dringlichkeit.ordinal {
+            warteschlange.append(m)
+            return
+        }
         meldung = m
-        // Im Vordergrund reicht das Banner, außer bei Alarmen; im Hintergrund die Systemmitteilung (wie Android).
-        let vordergrund = UIApplication.shared.applicationState == .active
-        if m.systemmitteilung, !vordergrund || m.dringlichkeit == .alarm { Mitteilungen.zeigen(m) }
+    }
+
+    func meldungSchliessen() {
+        meldung = nil
+        guard !warteschlange.isEmpty else { return }
+        let naechste = warteschlange.removeFirst()
+        Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            meldung = naechste
+        }
     }
 
     // App-Sperre (Face ID bzw. Gerätecode nach einer Zeit im Hintergrund; Regel im Kern)

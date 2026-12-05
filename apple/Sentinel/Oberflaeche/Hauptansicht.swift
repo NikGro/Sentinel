@@ -781,6 +781,12 @@ struct Lagebildschirm: View {
                     oepnvKarteOeffnen(z, bei: info?.ort)
                 }
             }
+            .onChange(of: modell.stand.einsatz.sos?.memberId) { _, neu in
+                // Wie bisher: beim Notruf eines anderen sofort mit Sonderrechten hinführen.
+                guard let neu, neu != modell.stand.ichId, modell.einsatzbetrieb else { return }
+                sonderrechte = true
+                hinfuehren(NavizielObjekt(objekt: KartenObjekt(art: .kraft, id: neu)))
+            }
             .onChange(of: fokus?.id, initial: true) {
                 guard let f = fokus else { return }
                 let info = Kurzinfo.companion.fuer(stand: modell.stand, objekt: f.objekt, jetztMs: jetztMs, ich: nil)

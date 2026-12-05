@@ -24,27 +24,37 @@ data class Meldung(
 object Meldungen {
     /** Meldung zu einem Ereignis; `null`, wenn keine angezeigt wird (eigene Aktionen, Positionen). */
     fun aus(e: LageEreignis, stand: LageStand): Meldung? = when (e) {
-        is LageEreignis.NotrufBegonnen -> if (e.eigen) Meldung("Notruf ausgelöst", "Alle Kräfte sind alarmiert.", Dringlichkeit.Wichtig, kennung = "sos")
-        else Meldung("NOTRUF: ${stand.name(e.fahnderId)}", "Sofort Kontakt aufnehmen.", Dringlichkeit.Alarm,
+        // Texte wie in der bisherigen App.
+        is LageEreignis.NotrufBegonnen -> if (e.eigen) Meldung("Notruf ausgelöst", "Alle Kräfte werden mit Sonderrechten zu Ihnen geführt.", Dringlichkeit.Alarm, kennung = "sos")
+        else Meldung("SOS: ${stand.name(e.fahnderId)}", "Navigation mit Sonderrechten wurde gestartet.", Dringlichkeit.Alarm,
             objekt = KartenObjekt(Objektart.Kraft, e.fahnderId), ort = stand.positionen[e.fahnderId]?.punkt, kennung = "sos")
-        is LageEreignis.NotrufBeendet -> Meldung("Notruf beendet", stand.name(e.fahnderId), Dringlichkeit.Hinweis, kennung = "sos")
-        is LageEreignis.AUebernommen -> if (e.eigen) Meldung("Sie haben die A", "Ihr Standort ist jetzt die A-Position.", Dringlichkeit.Hinweis, kennung = "a")
-        else Meldung("A-Position: ${stand.name(e.fahnderId)}", "Hat die A übernommen.", Dringlichkeit.Wichtig, objekt = KartenObjekt(Objektart.Kraft, e.fahnderId), kennung = "a")
-        is LageEreignis.AFrei -> Meldung("A-Position frei", "${stand.name(e.vorherId)} hat die A abgegeben.", Dringlichkeit.Wichtig, kennung = "a")
+        is LageEreignis.NotrufBeendet -> Meldung("Notruf beendet",
+            if (e.fahnderId == stand.ichId) "Ihr Notruf ist beendet." else "Notruf von ${stand.name(e.fahnderId)} ist beendet.", Dringlichkeit.Hinweis, kennung = "sos")
+        is LageEreignis.AUebernommen -> if (e.eigen) Meldung("Sie haben die A", "", Dringlichkeit.Hinweis, kennung = "a")
+        else Meldung("A übernommen", "${stand.name(e.fahnderId)} hat die A-Position.", Dringlichkeit.Wichtig, objekt = KartenObjekt(Objektart.Kraft, e.fahnderId), kennung = "a")
+        is LageEreignis.AFrei -> if (e.vorherId == stand.ichId) Meldung("A abgegeben", "", Dringlichkeit.Hinweis, kennung = "a")
+        else Meldung("A ist frei", "${stand.name(e.vorherId)} hat die A-Position abgegeben.", Dringlichkeit.Wichtig, kennung = "a")
         is LageEreignis.Geofence -> {
             val a = e.alarm
-            val was = if (a.art == "betreten") "hat „${a.titel}“ betreten" else "hat „${a.titel}“ verlassen"
-            Meldung("Geofence: ${a.zielName}", was, Dringlichkeit.Alarm, objekt = KartenObjekt(Objektart.Ziel, a.zielId), ort = GeoPunkt(a.lat, a.lon), kennung = "geofence:${a.annotationId}:${a.zielId}")
+            val bereich = if (a.titel.isBlank()) "den Bereich" else "„${a.titel}“"
+            Meldung("Geofence: ${a.zielName}", "${a.zielName} hat $bereich ${if (a.art == "betreten") "betreten" else "verlassen"}.", Dringlichkeit.Alarm,
+                objekt = KartenObjekt(Objektart.Ziel, a.zielId), ort = GeoPunkt(a.lat, a.lon), kennung = "geofence:${a.annotationId}:${a.zielId}")
         }
-        is LageEreignis.Instanzhinweis -> Meldung(e.hinweis.name, "${e.hinweis.spitzname}: ${e.hinweis.art}", Dringlichkeit.Hinweis, kennung = "instanz:${e.hinweis.instanz}")
+        is LageEreignis.Instanzhinweis -> e.hinweis.let { h ->
+            if (h.art == "sos") Meldung("SOS in ${h.name}", "${h.spitzname} hat einen Notruf ausgelöst.", Dringlichkeit.Alarm, kennung = "instanz:${h.instanz}")
+            else Meldung("A in ${h.name}", "${h.spitzname} hat die A-Position.", Dringlichkeit.Wichtig, kennung = "instanz:${h.instanz}")
+        }
         is LageEreignis.Fehler -> Meldung("Hinweis", e.meldung, Dringlichkeit.Hinweis, kennung = "fehler")
         is LageEreignis.NeueNachricht, is LageEreignis.Position -> null
     }
 
-    /** Wie lange das Banner stehen bleibt (Alarme bleiben, bis man sie wegtippt). */
+    /** Instanz, die „Öffnen“ im Banner wechselt (Hinweis aus einer anderen Instanz), sonst `null`. */
+    fun instanz(m: Meldung): String? = m.kennung.removePrefix("instanz:").takeIf { m.kennung.startsWith("instanz:") }
+
+    /** Wie lange das Banner stehen bleibt, wie bisher (Antippen oder nach oben Wischen schließt es früher). */
     fun anzeigedauerMs(m: Meldung): Long? = when (m.dringlichkeit) {
-        Dringlichkeit.Hinweis -> 4_000
-        Dringlichkeit.Wichtig -> 8_000
-        Dringlichkeit.Alarm -> null
+        Dringlichkeit.Hinweis -> 3_500
+        Dringlichkeit.Wichtig -> 6_000
+        Dringlichkeit.Alarm -> 12_000
     }
 }

@@ -42,27 +42,16 @@ struct Wurzel: View {
         }
         .overlay(alignment: .top) {
             if let m = modell.meldung {
-                let alarm = m.dringlichkeit == .alarm
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(m.titel).font(.subheadline.weight(.bold))
-                    if !m.text.isEmpty { Text(m.text).font(.subheadline) }
-                }
-                .foregroundStyle(alarm ? .white : .primary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 12)
-                .glassEffect(alarm ? .regular.tint(.red) : .regular, in: .rect(cornerRadius: 20))
-                .padding(.horizontal, 12)
-                .padding(.top, 8)
-                .transition(.move(edge: .top).combined(with: .opacity))
-                .onTapGesture { modell.meldung = nil }
-                .accessibilityIdentifier("Banner")
-                .task(id: m.kennung + m.titel) {
-                    // Alarme bleiben, bis man sie wegtippt; sonst nach kurzer Zeit von selbst weg (wie Android).
-                    guard let dauer = Meldungen.shared.anzeigedauerMs(m: m) else { return }
-                    try? await Task.sleep(for: .milliseconds(dauer.int64Value))
-                    if modell.meldung === m { modell.meldung = nil }
-                }
+                Banner(meldung: m)
+                    .padding(.top, 4)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .id(m.kennung + m.titel)
+                    .task(id: m.kennung + m.titel) {
+                        // Wie bisher: Hinweis 3,5 s, Wichtiges 6 s, Alarm 12 s.
+                        guard let dauer = Meldungen.shared.anzeigedauerMs(m: m) else { return }
+                        try? await Task.sleep(for: .milliseconds(dauer.int64Value))
+                        if !Task.isCancelled, modell.meldung === m { modell.meldungSchliessen() }
+                    }
             }
         }
         .animation(.snappy, value: modell.meldung?.kennung)
@@ -133,5 +122,66 @@ struct VersionPasstNicht: View {
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityIdentifier("Version")
+    }
+}
+
+/// Hinweis oben im Bild wie bisher: volle Farbe der Stufe (grün, gelb, rot) mit Symbol, bei Hinweisen aus einer
+/// anderen Instanz „Öffnen“. Antippen oder nach oben Wischen schließt ihn.
+private struct Banner: View {
+    @Environment(AppModell.self) private var modell
+    let meldung: Meldung
+
+    private var gelb: Bool { meldung.dringlichkeit == .wichtig }
+    private var farbe: Color {
+        switch meldung.dringlichkeit {
+        case .hinweis: .green
+        case .wichtig: .yellow
+        default: .red
+        }
+    }
+    private var symbol: String {
+        switch meldung.dringlichkeit {
+        case .hinweis: "checkmark.circle.fill"
+        case .wichtig: "exclamationmark.triangle.fill"
+        default: "exclamationmark.octagon.fill"
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: symbol)
+                .font(.title2.weight(.bold))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(meldung.titel).font(.headline)
+                if !meldung.text.isEmpty {
+                    Text(meldung.text).font(.subheadline).lineLimit(3)
+                }
+            }
+            Spacer(minLength: 0)
+            if let instanz = Meldungen.shared.instanz(m: meldung) {
+                Button("Öffnen") {
+                    _ = modell.lage.instanzWechseln(id: instanz)
+                    modell.meldungSchliessen()
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.white)
+                .foregroundStyle(.black)
+                .font(.subheadline.weight(.semibold))
+            }
+        }
+        .foregroundStyle(gelb ? .black : .white)
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(farbe, in: .rect(cornerRadius: 20))
+        .shadow(color: .black.opacity(0.3), radius: 10, y: 4)
+        .padding(.horizontal, 22)
+        .onTapGesture { modell.meldungSchliessen() }
+        .gesture(DragGesture(minimumDistance: 10).onEnded { wert in
+            if wert.translation.height < -10 { modell.meldungSchliessen() }
+        })
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint("Schließen")
+        .accessibilityIdentifier("Banner")
     }
 }

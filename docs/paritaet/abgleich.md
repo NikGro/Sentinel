@@ -188,3 +188,15 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | O1 | Anmeldung | Server vorbelegt, Abschnitt „Anmeldung“ mit Fußzeile, Code in Festbreitenschrift, Weiter/Los auf der Tastatur, Fehler als rote Zeile mit Warnsymbol, Knopf „Verbinden“ | leerer Server, „Anmelden“ als großer Glasknopf | iOS behoben |
 | O2 | Verbinde | Servername darunter, „Abmelden“ mit Rückfrage | ohne Server, ohne Rückfrage | iOS behoben |
 | O3 | Profil anlegen | „Schon ein Profil?“ oben (Bild, Spitzname, Name/Dienststelle, „Übernehmen“, Fußzeile), Pflichtangaben, Optional (Profilbild, Handynummer, Kontakte), „Fertig“, „Abmelden“ mit Rückfrage | vier Felder, Übernehmen unten mit Rückfrage | iOS behoben |
+
+## Hinweis-Banner (AlertBanner)
+
+| Nr | Alt | Neu vorher | Jetzt |
+|---|---|---|---|
+| A1 | Volle Farbe nach Stufe (grün/gelb/rot), Symbol checkmark.circle / exclamationmark.triangle / exclamationmark.octagon, Text schwarz auf Gelb | Glas, ohne Symbol | wie alt |
+| A2 | „Öffnen“ bei Hinweisen aus anderer Instanz | fehlte | wie alt (`Meldungen.instanz`) |
+| A3 | Antippen oder nach oben wischen schließt | nur Antippen | wie alt |
+| A4 | Dauer 3,5 / 6 / 12 s, Dringenderes verdrängt, Rest wartet | 4 / 8 s / Alarm bleibt | wie alt |
+| A5 | Texte („A übernommen“, „A ist frei“, „SOS: Name“, „SOS in …“, „A in …“, Geofence-Satz) | eigene Texte | wie alt (Kern) |
+| A6 | Vibration je Stufe, Systemmitteilung nur im Hintergrund | nur dringende | wie alt |
+| A7 | Fremder Notruf startet sofort Hinführen mit Sonderrechten | fehlte | wie alt |

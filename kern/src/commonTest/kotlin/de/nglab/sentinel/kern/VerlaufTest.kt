@@ -78,7 +78,13 @@ class MeldungenTest {
         val m = de.nglab.sentinel.kern.lage.Meldungen.aus(de.nglab.sentinel.kern.lage.LageEreignis.NotrufBegonnen("b", false), stand)!!
         assertEquals(de.nglab.sentinel.kern.lage.Dringlichkeit.Alarm, m.dringlichkeit)
         assertTrue(m.systemmitteilung)
-        assertNull(de.nglab.sentinel.kern.lage.Meldungen.anzeigedauerMs(m))
+        assertEquals("SOS: Bär", m.titel)
+        assertEquals(12_000L, de.nglab.sentinel.kern.lage.Meldungen.anzeigedauerMs(m))
+        val i = de.nglab.sentinel.kern.lage.Meldungen.aus(de.nglab.sentinel.kern.lage.LageEreignis.Instanzhinweis(
+            de.nglab.sentinel.kern.protokoll.InstanzHinweis("x", "Adler", "a", "b", "Bär")), stand)!!
+        assertEquals("A in Adler", i.titel)
+        assertEquals("x", de.nglab.sentinel.kern.lage.Meldungen.instanz(i))
+        assertNull(de.nglab.sentinel.kern.lage.Meldungen.instanz(m))
     }
 }
 
