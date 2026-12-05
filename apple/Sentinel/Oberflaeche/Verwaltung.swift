@@ -6,36 +6,42 @@ import PhotosUI
 /// Mehr-Tab im Dienst wie in der früheren App: Weg ins Hauptmenü, Einsatz (Funkkanal, Ebenen und Pakete), Version.
 struct Mehr: View {
     @Environment(AppModell.self) private var modell
+    @Environment(\.openURL) private var oeffnen
     let hauptmenue: () -> Void
-    @State private var lage = false
 
     var body: some View {
         let stand = modell.stand
+        let bereich = Sonderbereich.shared.leiste(stand: stand, b: modell.bereich) ?? "Geöffnet: \(stand.aktuelleInstanz?.data.name ?? "KSOD")"
         NavigationStack {
             List {
                 Section {
                     Button(action: hauptmenue) {
-                        HStack {
-                            Label {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Hauptmenü").foregroundStyle(Color.primary)
-                                    Text("Im Dienst · Geöffnet: \(stand.aktuelleInstanz?.data.name ?? "")").font(.caption).foregroundStyle(.secondary)
-                                }
-                            } icon: { Image(systemName: "square.stack.3d.up.fill").foregroundStyle(Color.accentColor) }
+                        HStack(spacing: 12) {
+                            Image(systemName: "square.stack.3d.up.fill").foregroundStyle(Color.accentColor)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Hauptmenü")
+                                Text("Im Dienst · \(bereich)").font(.caption).foregroundStyle(.secondary)
+                            }
                             Spacer()
-                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                            Zeilenpfeil()
                         }
+                        .contentShape(.rect)
                     }
                     .tint(.primary)
-                    .accessibilityLabel("Hauptmenü, Im Dienst, Geöffnet: \(stand.aktuelleInstanz?.data.name ?? "")")
+                    .accessibilityLabel("Hauptmenü, Im Dienst, \(bereich)")
+                    if modell.standort.verweigert {
+                        Button("Standortzugriff in den Einstellungen erlauben", systemImage: "exclamationmark.triangle.fill") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { oeffnen(url) }
+                        }
+                        .foregroundStyle(.orange)
+                    }
                 } footer: {
                     Text("Ihr Standort wird mit den eigenen Kräften geteilt, auch im Hintergrund, und nur an den eigenen Sentinel-Server übertragen.")
                 }
                 Section("Einsatz") {
-                    Button { lage = true } label: {
-                        Zeile(titel: "Funkkanal und Einsatzinformationen", symbol: "antenna.radiowaves.left.and.right")
+                    NavigationLink { EinsatzSeite() } label: {
+                        Label("Funkkanal und Einsatzinformationen", systemImage: "antenna.radiowaves.left.and.right")
                     }
-                    .tint(.primary)
                     NavigationLink { ZentraleAnsicht(teil: .ebenen) } label: {
                         Label("Ebenen und Pakete", systemImage: "square.3.layers.3d")
                     }
@@ -46,7 +52,45 @@ struct Mehr: View {
             }
             .navigationTitle("Mehr")
             .tabkopf(Tabkopf(titel: "Mehr"))
-            .sheet(isPresented: $lage) { LageEditor() }
+        }
+    }
+}
+
+/// Mehr › Funkkanal und Einsatzinformationen wie bisher: Kanal (antippen öffnet die Eingabe), Einsatzinformationen
+/// mit „Für alle übernehmen“.
+private struct EinsatzSeite: View {
+    @Environment(AppModell.self) private var modell
+    @State private var hinweise = ""
+    @State private var kanal = false
+
+    var body: some View {
+        let e = modell.stand.einsatz
+        Form {
+            Section("Funkkanal") {
+                Button { kanal = true } label: {
+                    LabeledContent("Kanal", value: e.funkkanal ?? "nicht gesetzt")
+                }
+                .tint(.primary)
+            }
+            Section {
+                TextField("Auftrag, Treffpunkt, Eigensicherung …", text: $hinweise, axis: .vertical)
+                    .lineLimit(4...12)
+                    .leerbar($hinweise)
+                Button("Für alle übernehmen") {
+                    _ = modell.lage.lageSetzen(titel: String(e.titel.prefix(80)), hinweise: String(hinweise.prefix(4000)))
+                }
+                .disabled(hinweise == e.hinweise)
+            } header: {
+                Text("Einsatzinformationen")
+            } footer: {
+                Text("Der Name der Lage ist der Name der Instanz; umbenennen unter Instanzen.")
+            }
+        }
+        .navigationTitle("Einsatz")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { hinweise = e.hinweise }
+        .sheet(isPresented: $kanal) {
+            FunkkanalEditor(aktuell: e.funkkanal).presentationDetents([.height(260)])
         }
     }
 }
@@ -267,39 +311,6 @@ struct Kontaktwahl: UIViewControllerRepresentable {
         }
         func contactPicker(_ picker: CNContactPickerViewController, didSelect contactProperty: CNContactProperty) {
             if let n = (contactProperty.value as? CNPhoneNumber)?.stringValue { gewaehlt(n) }
-        }
-    }
-}
-
-private struct LageEditor: View {
-    @Environment(AppModell.self) private var modell
-    @Environment(\.dismiss) private var schliessen
-    @State private var kanal = ""
-    @State private var titel = ""
-    @State private var hinweise = ""
-
-    var body: some View {
-        let e = modell.stand.einsatz
-        NavigationStack {
-            Form {
-                TextField("Funkkanal", text: $kanal)
-                TextField("Lage", text: $titel)
-                Section("Hinweise") { TextField("Hinweise", text: $hinweise, axis: .vertical).lineLimit(3...10) }
-            }
-            .navigationTitle("Funkkanal und Lage")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { schliessen() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") {
-                        let k = kanal.trimmingCharacters(in: .whitespaces)
-                        if k != (e.funkkanal ?? "") { _ = modell.lage.funkkanalSetzen(kanal: k.isEmpty ? nil : k) }
-                        if titel != e.titel || hinweise != e.hinweise { _ = modell.lage.lageSetzen(titel: titel.trimmingCharacters(in: .whitespaces), hinweise: hinweise) }
-                        schliessen()
-                    }
-                }
-            }
-            .onAppear { kanal = e.funkkanal ?? ""; titel = e.titel; hinweise = e.hinweise }
         }
     }
 }

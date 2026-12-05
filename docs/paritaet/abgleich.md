@@ -151,3 +151,10 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | K3 | Fahrzeugzeile | Bild 44 bzw. Auto in Kräftefarbe, Funkrufname, „Besetzt: …“/„Unbesetzt“/„Nicht im Einsatz“; nicht im Einsatz blasser; Einsatzschalter; Wischen „Löschen“ | 40, Indigo, keine Blässe | iOS behoben |
 | K4 | Fahnderansicht | Anrufen, Profil 72, Status (Dienst, Unterwegs, Position, Geschwindigkeit, A, Handynummer), Abschnitt „Fahrzeug“ mit Fahrzeugzeile, antippbar | zusätzlich „Auf der Karte“, Fahrzeug nicht antippbar | iOS behoben (auf der Karte bleibt die Fahrzeugzeile ohne Weiterleitung, offen) |
 | K5 | Fahrzeugansicht, Fahrzeug-Editor | Hinführen, Bild 190, „Im heutigen Einsatz“, Fahrzeug, Standort; Editor mit Funkrufname/Kennzeichen/Beschreibung/Fahrzeugbild, Einsatz, GPS-Tracker, Löschen mit Rückfrage | gleich | gleich |
+
+## Mehr im Dienst (SettingsScreen, SituationAdminScreen)
+
+| # | Element | Soll (alt) | Neu vorher | Stand |
+|---|---|---|---|---|
+| H1 | Hauptmenü-Zeile | „Im Dienst · Geöffnet: X“ bzw. „Paket: X“ / „Dauerhafte Orte bearbeiten“; bei verweigertem Standort orange „Standortzugriff in den Einstellungen erlauben“ | nur „Geöffnet“, kein Standorthinweis | iOS behoben |
+| H2 | Funkkanal und Einsatzinformationen | eigene Seite „Einsatz“: Funkkanal (Kanal bzw. „nicht gesetzt“, antippen öffnet die Eingabe), Einsatzinformationen mit „Für alle übernehmen“ und Fußzeile | Blatt mit drei Feldern | iOS behoben |

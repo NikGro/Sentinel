@@ -38,6 +38,9 @@ final class Standort {
         }
     }
 
+    /// Standortzugriff verweigert oder eingeschränkt (Mehr zeigt dann den Weg in die Einstellungen, wie bisher).
+    var verweigert: Bool { [.denied, .restricted].contains(manager.authorizationStatus) }
+
     func stoppen() {
         updates?.cancel()
         updates = nil
