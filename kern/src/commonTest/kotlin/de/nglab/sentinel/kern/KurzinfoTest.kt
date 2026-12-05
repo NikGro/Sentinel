@@ -28,9 +28,30 @@ class KurzinfoTest {
         val k = Kurzinfo.fuer(stand, KartenObjekt(Objektart.Markierung, "m"), 60_000, GeoPunkt(53.0, 10.0))!!
         assertEquals("Kreis", k.titel)
         assertTrue(k.zeilen.any { it.titel == "Umkreis" && it.wert == "150 m" })
-        assertEquals("Kreis", k.untertitel, "Art der Form, dahinter die Ebene, sofern bekannt")
+        assertEquals("", k.untertitel, "wie bisher: Art nur bei eigenem Titel (sonst steht sie im Titel), dahinter die Ebene")
         assertTrue(k.fusszeile!!.startsWith("Zuletzt geändert von"))
         assertEquals(listOf(Kurzaktion.Hinfuehren, Kurzaktion.Bearbeiten), k.aktionen)
+    }
+
+    @Test
+    fun prognosezelleUndAlarmWieBisher() {
+        val s = stand.copy(markierungen = stand.markierungen + mapOf(
+            "c" to Versioniert("c", data = Markierung(layerId = "argus", typ = Form.Flaeche, punkte = listOf(GeoPunkt(53.0, 10.0)), wert = 2.46, notiz = "Einbruch")),
+            "g" to Versioniert("g", data = Markierung(layerId = "lage", typ = Form.Geofence, titel = "Haus", punkte = listOf(GeoPunkt(53.0, 10.0)), radius = 50.0, ziele = listOf("z", "weg"))),
+        ))
+        val c = Kurzinfo.fuer(s, KartenObjekt(Objektart.Markierung, "c"), 60_000, null)!!
+        assertEquals("Prognosezelle", c.titel)
+        assertTrue(c.zeilen.any { it.titel == "Prognosefaktor" && it.wert == "2,5" && it.abschnitt == Kurzinfo.PROGNOSE })
+        assertTrue(c.zeilen.any { it.wert == "Einbruch" && it.abschnitt == "Details" })
+        assertEquals(Kurzinfo.PROGNOSE_HINWEIS, c.fussnoten[Kurzinfo.PROGNOSE])
+        assertTrue(Kurzaktion.Bearbeiten !in c.aktionen)
+        val g = Kurzinfo.fuer(s, KartenObjekt(Objektart.Markierung, "g"), 60_000, null)!!
+        assertEquals("Haus", g.titel)
+        assertTrue(g.untertitel.startsWith("Alarmbereich") || g.untertitel.isNotEmpty())
+        val alarm = g.zeilen.filter { it.abschnitt == "Alarm" && it.wert.isEmpty() }
+        assertEquals(listOf("HH AB 1", "Gelöschtes Ziel"), alarm.map { it.titel })
+        assertEquals(de.nglab.sentinel.kern.karte.Symbol.Zielfahrzeug, alarm[0].symbol)
+        assertNull(alarm[1].symbol)
     }
 
     @Test

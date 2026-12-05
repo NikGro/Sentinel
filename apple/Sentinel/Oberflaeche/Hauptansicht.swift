@@ -884,6 +884,7 @@ struct Kurzuebersicht: View {
 /// Kern, weitere Aktionen und „Zuletzt geändert“.
 struct KurzInhalt: View {
     @Environment(AppModell.self) private var modell
+    @Environment(\.dismiss) private var schliessen
     let objekt: KartenObjekt
     let info: Kurzinfo
     let knoepfe: [Kurzaktion]
@@ -920,7 +921,7 @@ struct KurzInhalt: View {
                     Button(Kurzinfo.companion.IM_VERLAUF_OEFFNEN, systemImage: "point.bottomleft.forward.to.point.topright.scurvepath") { aktion(v, info) }
                 }
             } header: {
-                if !a.titel.isEmpty { Text(a.titel) }
+                if !a.titel.isEmpty, !Kurzinfo.companion.OHNE_UEBERSCHRIFT.contains(a.titel) { Text(a.titel) }
             } footer: {
                 if let f = info.fussnoten[a.titel] { Text(f) }
             }
@@ -973,6 +974,13 @@ struct KurzInhalt: View {
                     .frame(width: 22, height: 22).background(Color.aPosition, in: .rect(cornerRadius: 6))
             }
             .foregroundStyle(Color.aPosition)
+            // Wie bisher direkt darunter im Abschnitt Status, nur für die eigene A-Position; schließt danach.
+            if objekt.art == .kraft, objekt.id == modell.stand.ichId {
+                Button("A abgeben", role: .destructive) {
+                    _ = modell.lage.aFreigeben()
+                    schliessen()
+                }
+            }
         } else if z.titel.isEmpty, z.wert == Kurzinfo.companion.ECHTZEIT {
             Label(z.wert, systemImage: "dot.radiowaves.left.and.right").font(.caption).foregroundStyle(Color.green)
         } else if z.titel.isEmpty, z.wert == Kurzinfo.companion.FAHRPLAN {
@@ -988,6 +996,10 @@ struct KurzInhalt: View {
             Text(z.wert).foregroundStyle(Color.secondary)
         } else if z.titel.isEmpty {
             Text(z.wert).textSelection(.enabled)
+        } else if z.wert.isEmpty, let sym = z.symbol {
+            Label(z.titel, systemImage: sym.sf)
+        } else if z.wert.isEmpty, z.abschnitt == "Alarm" {
+            Label(z.titel, systemImage: "questionmark")
         } else if z.wert.isEmpty {
             Text(z.titel)
         } else if z.titel == "Kennzeichen" {
@@ -1013,9 +1025,6 @@ struct KurzInhalt: View {
                         }
                     }
                     .listRowBackground(Color.clear)
-                }
-                if stand.einsatz.a?.memberId == objekt.id, objekt.id == stand.ichId {
-                    Section { Button("A abgeben", role: .destructive) { _ = modell.lage.aFreigeben() } }
                 }
             }
         case "fahrzeug":

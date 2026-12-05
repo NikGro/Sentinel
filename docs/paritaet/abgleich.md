@@ -238,3 +238,13 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | C4 | Suche: Eingabetaste wählt nur bei genau einem Treffer direkt | wie alt |
 | C5 | Haltestellen-Treffer mit Haltestellenzeichen (grünes H) und Entfernung | wie alt |
 | C6 (S7) | Gesprochenes Ziel: A-Position, Kraft, Fahrzeug oder Ziel direkt ansteuern, sonst Adresse | wie alt (`Sprachziel`) |
+
+## ÖPNV-Karte und Kurzübersicht
+
+| Nr | Alt | Jetzt |
+|---|---|---|
+| Q1 | ÖPNV-Karte unten: Fahrzeug mit Linienschild, Richtung, Echtzeitstand, Pillen Fahrzeug/Strecke/Haltestellen, „Einsteigen“ (tram.fill) bzw. „Übernehmen“ (checkmark); Haltestelle mit 8 Abfahrten, „+N“ orange, „Haltestelle übernehmen“ (checkmark) | wie alt (geprüft) |
+| Q2 | Kurzübersicht Kraft: „A abgeben“ im Abschnitt Status direkt unter „Hält die A-Position“, schließt danach | wie alt (vorher eigener Abschnitt oben) |
+| Q3 | Untertitel einer Markierung: Art nur bei eigenem Titel, dahinter die Ebene | wie alt |
+| Q4 | Argus-Prognosezelle: Titel „Prognosezelle“, Prognosefaktor mit Erklärung, „Details“ statt „Notiz“, nicht bearbeitbar | wie alt (fehlte) |
+| Q5 | Alarmbereich: Ziele mit Symbol ihrer Art, gelöschte mit Fragezeichen | wie alt (vorher ohne Symbol) |

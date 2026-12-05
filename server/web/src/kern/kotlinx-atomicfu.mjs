@@ -28,10 +28,10 @@ class AtomicRef {
   constructor(value) {
     this.kotlinx$atomicfu$value = value;
   }
-  x1i(_set____db54di) {
+  a1j(_set____db54di) {
     this.kotlinx$atomicfu$value = _set____db54di;
   }
-  y1i() {
+  b1j() {
     return this.kotlinx$atomicfu$value;
   }
   atomicfu$compareAndSet(expect, update) {

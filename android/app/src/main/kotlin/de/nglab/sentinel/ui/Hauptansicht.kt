@@ -882,7 +882,7 @@ private fun Kurzuebersicht(modell: AppModell, stand: LageStand, a: KartenObjekt,
 @Composable
 fun Kurzabschnitte(info: Kurzinfo) {
     for ((titel, zeilen) in info.zeilen.groupBy { it.abschnitt }) {
-        if (titel.isNotEmpty()) Text(titel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (titel.isNotEmpty() && titel !in Kurzinfo.OHNE_UEBERSCHRIFT) Text(titel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                 zeilen.forEachIndexed { i, z ->

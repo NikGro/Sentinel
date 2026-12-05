@@ -29,7 +29,8 @@ enum class Kurzaktion(val titel: String) {
  * Zeile der Kurzübersicht: Bezeichnung und Wert, im benannten Abschnitt (leer: Abschnitt ohne Überschrift).
  * Ohne Bezeichnung steht der Wert als Text für sich (z. B. eine Notiz), ohne Wert die Bezeichnung als Hinweis.
  */
-data class Kurzzeile(val titel: String, val wert: String, val abschnitt: String = "")
+/** `symbol`: Symbol vor der Zeile (z. B. Ziele eines Alarmbereichs), sonst keins. */
+data class Kurzzeile(val titel: String, val wert: String, val abschnitt: String = "", val symbol: Symbol? = null)
 
 /**
  * Inhalt der Kurzübersicht eines angetippten Objekts, gemeinsam für alle Plattformen: Kopfzeile (Symbol, Farbe,
@@ -51,6 +52,18 @@ data class Kurzinfo(
 ) {
     companion object {
         const val STATUS = "Status"
+        /** Abschnitt ohne Überschrift mit dem Prognosefaktor einer Argus-Zelle. */
+        const val PROGNOSE = "Prognose"
+        const val PROGNOSEZELLE = "Prognosezelle"
+        const val PROGNOSE_HINWEIS = "Wie viel wahrscheinlicher hier ein Ereignis ist als im Durchschnitt des Gebiets."
+        /** Abschnitte, deren Name nur zum Gruppieren dient und nicht als Überschrift erscheint. */
+        val OHNE_UEBERSCHRIFT: Set<String> = setOf(PROGNOSE)
+
+        fun zielsymbol(art: Zielart): Symbol = when (art) {
+            Zielart.Person -> Symbol.Person
+            Zielart.Fahrzeug -> Symbol.Zielfahrzeug
+            Zielart.Objekt -> Symbol.Objekt
+        }
         /** Zeile „Hält die A-Position“ der Kraft (die Plattform zeigt sie mit dem A-Zeichen in Rot). */
         const val HAELT_A = "Hält die A-Position"
         const val KEIN_STANDORT = "Noch kein Standort bekannt."
@@ -189,9 +202,13 @@ data class Kurzinfo(
                     val ebene = stand.ebenen[d.layerId]?.data?.name
                     val oepnvTitel = d.linie?.takeIf { d.typ.istOepnv && (d.titel.isBlank() || d.titel == "${it.ref} → ${it.richtung}") }?.richtung
                     val fahrt = fahrt(d, jetztMs)
+                    // Argus-Prognosezelle wie bisher: eigener Titel, Faktor mit Erklärung, „Details“ statt „Notiz“, nicht bearbeitbar.
+                    val zelle = d.wert != null
+                    val artTitel = if (zelle) PROGNOSEZELLE else Formen.titel(d.typ)
+                    val bearbeitbar = !zelle && stand.ebenen[d.layerId]?.data?.art != "argus"
                     Kurzinfo(
-                        titel = oepnvTitel ?: d.titel.ifBlank { Formen.titel(d.typ) },
-                        untertitel = listOfNotNull(Formen.titel(d.typ), ebene).joinToString(" · "),
+                        titel = oepnvTitel ?: d.titel.ifBlank { artTitel },
+                        untertitel = listOfNotNull(artTitel.takeIf { d.titel.isNotBlank() }, ebene).joinToString(" · "),
                         farbe = d.farbe,
                         symbol = if (d.typ == Form.Marker) Symbol.vonGespeichert(d.symbol) else Formen.symbol(d.typ),
                         zeilen = listOfNotNull(
@@ -202,20 +219,26 @@ data class Kurzinfo(
                         ) + (if (d.typ == Form.Geofence) listOfNotNull(
                             Kurzzeile("Auslöser", if (d.ausloeser == Ausloeser.Betreten) "Betreten" else "Verlassen", "Alarm"),
                             d.radius?.let { Kurzzeile("Radius", Format.entfernung(it), "Alarm") },
-                        ) + d.ziele.map { Kurzzeile(stand.ziele[it]?.data?.anzeigename ?: "Gelöschtes Ziel", "", "Alarm") } else emptyList()) +
+                        ) + d.ziele.map { id -> stand.ziele[id]?.data.let { z -> Kurzzeile(z?.anzeigename ?: "Gelöschtes Ziel", "", "Alarm", z?.let { zielsymbol(it.art) }) } } else emptyList()) +
                             fahrt + verlauf(stand, d, jetztMs) +
-                            listOfNotNull(d.notiz.takeIf { it.isNotBlank() }?.let { Kurzzeile("", it, "Notiz") }),
+                            listOfNotNull(
+                                d.wert?.let { Kurzzeile("Prognosefaktor", Format.dezimal(it, 1), PROGNOSE) },
+                                d.notiz.takeIf { it.isNotBlank() }?.let { Kurzzeile("", it, if (zelle) "Details" else "Notiz") },
+                            ),
                         ort = p,
                         aktionen = listOfNotNull(
                             Kurzaktion.Hinfuehren.takeIf { d.typ != Form.OepnvLinie || d.hatEchtesFahrzeug },
-                            Kurzaktion.Bearbeiten,
+                            Kurzaktion.Bearbeiten.takeIf { bearbeitbar },
                             // Verschieben steht wie früher im Bearbeiten-Fenster, nicht in der Übersicht.
                             // Tracker: dessen Verlauf; Objekt „Verlauf …“: „Im Verlauf öffnen“ im Abschnitt Standortverlauf.
                             Kurzaktion.Verlauf.takeIf { d.trackerId != null || d.typ == Form.Verlauf },
                         ),
                         fusszeile = "Zuletzt geändert von ${stand.name(m.updatedBy)}, ${Format.vor(m.updatedAt, jetztMs)}",
-                        fussnoten = if (fahrt.isEmpty()) emptyMap() else mapOf(FAHRT to
-                            if (d.fahrt == null) "Positionen nach typischem Tempo geschätzt, keine Echtzeitdaten." else "Daten: Transitous (DELFI u. a.), Echtzeit wo verfügbar."),
+                        fussnoten = buildMap {
+                            if (fahrt.isNotEmpty()) put(FAHRT,
+                                if (d.fahrt == null) "Positionen nach typischem Tempo geschätzt, keine Echtzeitdaten." else "Daten: Transitous (DELFI u. a.), Echtzeit wo verfügbar.")
+                            if (zelle) put(PROGNOSE, PROGNOSE_HINWEIS)
+                        },
                     )
                 }
 

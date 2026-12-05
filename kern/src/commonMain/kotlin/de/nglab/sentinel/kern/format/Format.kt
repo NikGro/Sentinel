@@ -75,5 +75,15 @@ object Format {
     }
 
     /** Tempo in km/h aus m/s. */
+    /** Zahl mit fester Zahl Nachkommastellen und deutschem Komma, z. B. 2,5. */
+    fun dezimal(wert: Double, stellen: Int): String {
+        var f = 1L
+        repeat(stellen) { f *= 10 }
+        val n = kotlin.math.round(kotlin.math.abs(wert) * f).toLong()
+        val ganz = n / f
+        val rest = (n % f).toString().padStart(stellen, '0')
+        return (if (wert < 0 && n != 0L) "-" else "") + ganz + if (stellen > 0) ",$rest" else ""
+    }
+
     fun kmh(meterJeSekunde: Double): String = "${(meterJeSekunde * 3.6).roundToInt()} km/h"
 }
