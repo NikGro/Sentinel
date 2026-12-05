@@ -3,43 +3,262 @@ import SwiftUI
 
 private func jetztMs() -> Int64 { Int64(Date.now.timeIntervalSince1970 * 1000) }
 
-/// Tracker unter Mehr: Liste mit Kurzstand (Regeln im Kern, gleich auf Android und im Web).
+/// „GPS-Tracker“ wie bisher: Liste mit Zustand und Menü, Anlegen (SinoTrack oder PAJ mit Konto), SinoTrack-Empfang
+/// mit unbekannten Geräten und das PAJ-Portal (Regeln und Texte im Kern).
 struct TrackerListe: View {
     @Environment(AppModell.self) private var modell
+    @State private var lader = Verwaltungslader()
     @State private var jetzt = jetztMs()
+    @State private var zustaende: [String: TrackerZustand] = [:]
+    @State private var bearbeiten: String?
+    @State private var umbenennen: Versioniert<Tracker>?
+    @State private var neuerName = ""
+    @State private var name = ""
+    @State private var anbieter = "sinotrack"
+    @State private var kennung = ""
+    @State private var email = ""
+    @State private var passwort = ""
+    @State private var pajEmail = ""
+    @State private var pajPasswort = ""
+    @State private var pajGeraete: [PajGeraet] = []
+
+    private var ta: Trackeransicht { Trackeransicht.shared }
+    private var z: Zentrale { Zentrale.shared }
 
     var body: some View {
         let stand = modell.stand
-        let liste = Trackeransicht.shared.sortiert(stand: stand)
-        List {
-            if liste.isEmpty {
-                Text("Noch kein Tracker angelegt. Tracker werden in Sentinel Web angelegt oder unter Verwaltung übernommen.")
-                    .foregroundStyle(.secondary)
-            }
-            ForEach(liste, id: \.id) { t in
-                NavigationLink {
-                    TrackerDetail(id: t.id)
-                } label: {
-                    HStack(spacing: 12) {
-                        Circle()
-                            .fill(Trackeransicht.shared.aktiv(stand: stand, id: t.id, jetztMs: jetzt) ? Color.green : Color.secondary.opacity(0.4))
-                            .frame(width: 10, height: 10)
+        let liste = ta.sortiert(stand: stand)
+        Form {
+            Section {
+                if liste.isEmpty {
+                    Text(ta.LEER).foregroundStyle(.secondary)
+                }
+                ForEach(liste, id: \.id) { t in
+                    HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(t.data.name)
-                            Text(Trackeransicht.shared.kurzstand(stand: stand, t: t, jetztMs: jetzt))
-                                .font(.caption).foregroundStyle(.secondary)
+                            Text(t.data.name).font(.headline)
+                            Text(ta.untertitel(t: t.data)).font(.caption.monospaced()).foregroundStyle(.secondary)
+                            Text(ta.positionZeile(stand: stand, id: t.id, jetztMs: jetzt)).font(.caption).foregroundStyle(.secondary)
+                            if let zu = zustaende[t.id] { StatusZeile(marken: ta.marken(t: t.data, z: zu)) }
+                        }
+                        Spacer()
+                        Menu {
+                            Button("Bearbeiten", systemImage: "slider.horizontal.3") { bearbeiten = t.id }
+                            Button("Umbenennen", systemImage: "pencil") {
+                                neuerName = t.data.name
+                                umbenennen = t
+                            }
+                            Button("Löschen", systemImage: "trash", role: .destructive) { _ = modell.lage.loeschen(art: .tracker, id: t.id) }
+                        } label: {
+                            Image(systemName: "ellipsis.circle").font(.title3)
                         }
                     }
+                    .contentShape(.rect)
+                    .onTapGesture { bearbeiten = t.id }
+                }
+            } header: {
+                Text("Tracker")
+            } footer: {
+                Text(ta.LISTE_HINWEIS)
+            }
+
+            Section {
+                TextField("Name, z. B. ST-901 Nr. 3", text: $name).leerbar($name)
+                Picker("Anbieter", selection: $anbieter) {
+                    Text("SinoTrack (direkt)").tag("sinotrack")
+                    Text("PAJ").tag("paj")
+                }
+                TextField(ta.kennungFeld(anbieter: anbieter), text: $kennung)
+                    .keyboardType(anbieter == "paj" ? .numberPad : .asciiCapable)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .leerbar($kennung)
+                if anbieter == "paj" {
+                    TextField("E-Mail des PAJ-Kontos", text: $email)
+                        .keyboardType(.emailAddress)
+                        .textContentType(.username)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .leerbar($email)
+                    SecureField("Passwort des PAJ-Kontos", text: $passwort)
+                        .textContentType(.password)
+                }
+                Button {
+                    anlegen()
+                } label: {
+                    if lader.beschaeftigt { ProgressView() } else { Text(anbieter == "paj" ? "Prüfen und anlegen" : "Anlegen") }
+                }
+                .disabled(!ta.kannAnlegen(name: name, anbieter: anbieter, kennung: kennung, email: email, passwort: passwort) || lader.beschaeftigt)
+            } header: {
+                Text("Tracker anlegen")
+            } footer: {
+                if anbieter == "paj" { Text(ta.PAJ_ANLEGEN_HINWEIS) }
+            }
+
+            if let s = lader.stand {
+                Section {
+                    if s.tracker.h02Port > 0 {
+                        LabeledContent("Empfang", value: "\(URL(string: modell.zugang?.server ?? "")?.host() ?? "Server"), Port \(s.tracker.h02Port)")
+                        ForEach(s.tracker.unbekannt, id: \.kennung) { u in
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(u.kennung).font(.body.monospaced())
+                                    Text("hat sich gemeldet, \(Format.shared.vor(ms: u.zuletzt, jetztMs: jetzt))")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Button("Übernehmen") { hinzufuegen(z.sinotrackTracker(u: u)) }
+                                    .buttonStyle(.bordered)
+                                    .buttonBorderShape(.capsule)
+                            }
+                        }
+                    } else {
+                        Text("Der Tracker-Empfang ist auf diesem Server abgeschaltet.").foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("SinoTrack direkt")
+                } footer: {
+                    Text(ta.SINOTRACK_HINWEIS)
+                }
+
+                Section {
+                    if s.tracker.paj.aktiv {
+                        Label("Verbunden", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        if let f = s.tracker.paj.fehler {
+                            Text("Letzter Fehler: \(f)").foregroundStyle(.red)
+                        }
+                        Button("Geräte abrufen") {
+                            guard let api = modell.api else { return }
+                            Task {
+                                if let liste = try? await z.pajGeraete(api: api) { pajGeraete = liste } else { lader.fehler = "Geräte konnten nicht abgerufen werden." }
+                            }
+                        }
+                        ForEach(pajGeraete, id: \.kennung) { g in
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(g.name)
+                                    Text(g.kennung).font(.caption.monospaced()).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if !z.pajNeu(stand: stand, geraete: [g]).isEmpty {
+                                    Button("Übernehmen") { hinzufuegen(z.pajTracker(g: g)) }
+                                        .buttonStyle(.bordered)
+                                        .buttonBorderShape(.capsule)
+                                }
+                            }
+                        }
+                        Button("Zugang entfernen", role: .destructive) {
+                            Task { await lader.ausfuehren(modell.api) { api in try await z.pajTrennen(api: api) } }
+                        }
+                    } else {
+                        TextField("E-Mail des PAJ-Kontos", text: $pajEmail)
+                            .keyboardType(.emailAddress)
+                            .textContentType(.username)
+                            .textInputAutocapitalization(.never)
+                            .leerbar($pajEmail)
+                        SecureField("Passwort", text: $pajPasswort)
+                            .textContentType(.password)
+                        Button("Verbinden") {
+                            let e = pajEmail, p = pajPasswort
+                            Task {
+                                await lader.ausfuehren(modell.api) { api in try await z.pajVerbinden(api: api, email: e, passwort: p) }
+                                pajPasswort = ""
+                            }
+                        }
+                        .disabled(pajEmail.isEmpty || pajPasswort.isEmpty)
+                    }
+                } header: {
+                    Text("PAJ-Portal")
+                } footer: {
+                    Text(ta.PAJ_PORTAL_HINWEIS)
                 }
             }
         }
-        .navigationTitle("Tracker")
+        .navigationTitle("GPS-Tracker")
         .navigationBarTitleDisplayMode(.inline)
+        .task { await lader.laden(modell.api) }
         .task {
+            // Zustand der Tracker (Akku, Verbindung) laufend aktualisieren.
             while !Task.isCancelled {
+                if let api = modell.api, let neu = try? await ta.alleLaden(api: api) { zustaende = neu }
                 jetzt = jetztMs()
                 try? await Task.sleep(for: .seconds(15))
             }
+        }
+        .navigationDestination(item: $bearbeiten) { id in
+            TrackerDetail(id: id)
+        }
+        .refreshable { await lader.laden(modell.api) }
+        .alert("Hinweis", isPresented: Binding(get: { lader.fehler != nil }, set: { if !$0 { lader.fehler = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(lader.fehler ?? "")
+        }
+        .alert("Tracker umbenennen", isPresented: Binding(get: { umbenennen != nil }, set: { if !$0 { umbenennen = nil } })) {
+            TextField("Name", text: $neuerName)
+            Button("Sichern") {
+                if let t = umbenennen, let neu = ta.umbenannt(t: t.data, name: neuerName) {
+                    _ = modell.lage.setzen(art: .tracker, id: t.id, daten: neu)
+                }
+            }
+            Button("Abbrechen", role: .cancel) {}
+        }
+    }
+
+    private func anlegen() {
+        if anbieter == "paj" {
+            guard let api = modell.api else { return }
+            let n = name, k = kennung, e = email, p = passwort
+            lader.beschaeftigt = true
+            Task {
+                let antwort = try? await ta.pajAnlegen(api: api, id: Lage.companion.neueId(), name: n, kennung: k, email: e, passwort: p)
+                lader.beschaeftigt = false
+                if antwort?.ok == true {
+                    name = ""; kennung = ""; passwort = ""
+                } else {
+                    lader.fehler = antwort?.text ?? "Anlegen fehlgeschlagen."
+                }
+                await lader.laden(modell.api)
+            }
+        } else {
+            hinzufuegen(ta.neu(name: name, anbieter: anbieter, kennung: kennung))
+            name = ""
+            kennung = ""
+        }
+    }
+
+    private func hinzufuegen(_ t: Tracker) {
+        _ = modell.lage.setzen(art: .tracker, id: Lage.companion.neueId(), daten: t)
+        Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            await lader.laden(modell.api)
+        }
+    }
+}
+
+/// Kurzer Zustand eines Trackers in der Liste: Verbindung, Akku, GPS, Alarm.
+private struct StatusZeile: View {
+    let marken: [Statusmarke]
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ForEach(marken, id: \.text) { m in
+                Label(m.text, systemImage: m.symbol)
+                    .foregroundStyle(farbe(m.farbe))
+                    .lineLimit(1)
+            }
+        }
+        .font(.caption)
+        .labelStyle(.titleAndIcon)
+    }
+
+    private func farbe(_ f: String) -> Color {
+        switch f {
+        case "gruen": .green
+        case "rot": .red
+        case "orange": .orange
+        default: .secondary
         }
     }
 }
@@ -91,6 +310,8 @@ struct TrackerDetail: View {
 
             Section("Gerät") {
                 TextField("Name", text: $name)
+                    .onSubmit { if let neu = ta.umbenannt(t: t, name: name) { _ = modell.lage.setzen(art: .tracker, id: id, daten: neu) } }
+                    .leerbar($name)
                 LabeledContent("Anbieter", value: ta.anbieterTitel(t: t))
                 LabeledContent("Kennung") {
                     Text(t.kennung).font(.body.monospaced()).textSelection(.enabled)
@@ -108,15 +329,15 @@ struct TrackerDetail: View {
             Section {
                 let zu = ta.zuordnungen(stand: stand, trackerId: id)
                 if zu.isEmpty {
-                    Text("Keinem Ziel, Fahrzeug oder keiner Markierung zugeordnet.").foregroundStyle(.secondary)
+                    Text("Keinem Ziel, Fahrzeug oder Marker zugeordnet.").foregroundStyle(.secondary)
                 }
                 ForEach(zu, id: \.id) { z in
-                    LabeledContent(z.name, value: z.art)
+                    Label(z.name, systemImage: zuordnungSymbol(z, stand))
                 }
             } header: {
                 Text("Zugeordnet")
             } footer: {
-                Text("Zuordnen beim Ziel (Standortquelle), beim Fahrzeug oder bei der Markierung.")
+                Text("Zuordnen beim Ziel (Standortquelle), beim Fahrzeug oder beim Marker.")
             }
 
             if ta.nimmtBefehle(t: t) {
@@ -196,6 +417,19 @@ struct TrackerDetail: View {
                 _ = modell.lage.loeschen(art: .tracker, id: id)
                 schliessen()
             }
+        }
+    }
+
+    private func zuordnungSymbol(_ z: Trackerzuordnung, _ stand: LageStand) -> String {
+        switch z.art {
+        case "Ziel":
+            switch stand.ziele[z.id]?.data.art {
+            case .person: "person.fill"
+            case .fahrzeug: "car.fill"
+            default: "house.fill"
+            }
+        case "Fahrzeug": "car.fill"
+        default: "mappin"
         }
     }
 

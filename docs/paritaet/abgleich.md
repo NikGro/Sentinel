@@ -200,3 +200,21 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | A5 | Texte („A übernommen“, „A ist frei“, „SOS: Name“, „SOS in …“, „A in …“, Geofence-Satz) | eigene Texte | wie alt (Kern) |
 | A6 | Vibration je Stufe, Systemmitteilung nur im Hintergrund | nur dringende | wie alt |
 | A7 | Fremder Notruf startet sofort Hinführen mit Sonderrechten | fehlte | wie alt |
+
+## Kräfte-Tab in Sonderbereichen
+
+| Nr | Alt | Jetzt |
+|---|---|---|
+| R1 | Kräfte-Tab in dauerhaften Orten und Paketen ausgeblendet, zurück zur Lage | wie alt (`einsatzbetrieb`) |
+
+## Verwaltung (Geräte, GPS-Tracker, Argus, Ebenen und Pakete)
+
+| Nr | Alt | Neu vorher | Jetzt |
+|---|---|---|---|
+| V1 | Geräte: Code verdeckt mit Anzeigen/Verbergen, „Neuen Zugangscode erzeugen“, angemeldete Geräte mit Spitzname, „Dieses Gerät“, Sperren-Kapsel mit Rückfrage, App-Verteilung | Code offen, alle Geräte, Tracker-Übernahme gemischt | wie alt |
+| V2 | GPS-Tracker: Zeilen mit Kennung, letzter Position, Zustandszeile (Verbindung, Akku, GPS, Alarm), Menü Bearbeiten/Umbenennen/Löschen, Antippen öffnet | einfache Liste „Tracker“ | wie alt |
+| V3 | Tracker anlegen (SinoTrack direkt, PAJ mit Kontoprüfung), SinoTrack direkt mit unbekannten Geräten, PAJ-Portal | fehlte bzw. unter Geräte | wie alt |
+| V4 | Tracker-Detail: Name sichert mit Eingabe, Zuordnungen mit Symbol, „Marker“ | Liste mit Art-Text | wie alt |
+| V5 | Ebenen: Symbol je Art, „n Objekte, Entwurf“, Menü „Ebene leeren“, Kapsel Laden/Zurückziehen, Wischen Löschen/Leeren, Rückfrage | Knöpfe ohne Kapsel, Papierkorb, „Lage abschließen“ | wie alt („Lage abschließen“ nur noch in Sentinel Web) |
+| V6 | Pakete aus der Bibliothek importieren mit Rückfrage | fehlte | wie alt |
+| V7 | Argus: Stepper Von/Bis/Zellen, „Als Paket anlegen“, Meldung „Paket angelegt“ | Auswahllisten, „Importieren“ | wie alt |

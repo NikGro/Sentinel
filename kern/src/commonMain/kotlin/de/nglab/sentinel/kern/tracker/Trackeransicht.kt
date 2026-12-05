@@ -8,6 +8,8 @@ import de.nglab.sentinel.kern.modell.Versioniert
 import de.nglab.sentinel.kern.netz.Api
 import de.nglab.sentinel.kern.protokoll.json
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
@@ -78,7 +80,7 @@ object Trackeransicht {
         stand.fahrzeuge.values.filter { it.data.trackerId == trackerId }.sortedBy { it.data.funkrufname }
             .forEach { add(Trackerzuordnung("Fahrzeug", it.data.funkrufname, it.id)) }
         stand.markierungen.values.filter { it.data.trackerId == trackerId }
-            .forEach { add(Trackerzuordnung("Markierung", it.data.titel.ifBlank { "ohne Titel" }, it.id)) }
+            .forEach { add(Trackerzuordnung("Markierung", it.data.titel.ifBlank { de.nglab.sentinel.kern.karte.Formen.titel(it.data.typ) }, it.id)) }
     }
 
     fun zeilen(t: Tracker, z: TrackerZustand, jetztMs: Long): List<Zustandszeile> = buildList {
@@ -148,8 +150,68 @@ object Trackeransicht {
         Befehlsantwort(false, e.message ?: "Befehl konnte nicht gesendet werden.")
     }
 
+    // ── Liste „GPS-Tracker“ wie bisher ──
+
+    const val LEER = "Noch kein Tracker angelegt."
+    const val LISTE_HINWEIS = "Antippen oder „Bearbeiten“ zeigt Zustand, Einstellungen und Befehle. Zugeordnet werden Tracker beim Ziel, beim Fahrzeug oder bei einem Marker."
+    const val PAJ_ANLEGEN_HINWEIS = "Jeder PAJ-Tracker gehört zu einem PAJ-Konto, meist dem des Fahnders. Die Zugangsdaten gelten nur für diesen Tracker und werden verschlüsselt auf dem Server gespeichert. Vorher wird geprüft, ob das Gerät zu diesem Konto gehört."
+    const val SINOTRACK_HINWEIS = "Die Tracker senden direkt an den eigenen Server, ohne Hersteller-Server. Voraussetzung ist die Portweiterleitung am Router."
+    const val PAJ_PORTAL_HINWEIS = "PAJ-Tracker melden sich nur beim Hersteller; Sentinel holt die Positionen dort alle 20 Sekunden ab. Die Zugangsdaten werden verschlüsselt auf dem Server gespeichert."
+
+    /** Zweite Zeile: Anbieter, Kennung und ggf. das PAJ-Konto. */
+    fun untertitel(t: Tracker): String = "${anbieterTitel(t)}, ${t.kennung}" + (t.kontoEmail.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
+
+    fun positionZeile(stand: LageStand, id: String, jetztMs: Long): String =
+        stand.trackerPositionen[id]?.let { "Letzte Position ${Format.vor(it.ts, jetztMs)}" } ?: "Noch keine Position empfangen"
+
+    /** Kurzzustand in der Liste: Verbindung (nur SinoTrack), Akku, fehlendes GPS, Alarm. */
+    fun marken(t: Tracker, z: TrackerZustand): List<Statusmarke> = buildList {
+        if (nimmtBefehle(t)) add(Statusmarke(if (z.verbunden) "Meldet sich" else "Offline", if (z.verbunden) "circle.fill" else "circle", if (z.verbunden) "gruen" else "grau"))
+        z.akku?.let { a ->
+            val symbol = when {
+                a < 13 -> "battery.0percent"
+                a < 38 -> "battery.25percent"
+                a < 63 -> "battery.50percent"
+                a < 88 -> "battery.75percent"
+                else -> "battery.100percent"
+            }
+            add(Statusmarke("$a %", symbol, if (a < 20) "rot" else "grau"))
+        }
+        if (z.gps == false) add(Statusmarke("Kein GPS", "location.slash", "orange"))
+        z.alarm?.let { add(Statusmarke(it, "exclamationmark.triangle.fill", "orange")) }
+    }
+
+    /** Zustand aller Tracker für die Liste; `null`, wenn der Server nicht antwortet. */
+    @Throws(Exception::class)
+    suspend fun alleLaden(api: Api): Map<String, TrackerZustand>? = runCatching {
+        json.decodeFromJsonElement(MapSerializer(String.serializer(), TrackerZustand.serializer()), api.trackerZustaende().jsonObject["status"]!!)
+    }.getOrNull()
+
+    fun kennungFeld(anbieter: String): String = if (anbieter == "paj") "Geräte-ID im PAJ-Portal" else "Geräte-ID (auf dem Tracker)"
+
+    fun kannAnlegen(name: String, anbieter: String, kennung: String, email: String, passwort: String): Boolean {
+        if (name.isBlank()) return false
+        val k = kennung.trim()
+        return if (anbieter == "paj") Regex("[0-9]{1,15}").matches(k) && email.contains("@") && passwort.isNotEmpty()
+        else Regex("[0-9A-Za-z-]{4,32}").matches(k)
+    }
+
+    fun neu(name: String, anbieter: String, kennung: String): Tracker = Tracker(name = name.trim().take(60), anbieter = anbieter, kennung = kennung.trim())
+
+    /** PAJ-Tracker mit eigenem Konto: der Server prüft das Konto und legt ihn erst dann an. */
+    @Throws(Exception::class)
+    suspend fun pajAnlegen(api: Api, id: String, name: String, kennung: String, email: String, passwort: String): Befehlsantwort = try {
+        api.pajTrackerAnlegen(id, name.trim().take(60), kennung.trim(), email.trim(), passwort)
+        Befehlsantwort(true, "")
+    } catch (e: Exception) {
+        Befehlsantwort(false, e.message ?: "Anlegen fehlgeschlagen.")
+    }
+
     /** Name ändern (getrimmt, höchstens 60 Zeichen); `null`, wenn leer. */
     fun umbenannt(t: Tracker, name: String): Tracker? = name.trim().take(60).takeIf { it.isNotEmpty() }?.let { t.copy(name = it) }
 }
+
+/** Kurzzustand in der Trackerliste: Text, Symbol und Farbe (gruen, grau, rot, orange). */
+data class Statusmarke(val text: String, val symbol: String, val farbe: String)
 
 data class TrackerZustandMitEmpfang(val zustand: TrackerZustand, val empfang: Boolean)

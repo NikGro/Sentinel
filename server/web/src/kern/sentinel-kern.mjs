@@ -14148,18 +14148,23 @@ class Trackeransicht {
   constructor() {
     Trackeransicht_instance = this;
     this.d2w_1 = listOf([10, 20, 30, 60, 120, 300, 600]);
+    this.e2w_1 = 'Noch kein Tracker angelegt.';
+    this.f2w_1 = 'Antippen oder \u201EBearbeiten\u201C zeigt Zustand, Einstellungen und Befehle. Zugeordnet werden Tracker beim Ziel, beim Fahrzeug oder bei einem Marker.';
+    this.g2w_1 = 'Jeder PAJ-Tracker geh\xF6rt zu einem PAJ-Konto, meist dem des Fahnders. Die Zugangsdaten gelten nur f\xFCr diesen Tracker und werden verschl\xFCsselt auf dem Server gespeichert. Vorher wird gepr\xFCft, ob das Ger\xE4t zu diesem Konto geh\xF6rt.';
+    this.h2w_1 = 'Die Tracker senden direkt an den eigenen Server, ohne Hersteller-Server. Voraussetzung ist die Portweiterleitung am Router.';
+    this.i2w_1 = 'PAJ-Tracker melden sich nur beim Hersteller; Sentinel holt die Positionen dort alle 20 Sekunden ab. Die Zugangsdaten werden verschl\xFCsselt auf dem Server gespeichert.';
   }
-  e2w(sekunden) {
+  j2w(sekunden) {
     return sekunden < 60 ? '' + sekunden + ' s' : '' + (sekunden / 60 | 0) + ' min';
   }
-  f2w(t) {
+  k2w(t) {
     return t.q2a_1 === 'paj' ? 'PAJ' : 'SinoTrack';
   }
-  g2w(t) {
+  l2w(t) {
     return t.q2a_1 === 'sinotrack';
   }
-  h2w(stand, t, jetztMs) {
-    var tmp0_safe_receiver = firstOrNull(this.i2w(stand, t.b26_1));
+  m2w(stand, t, jetztMs) {
+    var tmp0_safe_receiver = firstOrNull(this.n2w(stand, t.b26_1));
     var tmp;
     if (tmp0_safe_receiver == null) {
       tmp = null;
@@ -14179,9 +14184,9 @@ class Trackeransicht {
     }
     var tmp3_elvis_lhs = tmp_0;
     var pos = tmp3_elvis_lhs == null ? 'noch keine Position' : tmp3_elvis_lhs;
-    return this.f2w(t.f26_1) + ' ' + t.f26_1.r2a_1 + ', ' + zu + ', ' + pos;
+    return this.k2w(t.f26_1) + ' ' + t.f26_1.r2a_1 + ', ' + zu + ', ' + pos;
   }
-  j2w(stand, id, jetztMs) {
+  o2w(stand, id, jetztMs) {
     var tmp0_safe_receiver = stand.t27_1.p2(id);
     var tmp;
     if (tmp0_safe_receiver == null) {
@@ -14193,7 +14198,7 @@ class Trackeransicht {
     var tmp1_elvis_lhs = tmp;
     return tmp1_elvis_lhs == null ? false : tmp1_elvis_lhs;
   }
-  i2w(stand, trackerId) {
+  n2w(stand, trackerId) {
     // Inline function 'kotlin.collections.buildList' call
     // Inline function 'kotlin.collections.buildListInternal' call
     // Inline function 'kotlin.apply' call
@@ -14255,7 +14260,7 @@ class Trackeransicht {
       var this_1 = element_4.f26_1.j24_1;
       var tmp_0;
       if (isBlank(this_1)) {
-        tmp_0 = 'ohne Titel';
+        tmp_0 = Formen_instance.e22(element_4.f26_1.i24_1);
       } else {
         tmp_0 = this_1;
       }
@@ -14264,12 +14269,12 @@ class Trackeransicht {
     }
     return this_0.m6();
   }
-  k2w(t, z, jetztMs) {
+  p2w(t, z, jetztMs) {
     // Inline function 'kotlin.collections.buildList' call
     // Inline function 'kotlin.collections.buildListInternal' call
     // Inline function 'kotlin.apply' call
     var this_0 = ArrayList.r();
-    if (Trackeransicht_getInstance().g2w(t)) {
+    if (Trackeransicht_getInstance().l2w(t)) {
       this_0.z(new Zustandszeile('Verbindung', z.j2v_1 ? 'Meldet sich' : 'Keine Meldung seit 2 Min.', !z.j2v_1));
     }
     var tmp0_safe_receiver = z.i2v_1;
@@ -14365,16 +14370,16 @@ class Trackeransicht {
     }
     return this_0.m6();
   }
-  l2w(t) {
-    return this.g2w(t) ? 'Akku, Empfang und Satelliten melden SinoTrack-Ger\xE4te in eigenen Statusnachrichten, Z\xFCndung und Stromversorgung im Statuswort. Nicht jedes Modell meldet alles.' : 'PAJ meldet Position und, je nach Ger\xE4t, den Akkustand \xFCber das PAJ-Portal. Einstellungen im PAJ-Portal.';
+  q2w(t) {
+    return this.l2w(t) ? 'Akku, Empfang und Satelliten melden SinoTrack-Ger\xE4te in eigenen Statusnachrichten, Z\xFCndung und Stromversorgung im Statuswort. Nicht jedes Modell meldet alles.' : 'PAJ meldet Position und, je nach Ger\xE4t, den Akkustand \xFCber das PAJ-Portal. Einstellungen im PAJ-Portal.';
   }
-  m2w(n) {
+  r2w(n) {
     return (n.e2v() ? 'Vom Ger\xE4t' : 'An das Ger\xE4t') + ', ' + Format_getInstance().d21(n.a2v_1);
   }
-  n2w(t) {
+  s2w(t) {
     return '*HQ,' + t.r2a_1 + ',\u2026#';
   }
-  o2w(t, text) {
+  t2w(t, text) {
     // Inline function 'kotlin.text.trim' call
     var s = toString(trim(isCharSequence(text) ? text : THROW_CCE()));
     var tmp;
@@ -14414,28 +14419,28 @@ class Trackeransicht {
     }
     return tmp;
   }
-  p2w(empfang) {
+  u2w(empfang) {
     return empfang ? 'Geht sofort raus, wenn der Tracker verbunden ist, sonst mit seiner n\xE4chsten Meldung. Eigene Befehle im H02-Format aus der Anleitung des Ger\xE4ts. Die Motorsperre ist bewusst nicht enthalten.' : 'Der Tracker-Empfang ist auf dem Server abgeschaltet.';
   }
 }
 class WebLage {
   constructor() {
-    this.q2w_1 = new Lage();
-    this.r2w_1 = new Szene();
-    this.s2w_1 = new OepnvLive();
-    this.t2w_1 = false;
-    this.u2w_1 = new Tippfolge();
-    this.v2w_1 = Trackeransicht_getInstance();
-    this.w2w_1 = null;
+    this.v2w_1 = new Lage();
+    this.w2w_1 = new Szene();
+    this.x2w_1 = new OepnvLive();
+    this.y2w_1 = false;
+    this.z2w_1 = new Tippfolge();
+    this.a2x_1 = Trackeransicht_getInstance();
+    this.b2x_1 = null;
   }
   empfangen(text) {
-    this.q2w_1.d2e(text);
+    this.v2w_1.d2e(text);
   }
   quellen(jetztMs, zoom, ausgeblendeteEbenen, ausgeblendeteZielarten, ausgeblendeteGruppen) {
     // Inline function 'kotlinx.serialization.json.buildJsonObject' call
     var builder = new JsonObjectBuilder();
     // Inline function 'kotlin.collections.iterator' call
-    var _iterator__ex2g4s = this.r2w_1.q26(this.q2w_1.s2d_1.m2(), numberToLong(jetztMs), anzeige(this, ausgeblendeteEbenen, ausgeblendeteZielarten, ausgeblendeteGruppen), zoom).s2().b1();
+    var _iterator__ex2g4s = this.w2w_1.q26(this.v2w_1.s2d_1.m2(), numberToLong(jetztMs), anzeige(this, ausgeblendeteEbenen, ausgeblendeteZielarten, ausgeblendeteGruppen), zoom).s2().b1();
     while (_iterator__ex2g4s.c1()) {
       var _destruct__k2r9zo = _iterator__ex2g4s.d1();
       // Inline function 'kotlin.collections.component1' call
@@ -14447,19 +14452,19 @@ class WebLage {
     return builder.b18().toString();
   }
   oepnvFahrzeuge(jetztMs, ausgeblendeteEbenen) {
-    return this.r2w_1.o29(this.q2w_1.s2d_1.m2(), numberToLong(jetztMs), new Anzeige(toSet_0(ausgeblendeteEbenen)), this.t2w_1 ? this.s2w_1 : null);
+    return this.w2w_1.o29(this.v2w_1.s2d_1.m2(), numberToLong(jetztMs), new Anzeige(toSet_0(ausgeblendeteEbenen)), this.y2w_1 ? this.x2w_1 : null);
   }
-  x2w() {
+  c2x() {
     return 12.0;
   }
-  y2w() {
+  d2x() {
     return 14.0;
   }
-  z2w() {
+  e2x() {
     return toNumber(new Long(20000, 0));
   }
   liveUebernehmen(fahrzeugeJson, halteJson) {
-    this.t2w_1 = true;
+    this.y2w_1 = true;
     var tmp;
     if (fahrzeugeJson == null) {
       tmp = null;
@@ -14475,24 +14480,24 @@ class WebLage {
       // Inline function 'kotlin.let' call
       tmp_1 = get_json().t16(halteJson);
     }
-    this.s2w_1.h2o(tmp_0, tmp_1);
+    this.x2w_1.h2o(tmp_0, tmp_1);
   }
   liveAus() {
-    this.t2w_1 = false;
-    this.s2w_1.i2o();
-    this.s2w_1.t29_1 = null;
+    this.y2w_1 = false;
+    this.x2w_1.i2o();
+    this.x2w_1.t29_1 = null;
   }
-  a2x() {
-    return this.s2w_1.r29_1;
+  f2x() {
+    return this.x2w_1.r29_1;
   }
   liveHalteGeoJson() {
-    return this.t2w_1 ? this.s2w_1.y2o() : '{"type":"FeatureCollection","features":[]}';
+    return this.y2w_1 ? this.x2w_1.y2o() : '{"type":"FeatureCollection","features":[]}';
   }
   liveLinien(text) {
     // Inline function 'kotlinx.serialization.json.buildJsonArray' call
     var builder = new JsonArrayBuilder();
     // Inline function 'kotlin.collections.forEach' call
-    var _iterator__ex2g4s = this.s2w_1.f2o(text).b1();
+    var _iterator__ex2g4s = this.x2w_1.f2o(text).b1();
     while (_iterator__ex2g4s.c1()) {
       var element = _iterator__ex2g4s.d1();
       // Inline function 'kotlinx.serialization.json.buildJsonObject' call
@@ -14506,11 +14511,11 @@ class WebLage {
     return builder.b18().toString();
   }
   liveFilter(name) {
-    this.s2w_1.t29_1 = name;
+    this.x2w_1.t29_1 = name;
   }
   liveLinienMitte(name) {
     // Inline function 'kotlin.collections.ifEmpty' call
-    var this_0 = this.s2w_1.g2o(name);
+    var this_0 = this.x2w_1.g2o(name);
     var tmp;
     if (this_0.f1()) {
       return null;
@@ -14546,10 +14551,10 @@ class WebLage {
     return (new Kartenebenen(VOID, VOID, VOID, VOID, VOID, VOID, grundkarte, dreiD)).d22('', dunkel);
   }
   tippen(treffer, jetztMs) {
-    var tmp0_safe_receiver = this.u2w_1.n2a(toList_1(treffer), numberToLong(jetztMs));
+    var tmp0_safe_receiver = this.z2w_1.n2a(toList_1(treffer), numberToLong(jetztMs));
     return tmp0_safe_receiver == null ? null : tmp0_safe_receiver.w22();
   }
-  b2x() {
+  g2x() {
     return 's-oepnv-fahrzeuge';
   }
   kurzinfo(schluessel, jetztMs) {
@@ -14561,8 +14566,8 @@ class WebLage {
       tmp = tmp0_elvis_lhs;
     }
     var o = tmp;
-    var tmp1_elvis_lhs = this.s2w_1.b2p(o, numberToLong(jetztMs));
-    var tmp2_elvis_lhs = tmp1_elvis_lhs == null ? Companion_instance_5.l2c(this.q2w_1.s2d_1.m2(), o, numberToLong(jetztMs), null) : tmp1_elvis_lhs;
+    var tmp1_elvis_lhs = this.x2w_1.b2p(o, numberToLong(jetztMs));
+    var tmp2_elvis_lhs = tmp1_elvis_lhs == null ? Companion_instance_5.l2c(this.v2w_1.s2d_1.m2(), o, numberToLong(jetztMs), null) : tmp1_elvis_lhs;
     var tmp_0;
     if (tmp2_elvis_lhs == null) {
       return null;
@@ -14611,7 +14616,7 @@ class WebLage {
     // Inline function 'kotlinx.serialization.json.buildJsonArray' call
     var builder = new JsonArrayBuilder();
     // Inline function 'kotlin.collections.forEach' call
-    var _iterator__ex2g4s = Objektsuche_getInstance().v2g(this.q2w_1.s2d_1.m2(), text, numberToLong(jetztMs)).b1();
+    var _iterator__ex2g4s = Objektsuche_getInstance().v2g(this.v2w_1.s2d_1.m2(), text, numberToLong(jetztMs)).b1();
     while (_iterator__ex2g4s.c1()) {
       var element = _iterator__ex2g4s.d1();
       // Inline function 'kotlinx.serialization.json.buildJsonObject' call
@@ -14640,12 +14645,12 @@ class WebLage {
     return builder.b18().toString();
   }
   tippstelle(markierungId, lat, lon) {
-    var tmp0_safe_receiver = Tippstelle_instance.x2g(this.q2w_1.s2d_1.m2(), new KartenObjekt(Objektart_Markierung_getInstance(), markierungId), new GeoPunkt(lat, lon), null);
+    var tmp0_safe_receiver = Tippstelle_instance.x2g(this.v2w_1.s2d_1.m2(), new KartenObjekt(Objektart_Markierung_getInstance(), markierungId), new GeoPunkt(lat, lon), null);
     var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.c2b_1;
     return tmp1_elvis_lhs == null ? '' : tmp1_elvis_lhs;
   }
   trackerZeilen(id, statusJson, jetztMs) {
-    var tmp0_safe_receiver = this.q2w_1.s2d_1.m2().m27_1.p2(id);
+    var tmp0_safe_receiver = this.v2w_1.s2d_1.m2().m27_1.p2(id);
     var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.f26_1;
     var tmp;
     if (tmp1_elvis_lhs == null) {
@@ -14684,7 +14689,7 @@ class WebLage {
     // Inline function 'kotlinx.serialization.json.buildJsonArray' call
     var builder = new JsonArrayBuilder();
     // Inline function 'kotlin.collections.forEach' call
-    var _iterator__ex2g4s = this.v2w_1.k2w(t, z, numberToLong(jetztMs)).b1();
+    var _iterator__ex2g4s = this.a2x_1.p2w(t, z, numberToLong(jetztMs)).b1();
     while (_iterator__ex2g4s.c1()) {
       var element = _iterator__ex2g4s.d1();
       // Inline function 'kotlinx.serialization.json.buildJsonObject' call
@@ -14701,7 +14706,7 @@ class WebLage {
     // Inline function 'kotlinx.serialization.json.buildJsonArray' call
     var builder = new JsonArrayBuilder();
     // Inline function 'kotlin.collections.forEach' call
-    var _iterator__ex2g4s = this.v2w_1.i2w(this.q2w_1.s2d_1.m2(), id).b1();
+    var _iterator__ex2g4s = this.a2x_1.n2w(this.v2w_1.s2d_1.m2(), id).b1();
     while (_iterator__ex2g4s.c1()) {
       var element = _iterator__ex2g4s.d1();
       // Inline function 'kotlinx.serialization.json.buildJsonObject' call
@@ -14715,69 +14720,69 @@ class WebLage {
     return builder.b18().toString();
   }
   trackerKurzstand(id, jetztMs) {
-    var tmp0_safe_receiver = this.q2w_1.s2d_1.m2().m27_1.p2(id);
+    var tmp0_safe_receiver = this.v2w_1.s2d_1.m2().m27_1.p2(id);
     var tmp;
     if (tmp0_safe_receiver == null) {
       tmp = null;
     } else {
       // Inline function 'kotlin.let' call
-      tmp = this.v2w_1.h2w(this.q2w_1.s2d_1.m2(), tmp0_safe_receiver, numberToLong(jetztMs));
+      tmp = this.a2x_1.m2w(this.v2w_1.s2d_1.m2(), tmp0_safe_receiver, numberToLong(jetztMs));
     }
     var tmp1_elvis_lhs = tmp;
     return tmp1_elvis_lhs == null ? '' : tmp1_elvis_lhs;
   }
   trackerAktiv(id, jetztMs) {
-    return this.v2w_1.j2w(this.q2w_1.s2d_1.m2(), id, numberToLong(jetztMs));
+    return this.a2x_1.o2w(this.v2w_1.s2d_1.m2(), id, numberToLong(jetztMs));
   }
   trackerBefehlGueltig(id, text) {
-    var tmp0_safe_receiver = this.q2w_1.s2d_1.m2().m27_1.p2(id);
+    var tmp0_safe_receiver = this.v2w_1.s2d_1.m2().m27_1.p2(id);
     var tmp;
     if (tmp0_safe_receiver == null) {
       tmp = null;
     } else {
       // Inline function 'kotlin.let' call
-      tmp = this.v2w_1.o2w(tmp0_safe_receiver.f26_1, text);
+      tmp = this.a2x_1.t2w(tmp0_safe_receiver.f26_1, text);
     }
     var tmp1_elvis_lhs = tmp;
     return tmp1_elvis_lhs == null ? false : tmp1_elvis_lhs;
   }
   trackerBefehlVorlage(id) {
-    var tmp0_safe_receiver = this.q2w_1.s2d_1.m2().m27_1.p2(id);
+    var tmp0_safe_receiver = this.v2w_1.s2d_1.m2().m27_1.p2(id);
     var tmp;
     if (tmp0_safe_receiver == null) {
       tmp = null;
     } else {
       // Inline function 'kotlin.let' call
-      tmp = this.v2w_1.n2w(tmp0_safe_receiver.f26_1);
+      tmp = this.a2x_1.s2w(tmp0_safe_receiver.f26_1);
     }
     var tmp1_elvis_lhs = tmp;
     return tmp1_elvis_lhs == null ? '' : tmp1_elvis_lhs;
   }
   trackerZustandHinweis(id) {
-    var tmp0_safe_receiver = this.q2w_1.s2d_1.m2().m27_1.p2(id);
+    var tmp0_safe_receiver = this.v2w_1.s2d_1.m2().m27_1.p2(id);
     var tmp;
     if (tmp0_safe_receiver == null) {
       tmp = null;
     } else {
       // Inline function 'kotlin.let' call
-      tmp = this.v2w_1.l2w(tmp0_safe_receiver.f26_1);
+      tmp = this.a2x_1.q2w(tmp0_safe_receiver.f26_1);
     }
     var tmp1_elvis_lhs = tmp;
     return tmp1_elvis_lhs == null ? '' : tmp1_elvis_lhs;
   }
   trackerBefehlHinweis(empfang) {
-    return this.v2w_1.p2w(empfang);
+    return this.a2x_1.u2w(empfang);
   }
   trackerNachrichtTitel(ts, richtung) {
-    return this.v2w_1.m2w(new TrackerNachricht(numberToLong(ts), '', richtung));
+    return this.a2x_1.r2w(new TrackerNachricht(numberToLong(ts), '', richtung));
   }
   trackerIntervalle() {
     // Inline function 'kotlin.collections.toTypedArray' call
-    var this_0 = this.v2w_1.d2w_1;
+    var this_0 = this.a2x_1.d2w_1;
     return copyToArray(this_0);
   }
   trackerIntervallText(sekunden) {
-    return this.v2w_1.e2w(sekunden);
+    return this.a2x_1.j2w(sekunden);
   }
   verlaufBeginnen(schluessel, titel) {
     var tmp0_elvis_lhs = Companion_instance_3.q22(schluessel);
@@ -14788,7 +14793,7 @@ class WebLage {
       tmp = tmp0_elvis_lhs;
     }
     var o = tmp;
-    var tmp1_elvis_lhs = Companion_instance_59.k2u(this.q2w_1.s2d_1.m2(), o, titel);
+    var tmp1_elvis_lhs = Companion_instance_59.k2u(this.v2w_1.s2d_1.m2(), o, titel);
     var tmp_0;
     if (tmp1_elvis_lhs == null) {
       return null;
@@ -14796,7 +14801,7 @@ class WebLage {
       tmp_0 = tmp1_elvis_lhs;
     }
     var v = tmp_0;
-    this.w2w_1 = v;
+    this.b2x_1 = v;
     var _destruct__k2r9zo = v.q2u();
     var art = _destruct__k2r9zo.nh();
     var id = _destruct__k2r9zo.oh();
@@ -14825,7 +14830,7 @@ class WebLage {
     return builder.b18().toString();
   }
   verlaufGeladen(antwort, titel, vonMs, bisMs, frei) {
-    var tmp0_elvis_lhs = this.w2w_1;
+    var tmp0_elvis_lhs = this.b2x_1;
     var tmp;
     if (tmp0_elvis_lhs == null) {
       return Unit_instance;
@@ -14840,27 +14845,27 @@ class WebLage {
     v.r2u(Companion_getInstance_59().k2t(art, id, get_json().t16(antwort)), z);
   }
   verlaufBeenden() {
-    this.w2w_1 = null;
+    this.b2x_1 = null;
   }
   verlaufZusammenfassung() {
-    var tmp0_safe_receiver = this.w2w_1;
+    var tmp0_safe_receiver = this.b2x_1;
     var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.u2u();
     return tmp1_elvis_lhs == null ? '' : tmp1_elvis_lhs;
   }
   verlaufZeitraum() {
-    var tmp0_safe_receiver = this.w2w_1;
+    var tmp0_safe_receiver = this.b2x_1;
     var tmp1_safe_receiver = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.f2c_1;
     var tmp2_elvis_lhs = tmp1_safe_receiver == null ? null : tmp1_safe_receiver.g2u_1;
     return tmp2_elvis_lhs == null ? '' : tmp2_elvis_lhs;
   }
   verlaufGeoJson() {
     var tmp = Spurszene_instance;
-    var tmp0_safe_receiver = this.w2w_1;
+    var tmp0_safe_receiver = this.b2x_1;
     var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.s2u();
     return tmp.d2u(tmp1_elvis_lhs == null ? emptyList() : tmp1_elvis_lhs);
   }
   verlaufBei(anteil) {
-    var tmp0_elvis_lhs = this.w2w_1;
+    var tmp0_elvis_lhs = this.b2x_1;
     var tmp;
     if (tmp0_elvis_lhs == null) {
       return null;
@@ -14898,7 +14903,7 @@ class WebLage {
     return builder.b18().toString();
   }
   verlaufStelle(lat, lon, toleranzMeter) {
-    var tmp0_safe_receiver = this.w2w_1;
+    var tmp0_safe_receiver = this.b2x_1;
     var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.w2u(new GeoPunkt(lat, lon), toleranzMeter);
     var tmp;
     if (tmp1_elvis_lhs == null) {
@@ -14920,11 +14925,11 @@ class WebLage {
     return builder.b18().toString();
   }
   verlaufRahmen() {
-    var tmp0_safe_receiver = this.w2w_1;
+    var tmp0_safe_receiver = this.b2x_1;
     var tmp1_safe_receiver = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.v2u();
     return tmp1_safe_receiver == null ? null : toTypedArray(tmp1_safe_receiver);
   }
-  c2x() {
+  h2x() {
     // Inline function 'kotlin.collections.toTypedArray' call
     var this_0 = Streckeneditor_getInstance().f2r_1;
     return copyToArray(this_0);
@@ -14985,22 +14990,22 @@ class WebLage {
     return tmp;
   }
   get liveMinZoomFahrzeuge() {
-    return this.x2w();
+    return this.c2x();
   }
   get liveMinZoomHalte() {
-    return this.y2w();
+    return this.d2x();
   }
   get liveAktualisierenMs() {
-    return this.z2w();
+    return this.e2x();
   }
   get liveZuGross() {
-    return this.a2x();
+    return this.f2x();
   }
   get quelleOepnvFahrzeuge() {
-    return this.b2x();
+    return this.g2x();
   }
   get streckenTakte() {
-    return this.c2x();
+    return this.h2x();
   }
 }
 //endregion
@@ -18402,7 +18407,7 @@ initMetadataForClass(TrackerZustand, 'TrackerZustand', TrackerZustand, VOID, VOI
 initMetadataForClass(Zustandszeile, 'Zustandszeile');
 initMetadataForClass(Trackerzuordnung, 'Trackerzuordnung');
 initMetadataForClass(sam$kotlin_Comparator$0_5, 'sam$kotlin_Comparator$0', VOID, VOID, [Comparator, FunctionAdapter]);
-initMetadataForObject(Trackeransicht, 'Trackeransicht', VOID, VOID, VOID, [2, 3]);
+initMetadataForObject(Trackeransicht, 'Trackeransicht', VOID, VOID, VOID, [2, 3, 1, 6]);
 initMetadataForClass(WebLage, 'WebLage', WebLage);
 //endregion
 //region block: init

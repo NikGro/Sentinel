@@ -32,17 +32,21 @@ struct Hauptansicht: View {
                         tab = "lage"
                     })
                 }
-                Tab("Kräfte", systemImage: "person.3", value: "kraefte") {
-                    Kraefteliste(aufKarte: { objekt in
-                        fokus = KartenObjektAuswahl(objekt: objekt)
-                        tab = "lage"
-                    }, hinfuehren: { objekt in
-                        auftrag = Anlegeauftrag(ziel: NavizielObjekt(objekt: objekt))
-                        tab = "lage"
-                    })
+                // Wie bisher: in den Sonderbereichen (dauerhafte Orte, Pakete) kein Einsatzbetrieb, also keine Kräfte.
+                if modell.einsatzbetrieb {
+                    Tab("Kräfte", systemImage: "person.3", value: "kraefte") {
+                        Kraefteliste(aufKarte: { objekt in
+                            fokus = KartenObjektAuswahl(objekt: objekt)
+                            tab = "lage"
+                        }, hinfuehren: { objekt in
+                            auftrag = Anlegeauftrag(ziel: NavizielObjekt(objekt: objekt))
+                            tab = "lage"
+                        })
+                    }
                 }
                 Tab("Mehr", systemImage: "ellipsis", value: "mehr") { Mehr { hauptmenue = true } }
             }
+            .onChange(of: modell.einsatzbetrieb) { _, an in if !an, tab == "kraefte" { tab = "lage" } }
         }
     }
 }

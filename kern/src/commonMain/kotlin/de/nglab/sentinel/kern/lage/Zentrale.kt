@@ -2,6 +2,7 @@ package de.nglab.sentinel.kern.lage
 
 import de.nglab.sentinel.kern.format.Format
 import de.nglab.sentinel.kern.modell.Ebene
+import de.nglab.sentinel.kern.modell.Art
 import de.nglab.sentinel.kern.modell.Tracker
 import de.nglab.sentinel.kern.modell.Versioniert
 import de.nglab.sentinel.kern.netz.Api
@@ -39,6 +40,24 @@ data class Verwaltungsstand(
     val geraete: List<Geraet> = emptyList(),
     val tracker: TrackerEmpfang = TrackerEmpfang(),
     val argus: ArgusStand = ArgusStand(),
+    val release: ReleaseInfo? = null,
+    val oepnv: OepnvDienst? = null,
+    val sidestoreQuelle: String = "",
+)
+
+@Serializable
+data class ReleaseInfo(val version: String = "", val build: String = "")
+
+@Serializable
+data class OepnvDienst(val linien: Int = 0, val fehler: String? = null)
+
+/** Angemeldetes Gerät wie bisher: Spitzname (sonst „Ohne Profil“), darunter Gerätename und letzte Meldung. */
+data class Geraetezeile(val id: String, val titel: String, val untertitel: String, val eigenes: Boolean, val name: String)
+
+/** Ebene wie bisher unter „Ebenen und Pakete“: Symbol, Anzahl, ob sie sich leeren und laden/löschen lässt. */
+data class Ebenenverwaltung(
+    val id: String, val name: String, val untertitel: String, val symbol: String, val anzahl: Int,
+    val leerbar: Boolean, val ladbar: Boolean, val live: Boolean,
 )
 
 @Serializable
@@ -160,6 +179,65 @@ object Zentrale {
     /** Datum als ISO-Text (yyyy-mm-dd) aus Jahr, Monat, Tag. */
     fun isoDatum(jahr: Int, monat: Int, tag: Int): String =
         "$jahr-${monat.toString().padStart(2, '0')}-${tag.toString().padStart(2, '0')}"
+
+    // ── Seiten wie in der bisherigen App ──
+
+    const val ZUGANGSCODE_VERDECKT = "••••••••••"
+    const val ZUGANGSCODE_HINWEIS = "Mit diesem Code meldet sich ein neues Gerät einmalig an. Angemeldete Geräte bleiben beim Erneuern verbunden."
+    const val GERAETE_HINWEIS = "Sperren trennt das Gerät sofort und entfernt dessen Profil aus der Lage."
+
+    fun angemeldete(stand: LageStand, s: Verwaltungsstand, jetztMs: Long): List<Geraetezeile> = s.geraete.filter { !it.revoked }.map { g ->
+        Geraetezeile(g.id, stand.fahnder[g.id]?.data?.spitzname ?: "Ohne Profil",
+            "${g.name}, zuletzt ${Format.vor(g.lastSeen, jetztMs)}", g.id == stand.ichId, g.name)
+    }
+
+    fun versionText(r: ReleaseInfo): String = "${r.version} (${r.build})"
+
+    fun oepnvText(o: OepnvDienst): String = if (o.linien > 0) "${o.linien} Fahrtrichtungen" else o.fehler ?: "werden geladen"
+
+    @Throws(Exception::class)
+    suspend fun sperren(api: Api, id: String): Verwaltungsantwort = versuch("") { api.geraetSperren(id) }
+
+    const val EBENEN_HINWEIS = "Entwürfe sind vorbereitet, aber noch auf keiner Karte zu sehen. „Laden“ zeigt sie allen im Einsatz."
+    const val PAKETE_LEER = "Noch keine Pakete in der Bibliothek."
+    const val LEEREN_HINWEIS = "Alle Objekte dieser Ebene werden für alle in der Instanz gelöscht. Die Ebene selbst bleibt. Das lässt sich nicht rückgängig machen."
+
+    fun ebenenWieBisher(stand: LageStand): List<Ebenenverwaltung> {
+        val anzahl = stand.markierungen.values.groupingBy { it.data.layerId }.eachCount()
+        return stand.ebenenSortiert.map { e ->
+            val n = anzahl[e.id] ?: 0
+            Ebenenverwaltung(
+                e.id, e.data.name, "$n Objekte${if (e.data.istLive) "" else ", Entwurf"}",
+                when (e.data.art) { "dauerhaft" -> "pin"; "paket" -> "shippingbox"; "argus" -> "chart.bar.xaxis"; else -> "scope" },
+                n, e.id != Ebene.DAUERHAFT && n > 0, e.id != Ebene.LAGE && e.id != Ebene.DAUERHAFT, e.data.istLive,
+            )
+        }
+    }
+
+    /** Löscht alle Objekte einer Ebene (nie die dauerhaften Orte); Anzahl der gelöschten. */
+    fun leeren(lage: Lage, stand: LageStand, ebeneId: String): Int {
+        if (ebeneId == Ebene.DAUERHAFT) return 0
+        val ids = stand.markierungen.values.filter { it.data.layerId == ebeneId }.map { it.id }
+        ids.forEach { lage.loeschen(Art.Markierung, it) }
+        return ids.size
+    }
+
+    fun paketeHinweis(stand: LageStand, imPaket: Boolean): String = if (imPaket)
+        "Gerade ist ein Paket geöffnet. Zum Importieren zuerst eine Einsatz-Instanz öffnen."
+    else "Kopiert alle Objekte des Pakets in „${stand.aktuelleInstanz?.data?.name ?: "diese Instanz"}“. Pakete anlegen und bearbeiten über Instanzen › Pakete."
+
+    fun importText(stand: LageStand): String =
+        "Alle Objekte des Pakets werden in „${stand.aktuelleInstanz?.data?.name ?: ""}“ kopiert und sind danach eigenständige Objekte dieser Instanz. Das lässt sich nicht rückgängig machen."
+
+    const val ARGUS_HINWEIS = "Die auffälligsten Prognosezellen eines Tages, z. B. für die Oberflächenfahndung. Sie kommen als Paket unter „Paket vorbereiten“ und lassen sich von dort in einen Einsatz übernehmen."
+    const val ARGUS_FEHLT = "Argus Predict ist auf diesem Server nicht eingebunden."
+
+    /** Argus-Prognose als Paket anlegen; Anzahl der Zellen. */
+    @Throws(Exception::class)
+    suspend fun argusPaket(api: Api, projekt: String, datum: String, von: Int, bis: Int, top: Int): Int =
+        (api.argusImport(projekt, datum, von, bis, top).jsonObject["zellen"] as? JsonPrimitive)?.intOrNull ?: 0
+
+    fun argusErgebnis(zellen: Int): String = "$zellen Prognosezellen liegen jetzt als Paket unter „Paket vorbereiten“."
 
     // ── Lage abschließen ──
 

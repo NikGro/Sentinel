@@ -259,6 +259,13 @@ class Api(private val client: HttpClient, val server: String, private val token:
     @Throws(Exception::class)
     suspend fun trackerZustand(id: String): JsonElement = element(HttpMethod.Get, "api/v1/trackers/$id/status")
     @Throws(Exception::class)
+    suspend fun trackerZustaende(): JsonElement = element(HttpMethod.Get, "api/v1/trackers/status")
+    @Throws(Exception::class)
+    suspend fun pajTrackerAnlegen(id: String, name: String, kennung: String, email: String, passwort: String): JsonElement =
+        element(HttpMethod.Post, "api/v1/trackers/paj") {
+            jsonInhalt(buildJsonObject { put("id", id); put("name", name); put("kennung", kennung); put("email", email); put("passwort", passwort) })
+        }
+    @Throws(Exception::class)
     suspend fun trackerBefehl(id: String, befehl: JsonElement): JsonElement = element(HttpMethod.Post, "api/v1/trackers/$id/befehl") { jsonInhalt(befehl) }
 
     // Verwaltung (wie in Sentinel Web)

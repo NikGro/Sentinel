@@ -64,3 +64,27 @@ class ZentraleTest {
         assertEquals("2026-01-05", de.nglab.sentinel.kern.lage.Zentrale.isoDatum(2026, 1, 5))
     }
 }
+
+class VerwaltungWieBisherTest {
+    @Test
+    fun ebenenUndTrackerlisteWieBisher() {
+        val stand = de.nglab.sentinel.kern.lage.LageStand(
+            ebenen = mapOf(
+                "lage" to de.nglab.sentinel.kern.modell.Versioniert("lage", data = de.nglab.sentinel.kern.modell.Ebene("Lage", "lage", "live")),
+                "p" to de.nglab.sentinel.kern.modell.Versioniert("p", data = de.nglab.sentinel.kern.modell.Ebene("Paket", "paket", "entwurf")),
+            ),
+        )
+        val e = de.nglab.sentinel.kern.lage.Zentrale.ebenenWieBisher(stand)
+        val p = e.first { it.id == "p" }
+        kotlin.test.assertEquals("0 Objekte, Entwurf", p.untertitel)
+        kotlin.test.assertEquals("shippingbox", p.symbol)
+        kotlin.test.assertTrue(p.ladbar && !p.leerbar)
+        kotlin.test.assertTrue(!e.first { it.id == "lage" }.ladbar)
+        val t = de.nglab.sentinel.kern.modell.Tracker("A", "paj", "123", kontoEmail = "a@b.de")
+        kotlin.test.assertEquals("PAJ, 123 · a@b.de", de.nglab.sentinel.kern.tracker.Trackeransicht.untertitel(t))
+        val m = de.nglab.sentinel.kern.tracker.Trackeransicht.marken(t.copy(anbieter = "sinotrack"), de.nglab.sentinel.kern.tracker.TrackerZustand(akku = 10, gps = false))
+        kotlin.test.assertEquals(listOf("Offline", "10 %", "Kein GPS"), m.map { it.text })
+        kotlin.test.assertTrue(de.nglab.sentinel.kern.tracker.Trackeransicht.kannAnlegen("X", "sinotrack", "1234", "", ""))
+        kotlin.test.assertTrue(!de.nglab.sentinel.kern.tracker.Trackeransicht.kannAnlegen("X", "paj", "12a", "a@b", "p"))
+    }
+}
