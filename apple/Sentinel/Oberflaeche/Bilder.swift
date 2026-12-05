@@ -1,3 +1,4 @@
+import MapKit
 import PhotosUI
 import SentinelKern
 import SwiftUI
@@ -143,19 +144,25 @@ struct AnhaengeAbschnitt: View {
     }
 }
 
-/// Straßenbild am Ort (Panoramax, Mapillary über den eigenen Server): Vorschau, Antippen zeigt es groß mit Quelle und
-/// Urheber. Ohne Bild in der Nähe erscheint nichts (gleich wie Android).
+/// Straßenansicht am Ort wie bisher: Apples Umsehen (Look Around), wo es Aufnahmen gibt; sonst ein Straßenbild über
+/// den eigenen Server (Panoramax, Mapillary), Antippen zeigt es groß. Ohne beides „Keine Straßenansicht verfügbar“.
 struct StrassenbildVorschau: View {
     @Environment(AppModell.self) private var modell
     let ort: GeoPunkt
+    @State private var szene: MKLookAroundScene?
     @State private var info: Strassenbild?
+    @State private var geladen = false
     @State private var gross = false
 
     private var schluessel: String { String(format: "%.4f,%.4f", ort.lat, ort.lon) }
 
     var body: some View {
         Group {
-            if let b = info, let url = URL(string: b.vorschau) {
+            if let szene {
+                LookAroundPreview(initialScene: szene)
+                    .frame(height: 180)
+                    .clipShape(.rect(cornerRadius: 12))
+            } else if let b = info, let url = URL(string: b.vorschau) {
                 VStack(alignment: .leading, spacing: 4) {
                     AsyncImage(url: url) { bild in
                         bild.resizable().aspectRatio(contentMode: .fill)
@@ -184,11 +191,20 @@ struct StrassenbildVorschau: View {
                     }
                     .onTapGesture { gross = false }
                 }
+            } else if geladen {
+                Label("Keine Straßenansicht verfügbar", systemImage: "binoculars")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                ProgressView().frame(maxWidth: .infinity)
             }
         }
         .task(id: schluessel) {
-            guard let api = modell.api else { return }
-            info = try? await api.strassenbild(p: ort)
+            geladen = false
+            info = nil
+            szene = try? await MKLookAroundSceneRequest(coordinate: CLLocationCoordinate2D(latitude: ort.lat, longitude: ort.lon)).scene
+            if szene == nil, let api = modell.api { info = try? await api.strassenbild(p: ort) }
+            geladen = true
         }
     }
 }

@@ -26,13 +26,13 @@ object Sonderbereich {
     fun leiste(stand: LageStand, b: Bereich): String? = when (b) {
         Bereich.Lage -> null
         Bereich.DauerhafteOrte -> "Dauerhafte Orte bearbeiten"
-        Bereich.Paket -> "Paket „${stand.aktuelleInstanz?.data?.name ?: "Paket"}“ vorbereiten"
+        Bereich.Paket -> "Paket: ${stand.aktuelleInstanz?.data?.name ?: ""}"
     }
 
     fun hinweis(b: Bereich): String? = when (b) {
         Bereich.Lage -> null
-        Bereich.DauerhafteOrte -> "Neue Markierungen gelten in allen Einsätzen."
-        Bereich.Paket -> "Wird erst beim Übernehmen in einen Einsatz sichtbar."
+        Bereich.DauerhafteOrte -> "Gilt in allen Instanzen"
+        Bereich.Paket -> "Vorbereitung, kein Einsatzbetrieb"
     }
 
     /** Einsatzbetrieb (A, Notruf, Navigation, Fortbewegung) nur in der laufenden Lage. */

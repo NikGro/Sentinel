@@ -341,32 +341,59 @@ struct Lagebildschirm: View {
         return PlusMenue(paket: modell.stand.istPaketbereich, orte: orte, dauerhaftBearbeiten: bearbeiten) { anlegen($0) }
     }
 
+    /// Suchtreffer bzw. gedrückter Ort wie bisher als Karte unten: Name, Ort, Schließen, „Hinführen“ und „Hier anlegen“,
+    /// darunter die Straßenansicht.
     private func ortKarte(_ o: OrtAuswahl) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(o.treffer.titel).font(.title3.weight(.semibold))
-            if !o.treffer.untertitel.isEmpty { Text(o.treffer.untertitel).foregroundStyle(.secondary) }
-            StrassenbildVorschau(ort: o.treffer.punkt)
-            HStack(spacing: 12) {
-                Button {
-                    ortTreffer = nil
-                    hinfuehren(NavizielOrt(punkt: o.treffer.punkt, titel: o.treffer.titel))
-                } label: { Label("Hinführen", systemImage: "arrow.triangle.turn.up.right.diamond.fill").frame(maxWidth: .infinity) }
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(o.treffer.titel).font(.headline).lineLimit(2)
+                    if !o.treffer.untertitel.isEmpty { Text(o.treffer.untertitel).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+                }
+                Spacer(minLength: 0)
+                Button { ortSchliessen() } label: {
+                    Image(systemName: "xmark").font(.subheadline.weight(.bold)).frame(width: 36, height: 36).contentShape(.circle)
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .accessibilityLabel("Schließen")
+            }
+            HStack(spacing: Mass.abstand) {
+                if modell.einsatzbetrieb {
+                    Button {
+                        ortSchliessen()
+                        hinfuehren(NavizielOrt(punkt: o.treffer.punkt, titel: o.treffer.titel))
+                    } label: {
+                        Label("Hinführen", systemImage: "arrow.triangle.turn.up.right.diamond.fill").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
+                    }
                     .buttonStyle(.glassProminent)
+                }
                 Button {
                     plusOrt = o.treffer.punkt
                     ortTreffer = nil
-                    nachSchliessen { plus = true }
-                } label: { Label("Hier anlegen", systemImage: "plus").frame(maxWidth: .infinity) }
-                    .buttonStyle(.glass)
+                    plus = true
+                } label: {
+                    Label("Hier anlegen", systemImage: "plus").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glassProminent)
+                .tint(.secondary)
             }
             .controlSize(.large)
-            Spacer()
+            StrassenbildVorschau(ort: o.treffer.punkt)
         }
-        .padding(20)
+        .padding(14)
+        .glassEffect(.regular, in: .rect(cornerRadius: 22))
+    }
+
+    private func ortSchliessen() {
+        ortTreffer = nil
+        steuerung.markieren(nil)
     }
 
     @ViewBuilder private var untereLeiste: some View {
-        if oepnvZweck != nil, let a = oepnvAuswahl {
+        if let o = ortTreffer, modell.navigator.stand == nil, platzierung == nil, oepnvZweck == nil {
+            ortKarte(o)
+        } else if oepnvZweck != nil, let a = oepnvAuswahl {
             OepnvAuswahlKarte(auswahl: a, live: live, zweck: oepnvZweck, waehlen: { oepnvAuswahl = $0 }, fertig: { oepnvKarteSchliessen() })
         } else if oepnvZweck != nil {
             Text(OepnvZweckCompanion.shared.QUELLE)
@@ -383,6 +410,12 @@ struct Lagebildschirm: View {
             VStack(spacing: Mass.abstand) {
                 naviLeiste(n)
                 if modell.einsatzbetrieb { Lageleiste { lageUebersicht = true } }
+            }
+        } else if platzierung == nil, let text = Sonderbereich.shared.leiste(stand: modell.stand, b: modell.bereich) {
+            // Sonderbereich wie bisher: unten statt Fortbewegung, A und Lageleiste.
+            Bereichsleiste(text: text, hinweis: Sonderbereich.shared.hinweis(b: modell.bereich), paket: modell.bereich.name == "Paket") {
+                if modell.bereich.name == "Paket" { _ = modell.lage.instanzWechseln(id: Sonderbereich.shared.zurueck(stand: modell.stand, vorher: modell.vorherigeInstanz)) }
+                modell.dauerhaftOffen = false
             }
         } else {
             VStack(spacing: Mass.abstand) {
@@ -445,13 +478,19 @@ struct Lagebildschirm: View {
     /// Knöpfe am rechten Rand: SOS, Standort/Kompass, Kartenstil, Ebenen, A-Position zeigen, Hinzufügen.
     private var knopfspalte: some View {
         // Beim Platzieren und auf der ÖPNV-Karte nur SOS und Kompass, sonst (auch in der Navigation) alle Knöpfe.
-        let voll = oepnvZweck == nil && platzierung == nil
+        // Im Verlauf wie bisher nur Kompass und „Ganze Spur zeigen“, damit die Spuren frei bleiben.
+        let voll = oepnvZweck == nil && platzierung == nil && ortTreffer == nil && verlauf == nil
         return VStack(spacing: Mass.abstand) {
             if modell.einsatzbetrieb { SosKnopf() }
             GlassEffectContainer(spacing: Mass.abstand) {
                 VStack(spacing: Mass.abstand) {
                     KompassKnopf(angeheftet: steuerung.anheftung != .frei, richtung: steuerung.richtung) {
                         steuerung.anheftenUmschalten(ort: modell.standort.aktuell)
+                    }
+                    if let v = verlauf {
+                        Rundknopf(titel: "Ganze Spur zeigen", symbol: "arrow.up.left.and.arrow.down.right") {
+                            if let r = v.rahmen() { steuerung.einpassen(r) }
+                        }
                     }
                     if voll {
                     KartenstilKnopf(ebenen: $ebenen)
@@ -516,13 +555,11 @@ struct Lagebildschirm: View {
                     Suchleiste(titel: "Ort oder Adresse suchen", suchen: { sucht = true }, objekte: nil)
                         .padding(.horizontal, Mass.rand)
                     Platzierungsleiste(p: p, zuruecknehmen: { platzierung = p.zuruecknehmen() }, abbrechen: { platzierung = nil }) { platzierungFertig(p) }
+                } else if verlauf != nil {
+                    // Verlauf: nur die Suchleiste (verschiebt die Karte); geschlossen wird unten.
+                    Suchleiste(titel: "Ort oder Straße suchen", suchen: { sucht = true }, objekte: nil)
+                        .padding(.horizontal, Mass.rand)
                 } else {
-                if let text = Sonderbereich.shared.leiste(stand: modell.stand, b: modell.bereich) {
-                    Bereichsleiste(text: text, hinweis: Sonderbereich.shared.hinweis(b: modell.bereich)) {
-                        if modell.bereich.name == "Paket" { _ = modell.lage.instanzWechseln(id: Sonderbereich.shared.zurueck(stand: modell.stand, vorher: modell.vorherigeInstanz)) }
-                        modell.dauerhaftOffen = false
-                    }
-                }
                 Suchleiste(suchen: { sucht = true }, objekte: modell.einsatzbetrieb ? { objekteOffen = true } : nil)
                     .padding(.horizontal, Mass.rand)
                 }
@@ -541,42 +578,26 @@ struct Lagebildschirm: View {
                     .glassEffect(.regular.interactive(), in: .capsule)
                     .accessibilityHint("Filter aufheben")
                 }
-                // Notruf-Leiste (rot), solange ein Notruf läuft: wer, und direkt hinführen
-                if let notruf = modell.stand.fremderNotruf, platzierung == nil {
-                    HStack {
-                        Text("NOTRUF: \(notruf.data.spitzname)").font(.headline.weight(.bold))
-                        Spacer()
-                        Button("Hinführen") { hinfuehren(NavizielObjekt(objekt: KartenObjekt(art: .kraft, id: notruf.id))) }
-                            .font(.headline.weight(.bold))
-                            .buttonStyle(.plain)
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 16)
-                    .frame(height: 44)
-                    .glassEffect(.regular.tint(.red), in: .capsule)
-                    .padding(.horizontal, 22)
-                    .accessibilityIdentifier("Notrufleiste")
+                // Notrufleiste wie bisher: rot, „SOS: Name“ bzw. „Ihr Notruf läuft“, seit wann, Hinführen bzw. Beenden.
+                if let sos = modell.stand.einsatz.sos, platzierung == nil, modell.einsatzbetrieb {
+                    Notrufleiste(sos: sos, hinfuehren: {
+                        sonderrechte = true
+                        hinfuehren(NavizielObjekt(objekt: KartenObjekt(art: .kraft, id: sos.memberId)))
+                    })
+                    .padding(.horizontal, Mass.rand)
                 }
               }
               .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { obenHoehe = $0 }
             }
             .overlay(alignment: .bottomLeading) {
-                // Tempo und Tempolimit (in Bewegung, auch ohne Navigation)
+                // Tempo wie bisher, wenn angeheftet; das Tempolimit, sobald es für die Straße bekannt ist.
                 if modell.navigator.stand == nil, verlauf == nil {
-                    let kmh = modell.standort.aktuell.map { Int(max(0, $0.speed) * 3.6) }.flatMap { $0 >= 5 ? $0 : nil }
-                    HStack(spacing: 8) {
-                        if let kmh {
-                            VStack(spacing: 0) {
-                                Text("\(kmh)").font(.headline.weight(.bold)).monospacedDigit()
-                                Text("km/h").font(.caption2)
-                            }
-                            .padding(.horizontal, 10).padding(.vertical, 4)
-                            .glassEffect(.regular, in: .rect(cornerRadius: 12))
-                        }
+                    HStack(spacing: Mass.abstand) {
+                        if steuerung.anheftung != .frei, let o = modell.standort.aktuell, o.speed >= 0 { Tempoanzeige(meterJeSekunde: o.speed) }
                         if let t = tempolimitJetzt { Tempolimit(kmh: t) }
                     }
-                    .padding(.leading, 22)
-                    .padding(.bottom, 8)
+                    .padding(.leading, Mass.rand)
+                    .padding(.bottom, Mass.abstand)
                 }
             }
             .task(id: modell.standort.aktuell?.timestamp) {
@@ -609,11 +630,6 @@ struct Lagebildschirm: View {
             .sheet(item: $fahrzeugBearbeitung) { b in FahrzeugEditor(bearbeitung: b) }
             .sheet(isPresented: $sucht) {
                 Suche(live: liveAn ? live : nil) { suchergebnis($0) }
-            }
-            .sheet(item: $ortTreffer, onDismiss: { if plusOrt == nil { steuerung.markieren(nil) } }) { o in
-                ortKarte(o)
-                .presentationDetents([.fraction(0.28), .medium])
-                .presentationBackgroundInteraction(.enabled)
             }
             .sheet(item: $auswahl) { a in
                 Kurzuebersicht(objekt: a.objekt, live: live, tipp: tippPunkt, oepnvEinsteigen: { zielId in
@@ -1088,40 +1104,138 @@ private struct RunderKnopf: View {
     }
 }
 
-/// Notrufknopf: auslösen erst nach 1,5 s Halten (Ring füllt sich), damit ein versehentlicher Tipp nichts auslöst.
-/// Den eigenen Notruf beendet ein Tipp mit Rückfrage (gleich wie Android).
+/// Notrufknopf wie bisher: 1,5 Sekunden halten (weißer Ring füllt sich innen, Knopf wächst), ein kurzer Tipp erklärt
+/// das; läuft der eigene Notruf, beendet ein Tipp ihn nach Rückfrage.
 private struct SosKnopf: View {
     @Environment(AppModell.self) private var modell
-    @State private var gedrueckt = false
+    @State private var haelt = false
+    @State private var fortschritt = 0.0
+    @State private var hinweis = false
     @State private var rueckfrage = false
+    @State private var takt: Task<Void, Never>?
+    @State private var ausgeloestUm = Date.distantPast
+    private static let halteSekunden = 1.5
 
     var body: some View {
         let eigen = modell.stand.eigenerNotruf
-        Text(eigen ? "Ende" : "SOS")
-            .font(.headline.weight(.heavy))
+        Text("SOS")
+            .font(.system(size: 13, weight: .heavy, design: .rounded))
             .foregroundStyle(.white)
-            .frame(width: 44, height: 44)
-            .glassEffect(.regular.tint(.red).interactive(), in: .circle)
+            .frame(width: Mass.knopf, height: Mass.knopf)
+            .glassEffect(.regular.tint(eigen ? .red : .red.opacity(0.8)), in: .circle)
             .overlay {
                 Circle()
-                    .trim(from: 0, to: gedrueckt ? 1 : 0)
-                    .stroke(.white, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    .trim(from: 0, to: fortschritt)
+                    .stroke(.white, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .frame(width: 50, height: 50)
-                    .animation(gedrueckt ? .linear(duration: 1.5) : .easeOut(duration: 0.15), value: gedrueckt)
+                    .padding(4)
+                    .opacity(fortschritt > 0 ? 1 : 0)
+                    .allowsHitTesting(false)
             }
+            .scaleEffect(haelt ? 1.18 : 1)
+            .animation(.snappy, value: haelt)
             .contentShape(.circle)
-            .onTapGesture { if eigen { rueckfrage = true } }
-            .onLongPressGesture(minimumDuration: 1.5, perform: {
-                guard !eigen else { return }
-                UINotificationFeedbackGenerator().notificationOccurred(.warning)
-                _ = modell.lage.notrufAusloesen()
-            }, onPressingChanged: { gedrueckt = $0 && !eigen })
-            .accessibilityLabel(eigen ? "Notruf beenden" : "Notruf, zum Auslösen 1,5 Sekunden halten")
-            .accessibilityIdentifier("SOS")
-            .confirmationDialog("Notruf beenden?", isPresented: $rueckfrage, titleVisibility: .visible) {
-                Button("Beenden", role: .destructive) { _ = modell.lage.notrufBeenden() }
+            .onLongPressGesture(minimumDuration: Self.halteSekunden, maximumDistance: 30) {
+                takt?.cancel()
+                haelt = false
+                fortschritt = 0
+                if !modell.stand.eigenerNotruf {
+                    ausgeloestUm = .now
+                    _ = modell.lage.notrufAusloesen()
+                }
+            } onPressingChanged: { an in
+                guard !modell.stand.eigenerNotruf else { return }
+                haelt = an
+                takt?.cancel()
+                if an {
+                    let start = Date.now
+                    takt = Task {
+                        while !Task.isCancelled {
+                            fortschritt = min(1, Date.now.timeIntervalSince(start) / Self.halteSekunden)
+                            try? await Task.sleep(for: .milliseconds(30))
+                        }
+                    }
+                } else {
+                    withAnimation(.snappy) { fortschritt = 0 }
+                }
             }
+            .simultaneousGesture(TapGesture().onEnded {
+                guard Date.now.timeIntervalSince(ausgeloestUm) > 1.5 else { return }
+                if modell.stand.eigenerNotruf { rueckfrage = true } else if fortschritt < 1 { hinweis = true }
+            })
+            .sensoryFeedback(.impact(weight: .heavy), trigger: haelt) { _, jetzt in jetzt }
+            .alert("Gedrückt halten", isPresented: $hinweis) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Zum Auslösen des Notrufs den Knopf 1,5 Sekunden gedrückt halten. Alle Kräfte werden dann mit Sonderrechten zu Ihnen geführt.")
+            }
+            .alert("Notruf beenden?", isPresented: $rueckfrage) {
+                Button("Weiter Notruf", role: .cancel) {}
+                Button("Beenden", role: .destructive) { _ = modell.lage.notrufBeenden() }
+            } message: {
+                Text("Die Navigation der anderen Kräfte zu Ihnen läuft weiter, bis sie sie selbst beenden.")
+            }
+            .accessibilityLabel(eigen ? "Notruf läuft, beenden" : "Notruf, gedrückt halten")
+            .accessibilityIdentifier("SOS")
+    }
+}
+
+/// Roter Balken, solange ein Notruf läuft (wie bisher).
+private struct Notrufleiste: View {
+    @Environment(AppModell.self) private var modell
+    let sos: EinsatzzustandHalter
+    let hinfuehren: () -> Void
+
+    var body: some View {
+        let stand = modell.stand
+        let eigen = sos.memberId == stand.ichId
+        let name = stand.fahnder[sos.memberId]?.data.spitzname ?? "Unbekannt"
+        let fuehrtSchon = (modell.navigator.stand?.ziel as? NavizielObjekt)?.objekt.id == sos.memberId
+        HStack(spacing: 10) {
+            Image(systemName: "sos.circle.fill").font(.title2)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(eigen ? "Ihr Notruf läuft" : "SOS: \(name)").font(.subheadline.weight(.bold))
+                Text("seit \(Date(timeIntervalSince1970: Double(sos.seit) / 1000).formatted(date: .omitted, time: .shortened))").font(.caption).opacity(0.85)
+            }
+            Spacer(minLength: 0)
+            if eigen {
+                knopf("Beenden") { _ = modell.lage.notrufBeenden() }
+            } else if !fuehrtSchon {
+                knopf("Hinführen", aktion: hinfuehren)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 14)
+        .frame(minHeight: Mass.knopf)
+        .background(Color.red, in: .rect(cornerRadius: Mass.knopf / 2))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("Notrufleiste")
+    }
+
+    private func knopf(_ titel: String, aktion: @escaping () -> Void) -> some View {
+        Button(titel, action: aktion)
+            .font(.subheadline.weight(.semibold))
+            .buttonStyle(.plain)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(.white.opacity(0.25), in: .capsule)
+    }
+}
+
+/// Aktuelle Geschwindigkeit, rund wie in einer Navi-App (wie bisher).
+struct Tempoanzeige: View {
+    let meterJeSekunde: Double
+
+    var body: some View {
+        let kmh = Int((meterJeSekunde * 3.6).rounded())
+        VStack(spacing: -2) {
+            Text("\(kmh)").font(.system(size: 20, weight: .bold, design: .rounded).monospacedDigit())
+            Text("km/h").font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary)
+        }
+        .frame(width: Mass.knopf, height: Mass.knopf)
+        .glassEffect(.regular, in: .circle)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(kmh) Kilometer pro Stunde")
     }
 }
 

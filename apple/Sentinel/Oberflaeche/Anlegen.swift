@@ -104,29 +104,26 @@ struct Platzierungsleiste: View {
 struct Bereichsleiste: View {
     let text: String
     let hinweis: String?
+    var paket = false
     let fertig: () -> Void
 
     var body: some View {
-        HStack(spacing: 6) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(text).font(.subheadline.weight(.semibold)).lineLimit(2)
-                if let hinweis { Text(hinweis).font(.caption).lineLimit(2) }
+        HStack(spacing: 12) {
+            Image(systemName: paket ? "shippingbox.fill" : "pin.fill")
+                .font(.title3)
+                .foregroundStyle(.purple)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(text).font(.subheadline.weight(.semibold)).lineLimit(1)
+                if let hinweis { Text(hinweis).font(.caption).foregroundStyle(.secondary) }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Spacer(minLength: 0)
             Button("Fertig", action: fertig)
-                .font(.subheadline.weight(.bold))
-                .padding(.horizontal, 14)
-                .frame(height: 36)
-                .foregroundStyle(Color.setzen)
-                .background(.black, in: .capsule)
+                .buttonStyle(.glassProminent)
+                .fontWeight(.semibold)
         }
-        .foregroundStyle(.black)
-        .padding(.leading, 18)
-        .padding(.trailing, 8)
-        .padding(.vertical, 6)
-        .frame(minHeight: 52)
-        .glassEffect(.regular.tint(.setzen), in: .capsule)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .glassEffect(.regular.tint(.purple.opacity(0.2)), in: .rect(cornerRadius: 20))
         .accessibilityIdentifier("Bereichsleiste")
     }
 }

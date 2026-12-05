@@ -182,10 +182,12 @@ struct Tempolimit: View {
 
     var body: some View {
         Text("\(kmh)")
-            .font(.system(size: 14, weight: .bold))
+            .font(.system(size: kmh >= 100 ? 15 : 18, weight: .heavy, design: .rounded).monospacedDigit())
             .foregroundStyle(.black)
-            .frame(width: 40, height: 40)
+            .frame(width: Mass.knopf, height: Mass.knopf)
             .background(.white, in: .circle)
-            .overlay(Circle().stroke(Color(hex: "#E2001A"), lineWidth: 4))
+            .overlay(Circle().strokeBorder(Color.red, lineWidth: 5))
+            .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+            .accessibilityLabel("Höchstgeschwindigkeit \(kmh) Kilometer pro Stunde")
     }
 }
