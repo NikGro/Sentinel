@@ -61,6 +61,9 @@ Kotlin-Kern) wird nicht weitergeführt. Sicherung des Neubau-Stands auf dem NAS:
   Symbol zu groß. Größe und Symbol an die anderen runden Knöpfe angleichen.
 - **Beziehungen beim Bearbeiten eines Ziels:** Einträge durch seitliches Wischen löschen, wie in den anderen Listen.
   Gegebenenfalls mit Rückfrage.
+- **Dynamic Island:** Die dauerhafte Anzeige bleibt genau wie sie ist. Nur der rote Navigationspfeil wird durch das
+  rote SENTINEL-Schild ersetzt, in der zugeklappten Ansicht und in der kleinen Blase. Nach 0.41 gibt es das bereits
+  (Commit `6198bc8`, `SentinelStatus.swift`), nur übernehmen.
 - **Live-Aktivität auf dem Sperrbildschirm:**
   - Einsatzinformationen wie in der Lageleiste anzeigen: wie viele online, Funkkanal, Modus bzw. A-Position.
   - Einen Knopf „Sitzung verlassen“, der die Instanz direkt verlässt. Danach endet die Live-Aktivität.
