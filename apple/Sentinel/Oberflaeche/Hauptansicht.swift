@@ -78,6 +78,7 @@ struct Lagebildschirm: View {
     @State private var liveVorher = false
     @State private var abfahrtenHalt: LiveHaltAuswahl?
     @State private var oepnvAuswahl: OepnvAuswahl?
+    @State private var taktfahrzeug: Taktfahrzeug?
     // Verlauf und Spur-Markierungen
     @State private var verlauf: Verlaufsfenster?
     @State private var verlaufStand = 0
@@ -218,6 +219,14 @@ struct Lagebildschirm: View {
         ebenen = ebenen.mit(schluessel: "oepnvLive", an: true)
         oepnvZweck = zweck
         if let ort { steuerung.zeigen(ort, zoom: 15) }
+    }
+
+    /// Taktfahrzeug als eigenes ÖPNV-Fahrzeug sichern; liefert dessen Id.
+    private func taktfahrzeugAnlegen(_ t: Taktfahrzeug) -> String? {
+        guard let m = Markierungseditor.shared.fahrzeugAusTakt(stand: modell.stand, t: t) else { return nil }
+        let id = Lage.companion.neueId()
+        _ = modell.lage.markierungSichern(m: m, id: id)
+        return id
     }
 
     private func oepnvKarteSchliessen() {
@@ -559,7 +568,14 @@ struct Lagebildschirm: View {
                   wegZeitJson: { let _ = flaechenStand; return flaechen.wegZeitGeoJson() }(),
                   bestreifungJson: { let _ = flaechenStand; return flaechen.bestreifungGeoJson(jetztMs: jetztMs) }(),
                   ebenen: ebenen, ichStrasse: ichStrasse) {
-            if oepnvZweck != nil { oepnvAntippen($0) } else { auswahl = KartenObjektAuswahl(objekt: $0) }
+            if oepnvZweck != nil {
+                oepnvAntippen($0)
+            } else if $0.art.schluessel == "oepnv" {
+                // Im Takt eingeblendetes Fahrzeug: wie bisher Rückfrage, ob es als eigenes Fahrzeug angelegt wird.
+                taktfahrzeug = Markierungseditor.shared.taktfahrzeug(stand: modell.stand, id: $0.id)
+            } else {
+                auswahl = KartenObjektAuswahl(objekt: $0)
+            }
         }
             .ignoresSafeArea()
             .safeAreaInset(edge: .top) {
@@ -705,6 +721,15 @@ struct Lagebildschirm: View {
             }
             .sheet(item: $neuesZiel) { n in
                 NavigationStack { ZielEditor(id: n.zielId, neu: n.ziel) }
+            }
+            .confirmationDialog(taktfahrzeug?.titel ?? "", isPresented: Binding(get: { taktfahrzeug != nil }, set: { if !$0 { taktfahrzeug = nil } }),
+                                titleVisibility: .visible, presenting: taktfahrzeug) { t in
+                Button("Als ÖPNV-Fahrzeug anlegen") { _ = taktfahrzeugAnlegen(t) }
+                Button("Hinführen") {
+                    if let id = taktfahrzeugAnlegen(t) { hinfuehren(NavizielObjekt(objekt: KartenObjekt(art: .markierung, id: id))) }
+                }
+            } message: { t in
+                Text(t.hinweis)
             }
             .sheet(item: $fahrtAnsicht) { f in FahrtAnsicht(tripId: f.id, zweck: oepnvZweck) { oepnvKarteSchliessen() } }
             .sheet(item: $abfahrtenHalt) { h in

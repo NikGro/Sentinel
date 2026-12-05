@@ -284,6 +284,9 @@ data class Platzierung(val zweck: Zweck, val punkte: List<GeoPunkt> = emptyList(
  * Bearbeitungsstand einer Markierung im Editor, gemeinsam für alle Plattformen: Prüfen und Bereinigen beim Sichern.
  * Die Oberfläche zeigt je nach `typ` die passenden Felder (`zeigt…`).
  */
+/** Im Takt eingeblendetes Fahrzeug (siehe `Markierungseditor.taktfahrzeug`). */
+data class Taktfahrzeug(val linienId: String, val abfahrtMs: Long, val titel: String, val hinweis: String)
+
 object Markierungseditor {
     data class Lebensdauer(val sekunden: Int, val titel: String)
 
@@ -368,6 +371,30 @@ object Markierungseditor {
     /** Geschätzte Ankunft am Endhalt (nach typischem Tempo), `null` ohne Abfahrt. */
     fun ankunftMs(m: Markierung): Long? = m.zeit?.let {
         it + (de.nglab.sentinel.kern.oepnv.OepnvSimulation.dauer(m.punkte, m.weg, m.linie?.typ ?: "bus") * 1000).toLong()
+    }
+
+    /**
+     * Im Takt eingeblendetes Fahrzeug einer ÖPNV-Linie (Karten-Id „linienId@abfahrtMs“) wie bisher: Rückfrage mit
+     * Titel „369 Richtung …“ und Hinweis; „Als ÖPNV-Fahrzeug anlegen“ bzw. „Hinführen“ legt es als eigenes Objekt an.
+     */
+    fun taktfahrzeug(stand: de.nglab.sentinel.kern.lage.LageStand, id: String): Taktfahrzeug? {
+        val linienId = id.substringBefore('@')
+        val abfahrt = id.substringAfter('@', "").toLongOrNull() ?: return null
+        val d = stand.markierungen[linienId]?.data ?: return null
+        val l = d.linie ?: return null
+        return Taktfahrzeug(linienId, abfahrt, "${l.ref} Richtung ${l.richtung}",
+            "Im Takt geschätzt, Abfahrt am ersten Halt ${Format.uhrzeit(abfahrt)}. Keine Echtzeitdaten.")
+    }
+
+    /** Eigenes ÖPNV-Fahrzeug aus einem Taktfahrzeug; es löscht sich fünf Minuten nach der Ankunft selbst. */
+    fun fahrzeugAusTakt(stand: de.nglab.sentinel.kern.lage.LageStand, t: Taktfahrzeug): Markierung? {
+        val d = stand.markierungen[t.linienId]?.data ?: return null
+        val l = d.linie ?: return null
+        val f = Markierung(
+            layerId = d.layerId, typ = Form.OepnvFahrzeug, titel = "${l.ref} → ${l.richtung}", farbe = d.farbe,
+            punkte = d.punkte, zeit = t.abfahrtMs, linie = l, haltNamen = d.haltNamen, weg = d.weg,
+        )
+        return mitAbfahrt(f, t.abfahrtMs)
     }
 
     /** Abfahrt am Start; ein Fahrzeug löscht sich fünf Minuten nach der geschätzten Ankunft. */

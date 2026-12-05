@@ -160,6 +160,12 @@ struct MarkierungsEditor: View {
     /// Felder ohne eigenes Eingabefeld (Anhänge, ÖPNV, zugeordnete Haltestelle) direkt an der Markierung.
     @State private var basis: Markierung?
     @State private var naheHalte: [NaherHalt] = []
+    /// ÖPNV nach Fahrplan wie bisher: geladene Linie (Halte), Liniensuche nach „Andere Linie“.
+    @State private var osmLinie: OsmLinie?
+    @State private var linieWaehlen = false
+    @State private var linienText = ""
+    @State private var linienTreffer: [LinienTreffer] = []
+    @State private var linienFehler: String?
     @State private var halteGeladen = false
 
     /// −1 = Ablauf unverändert lassen (nur bei bestehenden Markierungen).
@@ -192,10 +198,8 @@ struct MarkierungsEditor: View {
                 if ed.zeigtHaltZuordnung(m: m) { haltZuordnung(m) }
 
                 Section {
-                    TextField(m.typ == .text ? "Text" : "Bezeichnung", text: $titel)
-                    TextField("Notiz", text: $notiz, axis: .vertical).lineLimit(1...5)
-                } footer: {
-                    if let fehlt { Text(fehlt) }
+                    TextField(m.typ == .text ? "Text" : "Bezeichnung", text: $titel).leerbar($titel)
+                    TextField("Notiz", text: $notiz, axis: .vertical).lineLimit(1...5).leerbar($notiz)
                 }
 
                 if ed.zeigtAnhaenge(m: m) {
@@ -278,6 +282,7 @@ struct MarkierungsEditor: View {
                                 .keyboardType(.numberPad)
                                 .multilineTextAlignment(.trailing)
                                 .frame(width: 64)
+                                .leerbar($radiusText)
                             Text("m").foregroundStyle(.secondary)
                         }
                     }
@@ -287,7 +292,7 @@ struct MarkierungsEditor: View {
 
                 if m.typ == .kreis {
                     Section("Radius in Metern") {
-                        TextField("Radius", text: $radiusText).keyboardType(.numberPad)
+                        TextField("Radius", text: $radiusText).keyboardType(.numberPad).leerbar($radiusText)
                     }
                 }
 
@@ -299,17 +304,6 @@ struct MarkierungsEditor: View {
                     }
                 } footer: {
                     Text(Markierungseditor.shared.EBENE_HINWEIS)
-                }
-
-                if ed.zeigtTracker(m: m) && !stand.tracker.isEmpty {
-                    Section {
-                        Picker("Tracker", systemImage: "sensor.tag.radiowaves.forward", selection: $trackerId) {
-                            Text("Kein Tracker").tag("")
-                            ForEach(stand.tracker.values.sorted { $0.data.name < $1.data.name }, id: \.id) { t in Text(t.data.name).tag(t.id) }
-                        }
-                    } footer: {
-                        Text("Mit Tracker folgt die Markierung seiner Position.")
-                    }
                 }
 
                 if ed.zeigtLebensdauer(m: m) {
@@ -442,6 +436,7 @@ struct MarkierungsEditor: View {
                         .keyboardType(.numberPad)
                         .multilineTextAlignment(.trailing)
                         .frame(width: 80)
+                        .leerbar($radiusText)
                     Text("m").foregroundStyle(.secondary)
                 }
             }
@@ -516,6 +511,8 @@ struct MarkierungsEditor: View {
                     Text("Auf der Karte zeigen")
                 }
             }
+        } else if linieWaehlen || m.linie == nil {
+            linienSuche(m)
         } else {
             if let l = m.linie {
                 Section("Linie") {
@@ -523,16 +520,107 @@ struct MarkierungsEditor: View {
                         Linienschild(name: l.ref, mode: l.typ, eigene: l.farbe, groesse: 15)
                             .frame(minWidth: 52, alignment: .leading)
                         Text("Richtung \(l.richtung)").lineLimit(2)
+                        Spacer()
+                        Button("Andere Linie") {
+                            linieWaehlen = true
+                            osmLinie = nil
+                            linienTreffer = []
+                        }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
                     }
                 }
+                .task(id: l.id) {
+                    if osmLinie?.id != l.id, let api = modell.api { osmLinie = try? await Streckeneditor.shared.linie(api: api, id: l.id) }
+                }
             }
-            if m.typ == .oepnvLinie, let erster = m.haltNamen.first, let letzter = m.haltNamen.last {
+            if m.typ.name == "OepnvFahrzeug", let linie = osmLinie { halteAuswahl(m, linie) }
+            if m.typ.name == "OepnvLinie", let erster = m.haltNamen.first, let letzter = m.haltNamen.last {
                 Section("Strecke") {
                     LabeledContent("Ganze Linie", value: "\(erster) → \(letzter)")
                     LabeledContent("Halte", value: "\(m.haltNamen.count)")
                 }
             }
             oepnvZeiten(m)
+        }
+    }
+
+    /// Liniensuche wie bisher: Linien in der Nähe bzw. per Nummer, jede Fahrtrichtung ein Eintrag.
+    @ViewBuilder private func linienSuche(_ m: Markierung) -> some View {
+        Section {
+            TextField("Liniennummer suchen, z. B. 369, U3, S1", text: $linienText)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.characters)
+                .leerbar($linienText)
+            ForEach(linienTreffer, id: \.id) { t in
+                Button { Task { await linieWaehlen(t) } } label: {
+                    HStack(spacing: 12) {
+                        Linienschild(name: t.ref, mode: t.typ, eigene: t.farbe, groesse: 15)
+                            .frame(minWidth: 52, alignment: .leading)
+                        Text("Richtung \(t.richtung)").lineLimit(2)
+                        Spacer()
+                        if let meter = t.meter?.doubleValue {
+                            Text(Format.shared.entfernung(meter: meter)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .tint(.primary)
+            }
+        } header: {
+            Text(linienText.isEmpty ? "Linien in der Nähe" : "Linien")
+        } footer: {
+            Text("Jede Fahrtrichtung ist ein eigener Eintrag.")
+        }
+        .task(id: linienText) {
+            try? await Task.sleep(for: .milliseconds(250))
+            guard let api = modell.api, !Task.isCancelled else { return }
+            linienTreffer = (try? await Streckeneditor.shared.suchen(api: api, text: linienText, nahe: bearbeitung.markierung.punkte.first)) ?? []
+            linienFehler = linienTreffer.isEmpty && !linienText.isEmpty ? "Keine passende Linie gefunden." : nil
+        }
+        if let linienFehler {
+            Section { Label(linienFehler, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
+        }
+    }
+
+    private func linieWaehlen(_ t: LinienTreffer) async {
+        guard let api = modell.api else { return }
+        guard let linie = try? await Streckeneditor.shared.linie(api: api, id: t.id) else {
+            linienFehler = "Linie konnte nicht geladen werden."
+            return
+        }
+        osmLinie = linie
+        aendern { Streckeneditor.shared.mitLinie(m: $0, linie: linie, neu: true) }
+        if titel.isEmpty { titel = basis?.titel ?? "" }
+        farbe = basis?.farbe ?? farbe
+        linieWaehlen = false
+        linienFehler = nil
+    }
+
+    /// Fahrzeug: Halt antippen, an dem es abfährt; es fährt bis zur Endhaltestelle.
+    @ViewBuilder private func halteAuswahl(_ m: Markierung, _ linie: OsmLinie) -> some View {
+        let start = Int(Streckeneditor.shared.startIndex(m: m, linie: linie))
+        let ende = Int(Streckeneditor.shared.endIndex(m: m, linie: linie))
+        Section {
+            ForEach(linie.halte.indices, id: \.self) { i in
+                let h = linie.halte[i]
+                let drin = i >= start && i <= ende
+                Button {
+                    aendern { Streckeneditor.shared.mitStarthalt(m: $0, linie: linie, i: Int32(i)) }
+                } label: {
+                    HStack(spacing: 10) {
+                        Circle().fill(drin ? Color(hex: m.farbe) : Color.secondary.opacity(0.25)).frame(width: 10, height: 10)
+                        Text(h.name.isEmpty ? "Halt \(i + 1)" : h.name).foregroundStyle(drin ? .primary : .secondary)
+                        Spacer()
+                        if i == start { Text("Start").font(.caption.weight(.bold)).foregroundStyle(.tint) }
+                        if i == ende { Text("Ende").font(.caption.weight(.bold)).foregroundStyle(.tint) }
+                    }
+                }
+                .tint(.primary)
+            }
+        } header: {
+            Text("Halte (\(m.punkte.count) gewählt)")
+        } footer: {
+            Text("Halt antippen, an dem das Fahrzeug abfährt; es fährt bis zur Endhaltestelle.")
         }
     }
 
@@ -586,7 +674,7 @@ struct MarkierungsEditor: View {
             } else if naheHalte.isEmpty {
                 Text("Keine bekannte Haltestelle in der Nähe.").foregroundStyle(.secondary)
             }
-            ForEach(naheHalte.indices, id: \.self) { i in
+            ForEach(naheHalte.prefix(8).indices, id: \.self) { i in
                 let h = naheHalte[i]
                 Button {
                     titel = h.name

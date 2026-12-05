@@ -248,3 +248,16 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | Q3 | Untertitel einer Markierung: Art nur bei eigenem Titel, dahinter die Ebene | wie alt |
 | Q4 | Argus-Prognosezelle: Titel „Prognosezelle“, Prognosefaktor mit Erklärung, „Details“ statt „Notiz“, nicht bearbeitbar | wie alt (fehlte) |
 | Q5 | Alarmbereich: Ziele mit Symbol ihrer Art, gelöschte mit Fragezeichen | wie alt (vorher ohne Symbol) |
+
+## Markierungs-Editor und ÖPNV nach Fahrplan
+
+| Nr | Alt | Jetzt |
+|---|---|---|
+| E1 | Bezeichnung, Notiz, Radius und Meter mit Löschen-Knopf | wie alt (fehlte) |
+| E2 | Kein Fehlhinweis unter den Feldern, „Sichern“ nur gesperrt | wie alt |
+| E3 | Keine Tracker-Auswahl im Editor (Zuordnung bleibt erhalten) | wie alt (Auswahl entfernt) |
+| E4 | „Echte Haltestelle zuordnen“: höchstens 8 Vorschläge | wie alt |
+| E5 | ÖPNV nach Fahrplan: Kapsel „Andere Linie“, Liniensuche „Linien in der Nähe“/„Linien“ mit Richtung und Entfernung | wie alt (fehlte) |
+| E6 | ÖPNV-Fahrzeug: „Halte (n gewählt)“, Halt antippen setzt Start, fährt bis zum Endhalt | wie alt (fehlte) |
+| E7 | Fahrzeug im Takt antippen: Rückfrage „369 Richtung …“, „Als ÖPNV-Fahrzeug anlegen“, „Hinführen“, Hinweis mit Abfahrtszeit | wie alt (vorher „Nicht mehr vorhanden“) |
+| E8 | Offen: „Strecke nach Fahrplan“ in der ÖPNV-Leiste gab es früher nicht | bleibt bis zur Entscheidung |

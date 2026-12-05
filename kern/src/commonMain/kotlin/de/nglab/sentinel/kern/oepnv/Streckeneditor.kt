@@ -157,6 +157,52 @@ object Streckeneditor {
         return "${e.linie.ref} ${e.linie.halte[e.start].name} → ${e.linie.halte[e.ende].name}, ${e.ende - e.start + 1} Halte, ca. ${((dauer + 59) / 60).toInt()} min"
     }
 
+    /**
+     * Bestehende ÖPNV-Markierung (nach Fahrplan) auf eine Linie setzen wie bisher im Editor: neue Linie ab dem Halt
+     * nahe dem bisherigen Start (Linie: ganze Linie), Fahrzeug immer bis zum Endhalt. Titel bleibt, außer er war leer.
+     */
+    fun mitLinie(m: Markierung, linie: OsmLinie, neu: Boolean): Markierung {
+        val n = linie.halte.size
+        if (n < 2) return m
+        val (start, ende) = if (neu) {
+            val anker = m.punkte.firstOrNull()
+            val s = if (m.typ == Form.OepnvFahrzeug && anker != null)
+                linie.halte.indices.minBy { OepnvSimulation.meter(linie.halte[it].punkt, anker) } else 0
+            s.coerceAtMost(n - 2) to n - 1
+        } else abschnitt(m, linie)
+        return mitAbschnitt(m, linie, start, ende)
+    }
+
+    /** Bisheriger Abschnitt einer Markierung in der geladenen Linie (Start- und Endindex). */
+    fun abschnitt(m: Markierung, linie: OsmLinie): Pair<Int, Int> {
+        val n = linie.halte.size
+        val erster = m.punkte.firstOrNull()
+        val letzter = m.punkte.lastOrNull()
+        val s = erster?.let { p -> linie.halte.indexOfFirst { OepnvSimulation.meter(it.punkt, p) < 30 } }?.takeIf { it >= 0 } ?: 0
+        val e = letzter?.let { p -> linie.halte.indexOfLast { OepnvSimulation.meter(it.punkt, p) < 30 } }?.takeIf { it >= 0 } ?: (n - 1)
+        val start = minOf(s, e).coerceIn(0, (n - 2).coerceAtLeast(0))
+        return start to maxOf(e, start + 1).coerceAtMost(n - 1)
+    }
+
+    /** Für Swift: Start- bzw. Endindex des bisherigen Abschnitts. */
+    fun startIndex(m: Markierung, linie: OsmLinie): Int = abschnitt(m, linie).first
+    fun endIndex(m: Markierung, linie: OsmLinie): Int = abschnitt(m, linie).second
+
+    /** Halt antippen wie bisher: ein Fahrzeug fährt ab dort bis zum Endhalt. */
+    fun mitStarthalt(m: Markierung, linie: OsmLinie, i: Int): Markierung =
+        mitAbschnitt(m, linie, i.coerceIn(0, (linie.halte.size - 2).coerceAtLeast(0)), linie.halte.size - 1)
+
+    private fun mitAbschnitt(m: Markierung, linie: OsmLinie, start: Int, ende: Int): Markierung {
+        val v = markierung(Streckenentwurf(linie, start, ende, m.zeit ?: 0, m.takt), m.layerId, 0)
+        val r = m.copy(
+            punkte = v.punkte, haltNamen = v.haltNamen, weg = v.weg, linie = v.linie, farbe = v.farbe,
+            titel = m.titel.ifBlank { "${linie.ref} → ${linie.nach}" },
+        )
+        // Fahrzeug: löscht sich fünf Minuten nach der geschätzten Ankunft.
+        return if (m.typ == Form.OepnvFahrzeug && r.zeit != null)
+            r.copy(ablauf = r.zeit + (OepnvSimulation.dauer(r.punkte, r.weg, linie.typ) * 1000).toLong() + 300_000) else r
+    }
+
     /** Markierung für die Lage (oder die Zielebene im Sonderbereich). */
     fun markierung(e: Streckenentwurf, layerId: String, jetztMs: Long): Markierung {
         val halte = e.linie.halte.subList(e.start, e.ende + 1)
