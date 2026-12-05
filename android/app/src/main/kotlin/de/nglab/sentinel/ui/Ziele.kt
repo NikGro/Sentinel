@@ -39,6 +39,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LooksOne
+import androidx.compose.material.icons.filled.SettingsInputAntenna
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.LocationOff
+import androidx.compose.material.icons.filled.EditLocationAlt
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import de.nglab.sentinel.kern.modell.GeoPunkt
+import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -277,6 +289,8 @@ private fun Zielzeile(modell: AppModell, stand: LageStand, id: String, gewaehlt:
 fun Zielansicht(modell: AppModell, stand: LageStand, id: String, zurueck: () -> Unit, aufKarte: () -> Unit, standortSetzen: (() -> Unit)? = null, oeffnen: ((String) -> Unit)? = null, hinfuehren: (() -> Unit)? = null, oepnvEinsteigen: (() -> Unit)? = null) {
     val v = stand.ziele[id] ?: return
     var bearbeiten by remember(id) { mutableStateOf(false) }
+    var standortWahl by remember(id) { mutableStateOf(false) }
+    var trackerWahl by remember(id) { mutableStateOf(false) }
     if (bearbeiten) {
         ZielEditor(modell, stand, id, zurueck = { bearbeiten = false }, aufKarte = aufKarte, standortSetzen = standortSetzen, oeffnen = oeffnen)
         return
@@ -299,24 +313,50 @@ fun Zielansicht(modell: AppModell, stand: LageStand, id: String, zurueck: () -> 
                     Text("Hinführen", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
                 }
             }
-            // Standort mit Quelle
-            Feldtitel("Standort")
+            // Standort wie auf iOS: drei Kacheln (Von Hand, A-Position, Tracker), darunter, was gerade gilt.
             val quellen = Zieleditor.quellen(z)
-            if (quellen.size > 1) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                quellen.forEachIndexed { i, q ->
-                    SegmentedButton(
-                        selected = z.gewaehlteQuelle == q,
-                        onClick = { modell.lage.setzen(Art.Ziel, id, Zieleditor.mitQuelle(z, q, z.trackerId ?: stand.tracker.keys.firstOrNull())) },
-                        shape = SegmentedButtonDefaults.itemShape(i, quellen.size),
-                    ) { Text(Zieleditor.quelleTitel(q), maxLines = 1) }
+            val gebunden = z.bindung?.let { it.art != de.nglab.sentinel.kern.modell.BindungsArt.Fuss && it.zielId != null } ?: false
+            if (quellen.size > 1 && !gebunden) {
+                Feldtitel("Standort")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (q in quellen) {
+                        val aktiv = z.gewaehlteQuelle == q
+                        val (titel, bild) = when (q) {
+                            Standortquelle.APosition -> "A-Position" to Icons.Filled.LooksOne
+                            Standortquelle.Tracker -> "Tracker" to Icons.Filled.SettingsInputAntenna
+                            else -> "Von Hand" to Icons.Filled.TouchApp
+                        }
+                        Surface(
+                            onClick = {
+                                when (q) {
+                                    Standortquelle.Hand -> standortWahl = true
+                                    Standortquelle.Tracker -> Zieleditor.trackerKachel(z)?.let { modell.lage.setzen(Art.Ziel, id, it) } ?: run { trackerWahl = true }
+                                    else -> modell.lage.setzen(Art.Ziel, id, Zieleditor.mitQuelle(z, q, z.trackerId ?: stand.tracker.keys.firstOrNull()))
+                                }
+                            },
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                            color = if (aktiv) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = if (aktiv) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f).height(56.dp),
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                Icon(bild, null, modifier = Modifier.size(20.dp))
+                                Text(titel, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            }
+                        }
+                    }
                 }
+                Text(Zieleditor.quelleText(stand, z, jetzt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            } else if (z.art == de.nglab.sentinel.kern.modell.Zielart.Objekt && o == null) {
+                Feldtitel("Standort")
+                Text("Noch kein Standort. Unter Bearbeiten die Anschrift wählen.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(o?.let { "${Zieleditor.quelleTitel(z.gewaehlteQuelle)}, ${Format.vor(it.zeitMs, jetzt)}" } ?: "Keine Position",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                if (o != null) TextButton(onClick = aufKarte) { Text("Auf der Karte") }
+            if (standortWahl) Standortwahl(modell, "Standort setzen", z.standort?.let { GeoPunkt(it.lat, it.lon) } ?: o?.punkt, id, schliessen = { standortWahl = false }) { p ->
+                stand.ziele[id]?.data?.let { modell.lage.setzen(Art.Ziel, id, Zieleditor.standortSetzen(it, p, System.currentTimeMillis())) }
             }
-            standortSetzen?.let { OutlinedButton(onClick = it) { Text("Standort ändern") } }
+            if (trackerWahl) Trackerwahl(stand, z.trackerId, schliessen = { trackerWahl = false }) { t ->
+                stand.ziele[id]?.data?.let { modell.lage.setzen(Art.Ziel, id, Zieleditor.mitTracker(it, t)) }
+            }
 
             // Unterwegs: sofort wirksam
             val bindungen = Zieleditor.bindungsziele(stand, id)
@@ -331,6 +371,7 @@ fun Zielansicht(modell: AppModell, stand: LageStand, id: String, zurueck: () -> 
             }
             // Wie auf iOS: Fahrt auf der ÖPNV-Karte wählen, das Fahrzeug kommt in die Lage.
             oepnv?.let { OutlinedButton(onClick = it) { Icon(androidx.compose.material.icons.Icons.Filled.Tram, null); Text("  In Bus oder Bahn einsteigen lassen") } }
+            Zieleditor.unterwegsHinweis(stand, z)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 
             // Karte: Bild, Name, Art, Kurzangaben
             Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
@@ -403,6 +444,12 @@ private fun ZielEditor(modell: AppModell, stand: LageStand, id: String, zurueck:
     val geaendert = z != v.data
     var loeschen by remember { mutableStateOf(false) }
     var beziehungNeu by remember { mutableStateOf(false) }
+    var standortMenue by remember { mutableStateOf(false) }
+    var standortWahl by remember { mutableStateOf(false) }
+    var sucheAnschrift by remember { mutableStateOf(false) }
+    var ortFehler by remember { mutableStateOf<String?>(null) }
+    val bereich = androidx.compose.runtime.rememberCoroutineScope()
+    val meinOrt by modell.ort.collectAsStateWithLifecycle()
     val fehlt = Zieleditor.fehlt(z)
     val jetzt = System.currentTimeMillis()
 
@@ -424,22 +471,86 @@ private fun ZielEditor(modell: AppModell, stand: LageStand, id: String, zurueck:
 
             // Ort und Quelle
             Feldtitel("Standort")
-            val o = stand.ortung(v, jetzt)
-            Text(o?.let { "Stand ${Format.vor(it.zeitMs, jetzt)}" } ?: "Keine Position", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (o != null) OutlinedButton(onClick = aufKarte) { Text("Auf der Karte") }
-                standortSetzen?.let { OutlinedButton(onClick = it) { Text("Standort setzen") } }
+            Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                    val tracker = z.trackerId?.let { stand.tracker[it]?.data }
+                    if (tracker != null) ListItem(
+                        headlineContent = { Text("Tracker ${de.nglab.sentinel.kern.lage.Trackeranzeige.titel(tracker)}") },
+                        leadingContent = { Icon(Icons.Filled.SettingsInputAntenna, null) },
+                        trailingContent = { Text("live") },
+                        colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                    )
+                    z.standort?.let { s ->
+                        ListItem(
+                            headlineContent = { Text("Von Hand gesetzt") },
+                            leadingContent = { Icon(Icons.Filled.Place, null) },
+                            trailingContent = { Text(Format.vor(s.ts, jetzt)) },
+                            colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                            modifier = Modifier.clickable(onClick = aufKarte),
+                        )
+                    }
+                    if (tracker == null && z.standort == null) ListItem(
+                        headlineContent = { Text("Kein Standort, das Ziel erscheint noch nicht auf der Karte.", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        leadingContent = { Icon(Icons.Filled.LocationOff, null) },
+                        colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                    )
+                    ortFehler?.let { Text(it, color = androidx.compose.ui.graphics.Color(0xFFFF9500), modifier = Modifier.padding(vertical = 6.dp)) }
+                    HorizontalDivider()
+                    Box {
+                        ListItem(
+                            headlineContent = { Text(if (z.standort == null && z.trackerId == null) "Standort festlegen" else "Standort ändern", color = MaterialTheme.colorScheme.primary) },
+                            leadingContent = { Icon(Icons.Filled.EditLocationAlt, null, tint = MaterialTheme.colorScheme.primary) },
+                            trailingContent = { if (sucheAnschrift) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) },
+                            colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                            modifier = Modifier.clickable { standortMenue = true },
+                        )
+                        androidx.compose.material3.DropdownMenu(expanded = standortMenue, onDismissRequest = { standortMenue = false }) {
+                            androidx.compose.material3.DropdownMenuItem(text = { Text("Auf der Karte oder per Adresse wählen …") }, leadingIcon = { Icon(Icons.Filled.Map, null) }, onClick = { standortMenue = false; standortWahl = true })
+                            if (z.anschrift.isNotBlank()) androidx.compose.material3.DropdownMenuItem(text = { Text("Anschrift als Standort") }, leadingIcon = { Icon(Icons.Filled.Home, null) }, onClick = {
+                                standortMenue = false
+                                bereich.launch {
+                                    sucheAnschrift = true
+                                    val t = runCatching { modell.api?.suche(z.anschrift, meinOrt?.let { GeoPunkt(it.lat, it.lon) }) }.getOrNull()?.firstOrNull()
+                                    if (t != null) { ortFehler = null; z = Zieleditor.standortSetzen(z, t.punkt, System.currentTimeMillis()) } else ortFehler = "Anschrift nicht gefunden."
+                                    sucheAnschrift = false
+                                }
+                            })
+                            meinOrt?.let { m ->
+                                androidx.compose.material3.DropdownMenuItem(text = { Text("Mein Standort") }, leadingIcon = { Icon(Icons.Filled.MyLocation, null) }, onClick = {
+                                    standortMenue = false
+                                    z = Zieleditor.standortSetzen(z, GeoPunkt(m.lat, m.lon), System.currentTimeMillis())
+                                })
+                            }
+                            if (Zieleditor.quellen(z).size > 1) {
+                                HorizontalDivider()
+                                Text("GPS-Tracker", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                                androidx.compose.material3.DropdownMenuItem(text = { Text("Kein Tracker") }, trailingIcon = { if (z.trackerId == null) Icon(Icons.Filled.Check, null) }, onClick = {
+                                    standortMenue = false; z = Zieleditor.mitTracker(z, null)
+                                })
+                                for (t in stand.tracker.values.sortedBy { it.data.name }) androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(de.nglab.sentinel.kern.lage.Trackeranzeige.titel(t.data)) },
+                                    trailingIcon = { if (z.trackerId == t.id) Icon(Icons.Filled.Check, null) },
+                                    onClick = { standortMenue = false; z = Zieleditor.mitTracker(z, t.id) },
+                                )
+                            }
+                            if (z.standort != null) {
+                                HorizontalDivider()
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text("Von Hand gesetzten Standort entfernen", color = MaterialTheme.colorScheme.error) },
+                                    leadingIcon = { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                                    onClick = { standortMenue = false; z = Zieleditor.ohneStandort(z) },
+                                )
+                            }
+                        }
+                    }
+                }
             }
-            val quellen = Zieleditor.quellen(z)
-            if (quellen.size > 1) {
-                Auswahl("Standortquelle", quellen.map { it to Zieleditor.quelleTitel(it) }, z.gewaehlteQuelle) { q ->
-                    z = Zieleditor.mitQuelle(z, q, z.trackerId ?: stand.tracker.keys.firstOrNull())
-                }
-                if (z.gewaehlteQuelle == Standortquelle.Tracker) {
-                    val tracker = stand.tracker.values.sortedBy { it.data.name }
-                    if (tracker.isEmpty()) Text("Kein Tracker angelegt.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else Auswahl("Tracker", tracker.map { it.id to it.data.name }, z.trackerId) { t -> z = Zieleditor.mitQuelle(z, Standortquelle.Tracker, t) }
-                }
+            Text(
+                "Mit Tracker erscheint das Ziel live auf der Karte; der von Hand gesetzte Standort tritt dann zurück. Tracker werden unter Mehr, Tracker verwaltet.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (standortWahl) Standortwahl(modell, "Standort wählen", z.standort?.let { GeoPunkt(it.lat, it.lon) }, id, schliessen = { standortWahl = false }) { p ->
+                z = Zieleditor.standortSetzen(z, p, System.currentTimeMillis())
             }
 
             // Unterwegs: sofort wirksam, unabhängig von „Sichern“

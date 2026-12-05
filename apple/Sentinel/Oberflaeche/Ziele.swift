@@ -239,6 +239,8 @@ struct Zielansicht: View {
     var bearbeitenAnfrage = 0
     @State private var bearbeiten = false
     @State private var einsteigen: BindungsArt?
+    @State private var standortWahl = false
+    @State private var trackerWahl = false
 
     private var jetzt: Int64 { Int64(Date.now.timeIntervalSince1970 * 1000) }
     private var heute: DateComponents { Calendar.current.dateComponents([.year, .month, .day], from: .now) }
@@ -274,6 +276,19 @@ struct Zielansicht: View {
             .sheet(item: Binding(get: { einsteigen.map { EinsteigenWahl(art: $0) } }, set: { einsteigen = $0?.art })) { w in
                 einsteigenListe(w.art)
                     .presentationDetents([.medium, .large])
+            }
+            .sheet(isPresented: $standortWahl) {
+                Standortwahl(titel: "Standort setzen", anfang: v.data.standort.map { GeoPunkt(lat: $0.lat, lon: $0.lon) } ?? modell.stand.ortung(ziel: v, jetztMs: jetzt, tiefe: 0)?.punkt, zielId: id) { p in
+                    guard let z = modell.stand.ziele[id]?.data else { return }
+                    _ = modell.lage.setzen(art: .ziel, id: id, daten: Zieleditor.shared.standortSetzen(z: z, p: p, jetztMs: jetzt))
+                }
+            }
+            .sheet(isPresented: $trackerWahl) {
+                Trackerwahl(gewaehlt: v.data.trackerId) { t in
+                    guard let z = modell.stand.ziele[id]?.data else { return }
+                    _ = modell.lage.setzen(art: .ziel, id: id, daten: Zieleditor.shared.mitTracker(z: z, trackerId: t))
+                }
+                .presentationDetents([.medium, .large])
             }
         } else {
             ContentUnavailableView("Ziel nicht mehr vorhanden", systemImage: "questionmark.circle")
@@ -324,9 +339,7 @@ struct Zielansicht: View {
                         ForEach(quellen, id: \.name) { q in
                             let k = Self.quelleKachel(q)
                             let aktiv = z.gewaehlteQuelle == q
-                            Button {
-                                if aktiv, q.name == "Hand" { standortSetzen?() } else { quelleSetzen(z, q.name) }
-                            } label: {
+                            Button { kachelTippen(z, q) } label: {
                                 VStack(spacing: 3) {
                                     Image(systemName: k.symbol).font(.body.weight(.semibold))
                                     Text(k.titel).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
@@ -343,7 +356,7 @@ struct Zielansicht: View {
                             .sensoryFeedback(.selection, trigger: aktiv)
                         }
                     }
-                    Text(o.map { "\(z.gewaehlteQuelle == .hand ? "Von Hand gesetzt" : Zieleditor.shared.quelleTitel(q: z.gewaehlteQuelle)), \(Format.shared.vor(ms: $0.zeitMs, jetztMs: jetzt))" } ?? "Noch kein Standort")
+                    Text(Zieleditor.shared.quelleText(stand: modell.stand, z: z, jetztMs: jetzt))
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 .padding(.vertical, 2)
@@ -352,6 +365,17 @@ struct Zielansicht: View {
             Section("Standort") {
                 Text("Noch kein Standort. Unter Bearbeiten die Anschrift wählen.").foregroundStyle(.secondary)
             }
+        }
+    }
+
+    /// Kacheln wie bisher: „Von Hand“ öffnet immer die Standortwahl, „Tracker“ schaltet auf den verbundenen Tracker
+    /// oder öffnet die Trackerwahl, „A-Position“ gilt sofort.
+    private func kachelTippen(_ z: Ziel, _ q: Standortquelle) {
+        switch q.name {
+        case "Hand": standortWahl = true
+        case "Tracker":
+            if let neu = Zieleditor.shared.trackerKachel(z: z) { _ = modell.lage.setzen(art: .ziel, id: id, daten: neu) } else { trackerWahl = true }
+        default: quelleSetzen(z, q.name)
         }
     }
 
@@ -392,11 +416,7 @@ struct Zielansicht: View {
             } header: {
                 Text("Unterwegs")
             } footer: {
-                if let b = Zieleditor.shared.aktuelleBindung(stand: modell.stand, zielId: id), b.art != .fuss {
-                    Text(b.art == .objekt ? "\(b.titel). Der Standort folgt dem Gebäude." : "\(b.titel). Der Standort folgt dem Fahrzeug.")
-                } else if z.bindung?.art == .oepnv {
-                    Text("Im ÖPNV. Der Standort folgt dem Fahrzeug.")
-                }
+                if let h = Zieleditor.shared.unterwegsHinweis(stand: modell.stand, z: z) { Text(h) }
             }
         }
     }
@@ -534,6 +554,9 @@ private struct ZielEditor: View {
     @State private var z: Ziel?
     @State private var loeschen = false
     @State private var beziehungNeu = false
+    @State private var standortWahl = false
+    @State private var sucheAnschrift = false
+    @State private var ortFehler: String?
 
     var body: some View {
         let stand = modell.stand
@@ -672,6 +695,11 @@ private struct ZielEditor: View {
             } message: {
                 Text("„\(v.data.anzeigename)“ wird für alle entfernt.")
             }
+            .sheet(isPresented: $standortWahl) {
+                Standortwahl(titel: "Standort wählen", anfang: aktuell.standort.map { GeoPunkt(lat: $0.lat, lon: $0.lon) }, zielId: id) { p in
+                    z = Zieleditor.shared.standortSetzen(z: z ?? v.data, p: p, jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000))
+                }
+            }
             .sheet(isPresented: $beziehungNeu) {
                 BeziehungAnlegen(id: id)
             }
@@ -712,63 +740,81 @@ private struct ZielEditor: View {
         }
     }
 
-    /// Standort wie bisher: was gilt (Tracker, von Hand gesetzt) mit kleiner Karte, darunter „Standort ändern“.
+    /// Standort wie bisher: was gilt (Tracker, von Hand gesetzt) mit kleiner Karte, darunter „Standort ändern“ mit
+    /// Karte/Adresse, Anschrift, eigenem Standort, GPS-Tracker und Entfernen.
     @ViewBuilder private func standortAbschnitt(stand: LageStand, v: Versioniert<Ziel>, aktuell: Ziel, jetzt: Int64) -> some View {
         Section {
-            let trackerName = aktuell.trackerId.flatMap { stand.tracker[$0]?.data.name }
-            if aktuell.gewaehlteQuelle == .tracker, let trackerName {
-                LabeledContent { Text("live") } label: { Label("Tracker \(trackerName)", systemImage: "antenna.radiowaves.left.and.right") }
+            let tracker = aktuell.trackerId.flatMap { stand.tracker[$0]?.data }
+            if let tracker {
+                LabeledContent { Text("live") } label: { Label("Tracker \(Trackeranzeige.shared.titel(t: tracker))", systemImage: "antenna.radiowaves.left.and.right") }
             }
-            let o = stand.ortung(ziel: v, jetztMs: jetzt, tiefe: 0)
             if let s = aktuell.standort {
                 LabeledContent { Text(Format.shared.vor(ms: s.ts, jetztMs: jetzt)) } label: { Label("Von Hand gesetzt", systemImage: "mappin") }
-            }
-            if let p = o?.punkt {
-                let c = CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon)
+                let c = CLLocationCoordinate2D(latitude: s.lat, longitude: s.lon)
                 Map(initialPosition: .camera(MapCamera(centerCoordinate: c, distance: 700)), interactionModes: []) {
                     Marker("", systemImage: aktuell.art == .person ? "person.fill" : (aktuell.art == .fahrzeug ? "car.fill" : "house.fill"), coordinate: c)
                         .tint(Color(hex: Farben.shared.ZIELE))
                 }
-                .id("\(p.lat),\(p.lon)")
+                .id("\(s.lat),\(s.lon)")
                 .frame(height: 130)
                 .clipShape(.rect(cornerRadius: 12))
                 .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
                 .onTapGesture(perform: aufKarte)
-            } else {
+            }
+            if tracker == nil, aktuell.standort == nil {
                 Label("Kein Standort, das Ziel erscheint noch nicht auf der Karte.", systemImage: "mappin.slash").foregroundStyle(.secondary)
             }
+            if let ortFehler {
+                Label(ortFehler, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            }
             Menu {
-                if let standortSetzen { Button("Auf der Karte wählen …", systemImage: "map", action: standortSetzen) }
+                Button("Auf der Karte oder per Adresse wählen …", systemImage: "map") { standortWahl = true }
+                if !aktuell.anschrift.trimmingCharacters(in: .whitespaces).isEmpty {
+                    Button("Anschrift als Standort", systemImage: "house") { Task { await anschriftAlsStandort(aktuell, jetzt: jetzt) } }
+                }
                 if let mein = modell.standort.aktuell {
                     Button("Mein Standort", systemImage: "location.fill") {
                         z = Zieleditor.shared.standortSetzen(z: aktuell, p: GeoPunkt(lat: mein.coordinate.latitude, lon: mein.coordinate.longitude), jetztMs: jetzt)
                     }
                 }
-                let quellen = Zieleditor.shared.quellen(z: aktuell)
-                if quellen.count > 1 {
-                    Picker(selection: Binding(get: { aktuell.gewaehlteQuelle.name }, set: { name in
-                        guard let q = quellen.first(where: { $0.name == name }) else { return }
-                        z = Zieleditor.shared.mitQuelle(z: aktuell, quelle: q, trackerId: aktuell.trackerId ?? stand.tracker.keys.first)
-                    })) {
-                        ForEach(quellen, id: \.name) { q in Text(Zieleditor.shared.quelleTitel(q: q)).tag(q.name) }
-                    } label: { Label("Standortquelle", systemImage: "dot.radiowaves.left.and.right") }
-                    .pickerStyle(.menu)
-                }
-                if aktuell.gewaehlteQuelle == .tracker, !stand.tracker.isEmpty {
-                    Picker(selection: Binding(get: { aktuell.trackerId ?? "" }, set: { t in
-                        z = Zieleditor.shared.mitQuelle(z: aktuell, quelle: .tracker, trackerId: t)
-                    })) {
-                        ForEach(stand.tracker.values.sorted { $0.data.name < $1.data.name }, id: \.id) { t in Text(t.data.name).tag(t.id) }
+                if Zieleditor.shared.quellen(z: aktuell).count > 1 {
+                    Picker(selection: Binding(get: { aktuell.trackerId }, set: { t in z = Zieleditor.shared.mitTracker(z: aktuell, trackerId: t) })) {
+                        Text("Kein Tracker").tag(String?.none)
+                        ForEach(stand.tracker.values.sorted { $0.data.name < $1.data.name }, id: \.id) { t in
+                            Text(Trackeranzeige.shared.titel(t: t.data)).tag(String?.some(t.id))
+                        }
                     } label: { Label("GPS-Tracker", systemImage: "antenna.radiowaves.left.and.right") }
                     .pickerStyle(.menu)
                 }
+                if aktuell.standort != nil {
+                    Divider()
+                    Button("Von Hand gesetzten Standort entfernen", systemImage: "trash", role: .destructive) { z = Zieleditor.shared.ohneStandort(z: aktuell) }
+                }
             } label: {
-                Label(o == nil ? "Standort festlegen" : "Standort ändern", systemImage: "mappin.and.ellipse")
+                HStack {
+                    Label(aktuell.standort == nil && aktuell.trackerId == nil ? "Standort festlegen" : "Standort ändern", systemImage: "mappin.and.ellipse")
+                    Spacer()
+                    if sucheAnschrift { ProgressView() }
+                }
             }
         } header: {
             Text("Standort")
         } footer: {
             Text("Mit Tracker erscheint das Ziel live auf der Karte; der von Hand gesetzte Standort tritt dann zurück. Tracker werden unter Mehr, Tracker verwaltet.")
+        }
+    }
+
+    /// „Anschrift als Standort“: die Anschrift über die Ortssuche auflösen und den ersten Treffer setzen.
+    private func anschriftAlsStandort(_ aktuell: Ziel, jetzt: Int64) async {
+        guard let api = modell.api else { return }
+        sucheAnschrift = true
+        defer { sucheAnschrift = false }
+        let nahe = modell.standort.aktuell.map { GeoPunkt(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude) }
+        if let t = (try? await api.suche(text: aktuell.anschrift, nahe: nahe))?.first {
+            ortFehler = nil
+            z = Zieleditor.shared.standortSetzen(z: z ?? aktuell, p: t.punkt, jetztMs: jetzt)
+        } else {
+            ortFehler = "Anschrift nicht gefunden."
         }
     }
 

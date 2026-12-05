@@ -1,5 +1,6 @@
 package de.nglab.sentinel.kern.lage
 
+import de.nglab.sentinel.kern.format.Format
 import de.nglab.sentinel.kern.modell.Beziehung
 import de.nglab.sentinel.kern.modell.BeziehungsStatus
 import de.nglab.sentinel.kern.modell.Bindung
@@ -226,6 +227,43 @@ object Zieleditor {
 
     // Standort von Hand an einem Punkt (Platzierung, Suche)
     fun standortSetzen(z: Ziel, p: GeoPunkt, jetztMs: Long): Ziel = z.copy(quelle = Standortquelle.Hand, standort = ZeitPunkt(p.lat, p.lon, jetztMs))
+
+    /** Tracker verbinden (Quelle Tracker) bzw. lösen (`null`, Quelle von Hand), wie bisher. */
+    fun mitTracker(z: Ziel, trackerId: String?): Ziel = z.copy(trackerId = trackerId, quelle = if (trackerId == null) Standortquelle.Hand else Standortquelle.Tracker)
+
+    /** Von Hand gesetzten Standort entfernen. */
+    fun ohneStandort(z: Ziel): Ziel = z.copy(standort = null)
+
+    /**
+     * Was bei der Standortquelle gerade gilt (klein unter den drei Kacheln), wie bisher: „Folgt der A-Position (P 35/24)“,
+     * „Tracker 1, vor 3 Min.“ bzw. „…, noch keine Position“, „Von Hand gesetzt, vor 5 Min.“ oder „Noch kein Standort“.
+     */
+    fun quelleText(stand: LageStand, z: Ziel, jetztMs: Long): String = when (z.gewaehlteQuelle) {
+        Standortquelle.APosition -> "Folgt der A-Position (${stand.aHalter?.let { stand.beschriftung(it.data) } ?: "frei"})"
+        Standortquelle.Tracker -> {
+            val name = z.trackerId?.let { stand.tracker[it]?.data?.name } ?: "Tracker"
+            name + (z.trackerId?.let { stand.trackerPositionen[it] }?.let { ", ${Format.vor(it.ts, jetztMs)}" } ?: ", noch keine Position")
+        }
+        Standortquelle.Hand -> z.standort?.let { "Von Hand gesetzt, ${Format.vor(it.ts, jetztMs)}" } ?: "Noch kein Standort"
+    }
+
+    /** Kachel „Tracker“: nicht aktiv und schon ein Tracker verbunden → umschalten; sonst Auswahl öffnen (`null`). */
+    fun trackerKachel(z: Ziel): Ziel? = if (z.gewaehlteQuelle != Standortquelle.Tracker && z.trackerId != null) z.copy(quelle = Standortquelle.Tracker) else null
+
+    /** Hinweis unter „Unterwegs“ wie bisher: worin die Person sitzt und woher der Standort kommt. */
+    fun unterwegsHinweis(stand: LageStand, z: Ziel): String? {
+        val b = z.bindung ?: return null
+        if (b.art == BindungsArt.Fuss) return null
+        val id = b.zielId ?: return if (b.art == BindungsArt.Fahrzeug) "Sitzt in einem anderen, nicht angelegten Fahrzeug. Der Standort kommt aus der Standortquelle." else null
+        val worin = stand.ziele[id]?.data?.anzeigename
+            ?: stand.markierungen[id]?.data?.let { m -> listOfNotNull(m.linie?.ref, m.linie?.let { "Richtung ${it.richtung}" }).joinToString(" ") }
+            ?: return null
+        return if (b.art == BindungsArt.Objekt) "Im Gebäude: $worin. Der Standort folgt dem Gebäude." else "Sitzt in: $worin. Der Standort folgt dem Fahrzeug."
+    }
+
+    /** Tracker zur Auswahl, wie bisher mit letzter Position. */
+    fun trackerZeile(stand: LageStand, trackerId: String, jetztMs: Long): String =
+        stand.trackerPositionen[trackerId]?.let { "Letzte Position ${Format.vor(it.ts, jetztMs)}" } ?: "Noch keine Position"
 }
 
 data class Bindungsziel(val art: BindungsArt, val zielId: String?, val titel: String) {

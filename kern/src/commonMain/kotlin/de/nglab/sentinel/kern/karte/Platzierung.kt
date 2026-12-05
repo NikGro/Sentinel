@@ -176,7 +176,7 @@ data class Platzierung(val zweck: Zweck, val punkte: List<GeoPunkt> = emptyList(
         // Wie bisher bleibt der Hinweis gleich; nach dem Tippen kommt nur „Übernehmen“ dazu (anderer Ort: neu tippen).
         else "${z.was.titel}: Ort antippen"
         is Zweck.Verschieben -> if (punkte.isEmpty()) "Neuen Ort antippen" else "Neuen Ort bestätigen"
-        is Zweck.ZielOrt -> if (punkte.isEmpty()) "Standort des Ziels antippen" else "Standort bestätigen"
+        is Zweck.ZielOrt -> if (punkte.isEmpty()) "Ort antippen" else "Antippen verschiebt den Ort"
     }
 
     /** Tipp auf die Karte: Mehrpunkt hängt an, sonst ersetzt der Tipp die Vorschau. */
