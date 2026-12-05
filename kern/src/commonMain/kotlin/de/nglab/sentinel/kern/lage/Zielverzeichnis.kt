@@ -57,6 +57,44 @@ object Zielverzeichnis {
         return liste
     }
 
+    /** Gruppen oben wie bisher (eine Zeile je Gruppe, öffnet die Gruppe), nach Name gefiltert. */
+    fun gruppen(stand: LageStand, suche: String = ""): List<Versioniert<Zielgruppe>> {
+        val q = Sortierung.text(suche).trim()
+        return stand.zielgruppenSortiert.filter { q.isEmpty() || q in Sortierung.text(it.data.name) }
+    }
+
+    /** Ist das Ziel in einer (noch bestehenden) Gruppe? */
+    fun istGruppiert(stand: LageStand, z: Versioniert<Ziel>): Boolean = z.data.gruppeId?.let { stand.zielgruppen[it] != null } ?: false
+
+    /**
+     * Abschnitte nach Art wie bisher (Zielfahrzeuge, Zielpersonen, Zielobjekte): in der Hauptansicht die Ziele ohne
+     * Gruppe (alle drei Abschnitte, auch leer), in einer Gruppe nur die belegten.
+     */
+    fun artAbschnitte(stand: LageStand, gruppeId: String?, suche: String = ""): List<Zielabschnitt> {
+        val ziele = stand.zieleSortiert.filter {
+            trifft(it.data, suche) && if (gruppeId == null) !istGruppiert(stand, it) else it.data.gruppeId == gruppeId
+        }
+        return arten.mapNotNull { (art, titel, leer) ->
+            val drin = ziele.filter { it.data.art == art }
+            if (gruppeId != null && drin.isEmpty()) null
+            else Zielabschnitt(gruppeId, titel, null, drin, art, if (suche.isBlank()) leer else "Kein Treffer.")
+        }
+    }
+
+    /** Ziele der Ansicht (für „Alle auswählen“). */
+    fun sichtbare(stand: LageStand, gruppeId: String?): List<String> = artAbschnitte(stand, gruppeId).flatMap { a -> a.ziele.map { it.id } }
+
+    fun anzahlText(stand: LageStand, gruppeId: String): String {
+        val n = stand.ziele.values.count { it.data.gruppeId == gruppeId }
+        return if (n == 1) "1 Ziel" else "$n Ziele"
+    }
+
+    fun auswahlText(n: Int): String = if (n == 1) "1 Ziel ausgewählt" else "$n Ziele ausgewählt"
+
+    const val GRUPPE_LEER = "Noch leer. In der Hauptansicht Ziele gedrückt halten, auswählen und über „…“ zur Gruppe hinzufügen."
+    const val GRUPPE_KARTE = "Blendet alle Ziele der Gruppe aus und ein; die Schalter der einzelnen Ziele bleiben, wie sie sind."
+    const val AUFLOESEN_TEXT = "Die Ziele bleiben erhalten und stehen wieder in der Hauptansicht."
+
     /** Zweite Zeile in der Liste: Alter einer Person, Kennzeichen eines Fahrzeugs, sonst die Anschrift. */
     fun unterzeile(z: Ziel, jahr: Int, monat: Int, tag: Int): String = when (z.art) {
         Zielart.Person -> Zieleditor.alter(z.geburtsdatum, jahr, monat, tag)?.let { "$it Jahre" } ?: z.anschrift
@@ -86,6 +124,16 @@ object Zielgruppen {
     fun neu(name: String, farbe: String = farben.first()): Zielgruppe = Zielgruppe(name = name.trim().take(60), farbe = farbe)
 
     fun aendern(g: Zielgruppe, name: String, farbe: String): Zielgruppe = g.copy(name = name.trim().take(60), farbe = farbe)
+
+    /** Symbole zur Auswahl für Gruppen (wie bisher). */
+    val symbole: List<String> = listOf(
+        "folder.fill", "briefcase.fill", "person.3.fill", "car.2.fill", "house.fill", "building.2.fill",
+        "star.fill", "flag.fill", "exclamationmark.triangle.fill", "eye.fill", "magnifyingglass", "shield.fill",
+        "bolt.fill", "leaf.fill", "tag.fill", "mappin.and.ellipse",
+    )
+
+    fun mit(g: Zielgruppe, name: String, farbe: String, symbol: String): Zielgruppe =
+        g.copy(name = name.trim().take(60), farbe = farbe, symbol = symbol.ifBlank { "folder.fill" })
 
     fun gueltig(name: String): Boolean = name.isNotBlank()
 

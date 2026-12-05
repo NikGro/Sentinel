@@ -104,3 +104,15 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | I1 | Standortverlauf | Abschnitt „Standortverlauf“: Von, Bis bzw. „jetzt (läuft mit)“, Spuren, „Im Verlauf öffnen“ | fehlte | iOS behoben (Kern: `Kurzinfo.verlauf`, `Verlaufsfenster.ausMarkierung`) |
 | I2 | Fotos und Dateien | zum Ansehen unter dem Inhalt | fehlte | iOS behoben |
 | I3 | Kopf, Sichtung, Umkreis, Tracker, Löscht sich, Alarm, Fahrt, Notiz, Gesperrt, Zuletzt geändert | wie bisher | gleich | gleich |
+
+## Ziele-Tab (TargetListScreen, TargetGroupScreen, TargetGroupEditor)
+
+| # | Element | Soll (alt) | Neu vorher | Stand |
+|---|---|---|---|---|
+| Z1 | Gruppen | Abschnitt „Gruppen“ (Ordner) oben, je Gruppe eine Zeile: Symbol auf Farbe (44), Name, „3 Ziele“, Kartenschalter, ausgeblendet blasser; Antippen öffnet die Gruppe | Gruppen als Abschnitte mit Stift | iOS behoben |
+| Z2 | Gruppenseite | „Gruppe auf der Karte“ mit Fußzeile, Ziele nach Art, Plus (Ziel in dieser Gruppe anlegen), „…“ mit „Gruppe bearbeiten“/„Gruppe auflösen“ (Rückfrage) | fehlte | iOS behoben |
+| Z3 | Abschnitte | Zielfahrzeuge, Zielpersonen, Zielobjekte (ohne Gruppe), leer „Keine Zielpersonen.“, Suche „Kein Treffer.“ | nach Gruppen | iOS behoben |
+| Z4 | Zeile | Bild/Symbol 44, Name, „40 Jahre“, zweite Zeile (Kennzeichen monospaced bzw. Fahrzeug), Kartenschalter, Pfeil | 40, Unterzeile anders | iOS behoben |
+| Z5 | Auswahl | gedrückt halten; Zeile „2 Ziele ausgewählt“ mit blauen Kapseln „Optionen“ (Alle auswählen, Zur Gruppe hinzufügen ▸ Gruppen mit Symbol / Neue Gruppe …, Aus Gruppe entfernen, Fertig) und „Fertig“; Häkchenkreise | Bearbeitungsmodus der Liste | iOS behoben |
+| Z6 | Löschen | Wischen „Löschen“ | fehlte | iOS behoben |
+| Z7 | Gruppen-Editor | „Name, z. B. Verfahren Nord“, Farbe (Palette), Symbol (16 im Raster), „Neue Gruppe“/„Gruppe bearbeiten“, Sichern | Name, 8 Farben, Löschen | iOS behoben |

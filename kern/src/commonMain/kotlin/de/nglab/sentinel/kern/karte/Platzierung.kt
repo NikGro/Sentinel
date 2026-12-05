@@ -25,7 +25,10 @@ sealed interface Anlegbar {
         override val symbol: Symbol get() = Formen.symbol(form)
     }
 
-    data class NeuesZiel(val art: Zielart) : Anlegbar {
+    /** Neues Ziel; aus der Seite einer Gruppe gleich in dieser Gruppe. */
+    data class NeuesZiel(val art: Zielart, val gruppeId: String?) : Anlegbar {
+        constructor(art: Zielart) : this(art, null)
+
         override val titel: String get() = when (art) {
             Zielart.Person -> "Zielperson"
             Zielart.Fahrzeug -> "Zielfahrzeug"
@@ -236,7 +239,7 @@ data class Platzierung(val zweck: Zweck, val punkte: List<GeoPunkt> = emptyList(
             is Zweck.Anlegen -> when (val was = z.was) {
                 is Anlegbar.NeueForm -> Ergebnis.NeueMarkierung(Formen.entwurf(was.form, punkte, ebene, jetztMs))
                 is Anlegbar.NeuesZiel -> Ergebnis.NeuesZiel(
-                    Ziel(art = was.art, quelle = Standortquelle.Hand, standort = ZeitPunkt(punkte[0].lat, punkte[0].lon, jetztMs)),
+                    Ziel(art = was.art, quelle = Standortquelle.Hand, standort = ZeitPunkt(punkte[0].lat, punkte[0].lon, jetztMs), gruppeId = was.gruppeId),
                 )
                 Anlegbar.Standortspur, Anlegbar.Standortverlauf, Anlegbar.OepnvStrecke -> null
             }

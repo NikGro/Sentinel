@@ -2,8 +2,9 @@ import MapKit
 import SentinelKern
 import SwiftUI
 
-/// Ziele-Tab: Suche, nach Gruppen geordnet, Antippen öffnet die Zielansicht. „Auswählen“ ordnet mehrere Ziele einer
-/// Gruppe zu; Gruppen lassen sich anlegen, umbenennen, umfärben und löschen (gleich wie auf Android).
+/// Ziele-Tab wie bisher: Gruppen als je eine Zeile oben (öffnen eine eigene Seite), darunter Zielfahrzeuge,
+/// Zielpersonen und Zielobjekte ohne Gruppe. Gedrückt halten startet die Auswahl (Optionen: alle auswählen, zur Gruppe
+/// hinzufügen, aus der Gruppe entfernen), Wischen löscht ein Ziel.
 struct Zielliste: View {
     @Environment(AppModell.self) private var modell
     let aufKarte: (KartenObjekt) -> Void
@@ -13,151 +14,343 @@ struct Zielliste: View {
     /// Zielperson auf der ÖPNV-Karte in ein Fahrzeug einsteigen lassen.
     var oepnvEinsteigen: (String) -> Void = { _ in }
     @State private var suche = ""
-    @State private var auswahl = Set<String>()
-    @State private var bearbeitungsmodus: EditMode = .inactive
+    @State private var auswahl = Zielauswahl()
     @State private var gruppe: GruppenBearbeitung?
     @State private var pfad = NavigationPath()
 
     var body: some View {
         let stand = modell.stand
-        let abschnitte = Zielverzeichnis.shared.abschnitte(stand: stand, suche: suche)
         NavigationStack(path: $pfad) {
-            List(selection: bearbeitungsmodus.isEditing ? $auswahl : nil) {
-                ForEach(Array(abschnitte.enumerated()), id: \.offset) { _, a in
+            List {
+                if auswahl.aktiv {
+                    AuswahlZeile(auswahl: auswahl, sichtbar: Zielverzeichnis.shared.sichtbare(stand: stand, gruppeId: nil), gruppe: $gruppe)
+                }
+                let gruppen = Zielverzeichnis.shared.gruppen(stand: stand, suche: suche)
+                if !gruppen.isEmpty, !auswahl.aktiv {
                     Section {
-                        if a.ziele.isEmpty { Text(a.leer).foregroundStyle(.secondary) }
-                        ForEach(a.ziele, id: \.id) { z in zeile(z.id) }
+                        ForEach(gruppen, id: \.id) { g in GruppenZeile(id: g.id) }
                     } header: {
-                        HStack {
-                            if let art = a.art {
-                                Label(a.titel, systemImage: art == .person ? "person.fill" : (art == .fahrzeug ? "car.fill" : "house.fill"))
-                            } else if let farbe = a.farbe {
-                                Label { Text(a.titel) } icon: { Circle().fill(Color(hex: farbe)).frame(width: 10, height: 10) }
-                            } else {
-                                Text(a.titel)
-                            }
-                            Spacer()
-                            if let gid = a.gruppeId, let g = stand.zielgruppen[gid] {
-                                Button("Bearbeiten", systemImage: "pencil") { gruppe = GruppenBearbeitung(id: gid, gruppe: g.data) }
-                                    .labelStyle(.iconOnly)
-                            }
-                        }
+                        Label("Gruppen", systemImage: "folder")
                     }
                 }
+                ZielAbschnitte(gruppeId: nil, suche: suche, auswahl: auswahl) { pfad.append($0) }
             }
-            .environment(\.editMode, $bearbeitungsmodus)
-            // Wie bisher: Kopf mit Titel und Plus in einer Zeile, Suchfeld darunter; im Auswahlmodus die Navigationsleiste.
-            .contentMargins(.top, bearbeitungsmodus.isEditing ? 0 : 20, for: .scrollContent)
-            .toolbar(bearbeitungsmodus.isEditing ? .visible : .hidden, for: .navigationBar)
+            .navigationTitle("Ziele")
+            // Erster Eintrag unterhalb des Verlaufs der Kopfzeile.
+            .contentMargins(.top, 20, for: .scrollContent)
+            .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .top, spacing: 0) {
-                if !bearbeitungsmodus.isEditing {
-                    Tabkopf(titel: "Ziele", suche: $suche, hinweis: "Name, Kennzeichen, Anschrift") {
-                        Menu {
-                            ForEach(AnlegbarCompanion.shared.ziele.indices, id: \.self) { i in
-                                let z = AnlegbarCompanion.shared.ziele[i]
-                                Button(z.titel, systemImage: z.symbol.sf) { anlegen(z) }
-                            }
-                            Divider()
-                            Button("Gruppe", systemImage: "folder.badge.plus") { neueGruppe() }
-                        } label: {
-                            Label("Ziel anlegen", systemImage: "plus")
+                Tabkopf(titel: "Ziele", suche: $suche, hinweis: "Name, Kennzeichen, Anschrift") {
+                    Menu {
+                        ForEach(AnlegbarCompanion.shared.ziele.indices, id: \.self) { i in
+                            let z = AnlegbarCompanion.shared.ziele[i]
+                            Button(z.titel, systemImage: z.symbol.sf) { anlegen(z) }
                         }
-                    }
-                }
-            }
-            .overlay {
-                if stand.ziele.isEmpty {
-                    ContentUnavailableView("Noch keine Ziele", systemImage: "person.crop.rectangle.stack", description: Text("Über „+“ auf der Karte anlegen."))
-                } else if abschnitte.isEmpty {
-                    ContentUnavailableView.search(text: suche)
-                }
-            }
-            .navigationTitle(bearbeitungsmodus.isEditing ? "\(auswahl.count) ausgewählt" : "Ziele")
-            .toolbar {
-                if bearbeitungsmodus.isEditing {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Fertig") { auswahl = []; bearbeitungsmodus = .inactive }
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Menu("Zur Gruppe") {
-                            ForEach(stand.zielgruppenSortiert, id: \.id) { g in
-                                Button(g.data.name) { zuordnen(g.id) }
-                            }
-                            Button("Neue Gruppe …", systemImage: "plus") { neueGruppe() }
-                            Button("Aus der Gruppe nehmen", systemImage: "minus.circle") { zuordnen(nil) }
-                        }
-                        .disabled(auswahl.isEmpty)
+                        Divider()
+                        Button("Gruppe", systemImage: "folder.badge.plus") { gruppe = GruppenBearbeitung(id: nil, gruppe: Zielgruppe(name: "", symbol: "folder.fill", farbe: "#0A84FF")) }
+                    } label: {
+                        Label("Ziel anlegen", systemImage: "plus")
                     }
                 }
             }
             .navigationDestination(for: String.self) { id in
                 Zielansicht(id: id, aufKarte: { aufKarte(KartenObjekt(art: .ziel, id: id)) }, hinfuehren: { hinfuehren(id) }, oepnvEinsteigen: { oepnvEinsteigen(id) })
             }
-            .sheet(item: $gruppe) { b in
-                GruppeBearbeiten(bearbeitung: b) { neueId in
-                    if b.id == nil, !auswahl.isEmpty { zuordnen(neueId) }
-                }
+            .navigationDestination(for: GruppenWeg.self) { w in
+                GruppenSeite(gruppeId: w.id, auswahl: auswahl, anlegen: anlegen) { pfad.append($0) }
+            }
+            .sheet(item: $gruppe) { b in GruppeBearbeiten(bearbeitung: b) { auswahl.ende() } }
+        }
+    }
+}
+
+struct GruppenWeg: Hashable { let id: String }
+
+/// Auswahlmodus im Ziele-Tab.
+@MainActor
+@Observable
+final class Zielauswahl {
+    private(set) var aktiv = false
+    private(set) var ids: Set<String> = []
+
+    func beginnen(_ id: String) { aktiv = true; ids = [id] }
+    func umschalten(_ id: String) { if ids.contains(id) { ids.remove(id) } else { ids.insert(id) } }
+    func alle(_ liste: [String]) { ids = Set(liste) }
+    func ende() { aktiv = false; ids = [] }
+}
+
+/// Abschnitte nach Art: ungruppierte Ziele (`gruppeId == nil`) oder die einer Gruppe.
+private struct ZielAbschnitte: View {
+    @Environment(AppModell.self) private var modell
+    let gruppeId: String?
+    let suche: String
+    let auswahl: Zielauswahl
+    let oeffnen: (String) -> Void
+
+    var body: some View {
+        let abschnitte = Zielverzeichnis.shared.artAbschnitte(stand: modell.stand, gruppeId: gruppeId, suche: suche)
+        ForEach(abschnitte.indices, id: \.self) { i in
+            let a = abschnitte[i]
+            Section {
+                if a.ziele.isEmpty { Text(a.leer).foregroundStyle(.secondary) }
+                ForEach(a.ziele, id: \.id) { z in ZielAuswahlZeile(id: z.id, auswahl: auswahl, oeffnen: oeffnen) }
+            } header: {
+                Label(a.titel, systemImage: Self.symbol(a.art))
             }
         }
-    }
-
-    private func neueGruppe() {
-        gruppe = GruppenBearbeitung(id: nil, gruppe: Zielgruppen.shared.neu(name: "", farbe: Zielgruppen.shared.vorschlag(stand: modell.stand)))
-    }
-
-    private func zuordnen(_ gruppeId: String?) {
-        for paar in Zielverzeichnis.shared.zuordnen(stand: modell.stand, ids: Array(auswahl), gruppeId: gruppeId) {
-            if let id = paar.first as? String, let z = paar.second { _ = modell.lage.setzen(art: .ziel, id: id, daten: z) }
+        if gruppeId != nil, abschnitte.isEmpty {
+            Section { Text(Zielverzeichnis.shared.GRUPPE_LEER).foregroundStyle(.secondary) }
         }
-        auswahl = []
-        bearbeitungsmodus = .inactive
     }
 
-    @ViewBuilder
-    private func zeile(_ id: String) -> some View {
+    static func symbol(_ art: Zielart?) -> String {
+        switch art {
+        case .person: "person.fill"
+        case .fahrzeug: "car.fill"
+        default: "house.fill"
+        }
+    }
+}
+
+/// Zeile eines Ziels: Tippen öffnet die Ansicht, gedrückt halten startet die Auswahl; im Auswahlmodus schaltet Tippen
+/// das Häkchen. Kartenschalter und Pfeil rechts, Wischen löscht.
+private struct ZielAuswahlZeile: View {
+    @Environment(AppModell.self) private var modell
+    let id: String
+    let auswahl: Zielauswahl
+    let oeffnen: (String) -> Void
+
+    var body: some View {
         let stand = modell.stand
-        if let z = stand.ziele[id], let info = Kurzinfo.companion.fuer(stand: stand, objekt: KartenObjekt(art: .ziel, id: id), jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000), ich: nil) {
-            let heute = Calendar.current.dateComponents([.year, .month, .day], from: .now)
-            let unter = Zielverzeichnis.shared.unterzeile(z: z.data, jahr: Int32(heute.year ?? 2026), monat: Int32(heute.month ?? 1), tag: Int32(heute.day ?? 1))
+        let gewaehlt = auswahl.ids.contains(id)
+        if let z = stand.ziele[id] {
             HStack(spacing: 12) {
-                Group {
-                    if let foto = Anhaenge.shared.titelfoto(z: z.data) {
-                        ServerBild(blobId: foto)
-                    } else {
-                        Image(systemName: info.symbol.sf)
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(Color(hex: info.farbe))
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .background(Color(hex: info.farbe).opacity(0.18))
-                    }
+                if auswahl.aktiv {
+                    Image(systemName: gewaehlt ? "checkmark.circle.fill" : "circle")
+                        .font(.title3)
+                        .foregroundStyle(gewaehlt ? Color.accentColor : Color.secondary)
                 }
-                .frame(width: 40, height: 40)
-                .clipShape(.rect(cornerRadius: 10))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(info.titel).font(.headline)
-                    if !unter.isEmpty { Text(unter).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
-                }
+                ZielZeile(ziel: z.data)
                 Spacer(minLength: 0)
-                // Wie bisher: Kartenschalter direkt in der Zeile, dahinter der Pfeil.
-                if !bearbeitungsmodus.isEditing {
+                if !auswahl.aktiv {
                     Toggle("Auf der Karte", isOn: Binding(get: { stand.zielEingeblendet(id: id) }, set: { _ = modell.lage.zielEinblenden(zielId: id, sichtbar: $0) }))
                         .labelsHidden()
-                        .accessibilityLabel("\(info.titel) auf der Karte")
+                        .accessibilityLabel("\(z.data.anzeigename) auf der Karte")
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.tertiary)
                 }
             }
             .contentShape(.rect)
-            .onTapGesture { if !bearbeitungsmodus.isEditing { pfad.append(id) } }
-            // Langer Druck startet wie bisher die Auswahl (Gruppe zuordnen).
-            .onLongPressGesture(minimumDuration: 0.3) {
-                if !bearbeitungsmodus.isEditing { auswahl = [id]; bearbeitungsmodus = .active }
+            .onTapGesture { if auswahl.aktiv { auswahl.umschalten(id) } else { oeffnen(id) } }
+            .onLongPressGesture(minimumDuration: 0.3) { if auswahl.aktiv { auswahl.umschalten(id) } else { auswahl.beginnen(id) } }
+            .sensoryFeedback(.impact(weight: .medium), trigger: auswahl.aktiv) { _, an in an }
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                if !auswahl.aktiv {
+                    Button("Löschen", systemImage: "trash", role: .destructive) { _ = modell.lage.loeschen(art: .ziel, id: id) }
+                }
             }
-            .sensoryFeedback(.impact(weight: .medium), trigger: bearbeitungsmodus.isEditing) { _, an in an }
-            .accessibilityAction(named: "Auswählen") { auswahl = [id]; bearbeitungsmodus = .active }
-            .tag(id)
-            .accessibilityIdentifier("Ziel \(info.titel)")
+            .accessibilityAddTraits(auswahl.aktiv ? (gewaehlt ? [.isButton, .isSelected] : .isButton) : .isButton)
+            .accessibilityAction(named: "Auswählen") { auswahl.beginnen(id) }
+            .accessibilityIdentifier("Ziel \(z.data.anzeigename)")
+        }
+    }
+}
+
+/// Ziel in Listen wie bisher: Bild (oder Symbol auf Zielfarbe) 44, Name, Alter, zweite Zeile (Kennzeichen bzw. Fahrzeug).
+struct ZielZeile: View {
+    let ziel: Ziel
+
+    var body: some View {
+        let heute = Calendar.current.dateComponents([.year, .month, .day], from: .now)
+        let alter = Zieleditor.shared.alter(geburtsdatum: ziel.geburtsdatum, jahr: Int32(heute.year ?? 2026), monat: Int32(heute.month ?? 1), tag: Int32(heute.day ?? 1))
+        let ziele = Color(hex: Farben.shared.ZIELE)
+        HStack(spacing: 12) {
+            Group {
+                if let foto = Anhaenge.shared.titelfoto(z: ziel) {
+                    ServerBild(blobId: foto)
+                } else {
+                    ZStack {
+                        ziele.opacity(0.2)
+                        Image(systemName: ZielAbschnitte.symbol(ziel.art)).foregroundStyle(ziele)
+                    }
+                }
+            }
+            .frame(width: 44, height: 44)
+            .clipShape(.rect(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(ziel.anzeigename).font(.headline)
+                if let alter, ziel.art == .person { Text("\(alter.intValue) Jahre").font(.subheadline).foregroundStyle(.secondary) }
+                if let zweite = ziel.zweiteZeile {
+                    Text(zweite)
+                        .font(ziel.art == .fahrzeug ? .subheadline : .caption.monospaced().weight(.semibold))
+                        .foregroundStyle(ziel.art == .fahrzeug ? Color.secondary : Color.primary)
+                        .lineLimit(1)
+                }
+            }
+        }
+    }
+}
+
+/// Zeile einer Gruppe: Symbol in ihrer Farbe, Name, Anzahl, Kartenschalter; Antippen öffnet die Gruppe.
+private struct GruppenZeile: View {
+    @Environment(AppModell.self) private var modell
+    let id: String
+
+    var body: some View {
+        let stand = modell.stand
+        if let g = stand.zielgruppen[id] {
+            let an = stand.gruppeEingeblendet(id: id)
+            HStack(spacing: 12) {
+                NavigationLink(value: GruppenWeg(id: id)) {
+                    HStack(spacing: 12) {
+                        Image(systemName: g.data.symbol)
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 44, height: 44)
+                            .background(Color(hex: g.data.farbe), in: .rect(cornerRadius: 10))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(g.data.name).font(.headline)
+                            Text(Zielverzeichnis.shared.anzahlText(stand: stand, gruppeId: id)).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                Toggle("Gruppe auf der Karte", isOn: Binding(get: { an }, set: { _ = modell.lage.gruppeEinblenden(gruppeId: id, sichtbar: $0) }))
+                    .labelsHidden()
+                    .accessibilityLabel("Gruppe \(g.data.name) auf der Karte")
+            }
+            .opacity(an ? 1 : 0.6)
+        }
+    }
+}
+
+/// Eigene Seite einer Gruppe: Kartenschalter, Ziele nach Art; Plus legt ein Ziel an, „…“ bearbeitet oder löst auf.
+private struct GruppenSeite: View {
+    @Environment(AppModell.self) private var modell
+    @Environment(\.dismiss) private var zurueck
+    let gruppeId: String
+    let auswahl: Zielauswahl
+    let anlegen: (Anlegbar) -> Void
+    let oeffnen: (String) -> Void
+    @State private var gruppe: GruppenBearbeitung?
+    @State private var aufloesen = false
+
+    var body: some View {
+        let stand = modell.stand
+        if let g = stand.zielgruppen[gruppeId] {
+            List {
+                if auswahl.aktiv {
+                    AuswahlZeile(auswahl: auswahl, sichtbar: Zielverzeichnis.shared.sichtbare(stand: stand, gruppeId: gruppeId), gruppe: $gruppe)
+                }
+                Section {
+                    Toggle(isOn: Binding(get: { stand.gruppeEingeblendet(id: gruppeId) }, set: { _ = modell.lage.gruppeEinblenden(gruppeId: gruppeId, sichtbar: $0) })) {
+                        Label("Gruppe auf der Karte", systemImage: "map")
+                    }
+                } footer: {
+                    Text(Zielverzeichnis.shared.GRUPPE_KARTE)
+                }
+                ZielAbschnitte(gruppeId: gruppeId, suche: "", auswahl: auswahl, oeffnen: oeffnen)
+            }
+            .navigationTitle(g.data.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        ForEach(AnlegbarCompanion.shared.ziele.indices, id: \.self) { i in
+                            let z = AnlegbarCompanion.shared.ziele[i]
+                            if let n = z as? AnlegbarNeuesZiel {
+                                Button(z.titel, systemImage: z.symbol.sf) { anlegen(AnlegbarNeuesZiel(art: n.art, gruppeId: gruppeId)) }
+                            }
+                        }
+                    } label: {
+                        Label("Ziel anlegen", systemImage: "plus")
+                    }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button("Gruppe bearbeiten", systemImage: "pencil") { gruppe = GruppenBearbeitung(id: gruppeId, gruppe: g.data) }
+                        Button("Gruppe auflösen", systemImage: "folder.badge.minus", role: .destructive) { aufloesen = true }
+                    } label: {
+                        Label("Gruppe", systemImage: "ellipsis")
+                    }
+                }
+            }
+            .sheet(item: $gruppe) { b in GruppeBearbeiten(bearbeitung: b) { auswahl.ende() } }
+            .alert("Gruppe „\(g.data.name)“ auflösen?", isPresented: $aufloesen) {
+                Button("Abbrechen", role: .cancel) {}
+                Button("Auflösen", role: .destructive) {
+                    for paar in Zielverzeichnis.shared.gruppeLoesen(stand: modell.stand, gruppeId: gruppeId) {
+                        if let zid = paar.first as? String, let z = paar.second { _ = modell.lage.setzen(art: .ziel, id: zid, daten: z) }
+                    }
+                    _ = modell.lage.loeschen(art: .zielgruppe, id: gruppeId)
+                    zurueck()
+                }
+            } message: {
+                Text(Zielverzeichnis.shared.AUFLOESEN_TEXT)
+            }
+            .onDisappear { auswahl.ende() }
+        } else {
+            ContentUnavailableView("Gruppe wurde aufgelöst", systemImage: "folder")
+        }
+    }
+}
+
+/// Oben in der Liste: Anzahl ausgewählter Ziele, daneben „Optionen“ und „Fertig“ als blaue Kapseln.
+private struct AuswahlZeile: View {
+    @Environment(AppModell.self) private var modell
+    let auswahl: Zielauswahl
+    let sichtbar: [String]
+    @Binding var gruppe: GruppenBearbeitung?
+
+    var body: some View {
+        let stand = modell.stand
+        HStack(spacing: 10) {
+            Text(Zielverzeichnis.shared.auswahlText(n: Int32(auswahl.ids.count))).font(.subheadline.weight(.semibold))
+            Spacer()
+            Menu {
+                Button("Alle auswählen", systemImage: "checkmark.circle") { auswahl.alle(sichtbar) }
+                Menu {
+                    ForEach(stand.zielgruppenSortiert, id: \.id) { g in
+                        Button(g.data.name, systemImage: g.data.symbol) { zuordnen(g.id) }
+                    }
+                    Button("Neue Gruppe …", systemImage: "folder.badge.plus") {
+                        gruppe = GruppenBearbeitung(id: nil, gruppe: Zielgruppe(name: "", symbol: "folder.fill", farbe: "#0A84FF"), zuordnen: Array(auswahl.ids))
+                    }
+                } label: {
+                    Label("Zur Gruppe hinzufügen", systemImage: "folder.badge.plus")
+                }
+                .disabled(auswahl.ids.isEmpty)
+                if auswahl.ids.contains(where: { stand.ziele[$0]?.data.gruppeId != nil }) {
+                    Button("Aus Gruppe entfernen", systemImage: "folder.badge.minus") { zuordnen(nil) }
+                }
+                Divider()
+                Button("Fertig", systemImage: "checkmark") { auswahl.ende() }
+            } label: {
+                Kapsel(titel: "Optionen")
+            }
+            .buttonStyle(.plain)
+            Button { auswahl.ende() } label: { Kapsel(titel: "Fertig") }
+                .buttonStyle(.plain)
+        }
+    }
+
+    private func zuordnen(_ gruppeId: String?) {
+        for paar in Zielverzeichnis.shared.zuordnen(stand: modell.stand, ids: Array(auswahl.ids), gruppeId: gruppeId) {
+            if let id = paar.first as? String, let z = paar.second { _ = modell.lage.setzen(art: .ziel, id: id, daten: z) }
+        }
+        auswahl.ende()
+    }
+
+    private struct Kapsel: View {
+        let titel: String
+        var body: some View {
+            Text(titel)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .frame(height: 32)
+                .background(Color.accentColor, in: .capsule)
+                .contentShape(.capsule)
         }
     }
 }
@@ -165,43 +358,56 @@ struct Zielliste: View {
 struct GruppenBearbeitung: Identifiable {
     let id: String?
     let gruppe: Zielgruppe
+    /// Neue Gruppe: diese Ziele gleich hineinnehmen.
+    var zuordnen: [String] = []
 }
 
-/// Gruppe anlegen bzw. bearbeiten: Name, Farbe, Löschen (die Ziele bleiben, ohne Gruppe).
+/// Gruppe anlegen oder bearbeiten wie bisher: Name, Farbe und Symbol.
 private struct GruppeBearbeiten: View {
     @Environment(AppModell.self) private var modell
     @Environment(\.dismiss) private var schliessen
     let bearbeitung: GruppenBearbeitung
-    let angelegt: (String) -> Void
+    let gesichert: () -> Void
     @State private var name = ""
     @State private var farbe = ""
+    @State private var symbol = ""
 
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Name", text: $name)
+                Section {
+                    TextField("Name, z. B. Verfahren Nord", text: $name)
+                }
                 Section("Farbe") {
-                    HStack(spacing: 10) {
-                        ForEach(Zielgruppen.shared.farben, id: \.self) { f in
-                            Button { farbe = f } label: {
-                                Circle().fill(Color(hex: f)).frame(width: 30, height: 30)
-                                    .overlay { if f == farbe { Circle().strokeBorder(.primary, lineWidth: 3) } }
+                    HStack(spacing: 0) {
+                        ForEach(Farben.shared.palette.indices, id: \.self) { i in
+                            let e = Farben.shared.palette[i]
+                            let hex = (e.second as String?) ?? "#0A84FF"
+                            Button { farbe = hex } label: {
+                                Circle().fill(Color(hex: hex)).frame(width: 30, height: 30)
+                                    .overlay { if farbe.uppercased() == hex.uppercased() { Circle().stroke(.primary, lineWidth: 3).padding(-4) } }
+                                    .frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel(f == farbe ? "Farbe gewählt" : "Farbe")
+                            .accessibilityLabel((e.first as String?) ?? hex)
                         }
                     }
+                    .padding(.vertical, 4)
                 }
-                if let id = bearbeitung.id {
-                    Section {
-                        Button("Gruppe löschen", systemImage: "trash", role: .destructive) {
-                            for paar in Zielverzeichnis.shared.gruppeLoesen(stand: modell.stand, gruppeId: id) {
-                                if let zid = paar.first as? String, let z = paar.second { _ = modell.lage.setzen(art: .ziel, id: zid, daten: z) }
+                Section("Symbol") {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8), spacing: 12) {
+                        ForEach(Zielgruppen.shared.symbole, id: \.self) { s in
+                            Button { symbol = s } label: {
+                                Image(systemName: s)
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(symbol == s ? .white : .primary)
+                                    .frame(width: 36, height: 36)
+                                    .background(symbol == s ? Color(hex: farbe) : Color.secondary.opacity(0.14), in: .rect(cornerRadius: 9))
                             }
-                            _ = modell.lage.loeschen(art: .zielgruppe, id: id)
-                            schliessen()
+                            .buttonStyle(.plain)
                         }
-                    } footer: { Text("Die Ziele bleiben erhalten, ohne Gruppe.") }
+                    }
+                    .padding(.vertical, 4)
                 }
             }
             .navigationTitle(bearbeitung.id == nil ? "Neue Gruppe" : "Gruppe bearbeiten")
@@ -209,18 +415,22 @@ private struct GruppeBearbeiten: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { schliessen() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(bearbeitung.id == nil ? "Anlegen" : "Sichern") {
+                    Button("Sichern") {
                         let id = bearbeitung.id ?? Lage.companion.neueId()
-                        _ = modell.lage.setzen(art: .zielgruppe, id: id, daten: Zielgruppen.shared.aendern(g: bearbeitung.gruppe, name: name, farbe: farbe))
-                        angelegt(id)
+                        guard modell.lage.setzen(art: .zielgruppe, id: id, daten: Zielgruppen.shared.mit(g: bearbeitung.gruppe, name: name, farbe: farbe, symbol: symbol)) else { return }
+                        // Der Server verarbeitet der Reihe nach: Die Gruppe besteht, wenn die Zuordnung ankommt.
+                        for paar in Zielverzeichnis.shared.zuordnen(stand: modell.stand, ids: bearbeitung.zuordnen, gruppeId: id) {
+                            if let zid = paar.first as? String, let z = paar.second { _ = modell.lage.setzen(art: .ziel, id: zid, daten: z) }
+                        }
+                        if !bearbeitung.zuordnen.isEmpty { gesichert() }
                         schliessen()
                     }
                     .disabled(!Zielgruppen.shared.gueltig(name: name))
                 }
             }
-            .onAppear { name = bearbeitung.gruppe.name; farbe = bearbeitung.gruppe.farbe }
+            .onAppear { name = bearbeitung.gruppe.name; farbe = bearbeitung.gruppe.farbe; symbol = bearbeitung.gruppe.symbol }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
     }
 }
 
