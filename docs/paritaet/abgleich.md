@@ -287,3 +287,5 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | F9 | Verläufe unter „Mehr“ (HistoryScreens) | in der alten App nicht erreichbar (kein Aufrufer) | – | entfällt |
 | F10 | Anschrift im Ziel-Editor (AddressCompletionField) | bis 3 Zeilen, Löschknopf beim Tippen, Vorschläge nur bei aktivem Feld, Titel + Ort ohne Symbol, nahe dem eigenen Standort | einzeilig, Vorschläge mit Stecknadel, ohne Ortsbezug | iOS behoben |
 | F11 | Standortquelle, Unterwegs, Insassen, Tracker wählen (TargetMovementSection) | siehe E9 | gleich | – |
+| F12 | Sonderbereich-Leiste (SpecialAreaBar) „Fertig“ | verlässt den Bereich und öffnet das Hauptmenü (Instanzen) | blieb auf der Karte | iOS behoben (`AppModell.hauptmenueOffen`) |
+| F13 | Anlegen-Knöpfe auf der Karte (CreationControls) | siehe L2 und Plus-Tab | gleich | – |

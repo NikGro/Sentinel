@@ -31,6 +31,8 @@ final class AppModell {
     var meldung: Meldung?
     /// „Dauerhafte Orte bearbeiten“ ist offen (nur auf diesem Gerät).
     var dauerhaftOffen = false
+    /// Hauptmenü (Instanzen) über dem Dienst geöffnet, z. B. nach „Fertig“ in einem Sonderbereich (wie bisher).
+    var hauptmenueOffen = false
     /// Gewählte Verbindung mit Bus und Bahn (zu Fuß), auf der Karte statt der Fußroute.
     var oepnvVerbindung: Oepnvverbindung?
     /// Instanz vor dem Öffnen eines Pakets; „Fertig“ kehrt dorthin zurück.

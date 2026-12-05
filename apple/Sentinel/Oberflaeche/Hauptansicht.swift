@@ -4,7 +4,6 @@ import SwiftUI
 /// Außer Dienst nur das Hauptmenü (Instanzen); im Dienst die Tabs Lage, Ziele, Kräfte und Mehr.
 struct Hauptansicht: View {
     @Environment(AppModell.self) private var modell
-    @State private var hauptmenue = false
     @State private var tab = "lage"
     /// Objekt, das die Karte beim Wechsel zum Lage-Tab zeigen soll (z. B. aus der Zielansicht).
     @State private var fokus: KartenObjektAuswahl?
@@ -12,8 +11,8 @@ struct Hauptansicht: View {
     @State private var auftrag: Anlegeauftrag?
 
     var body: some View {
-        if (!modell.stand.imDienst && !modell.dauerhaftOffen) || hauptmenue {
-            Hauptmenue { hauptmenue = false }
+        if (!modell.stand.imDienst && !modell.dauerhaftOffen) || modell.hauptmenueOffen {
+            Hauptmenue { modell.hauptmenueOffen = false }
         } else {
             TabView(selection: $tab) {
                 Tab("Lage", systemImage: "map", value: "lage") { Lagebildschirm(fokus: $fokus, auftrag: $auftrag) }
@@ -44,7 +43,7 @@ struct Hauptansicht: View {
                         })
                     }
                 }
-                Tab("Mehr", systemImage: "ellipsis", value: "mehr") { Mehr { hauptmenue = true } }
+                Tab("Mehr", systemImage: "ellipsis", value: "mehr") { Mehr { modell.hauptmenueOffen = true } }
             }
             .onChange(of: modell.einsatzbetrieb) { _, an in if !an, tab == "kraefte" { tab = "lage" } }
         }
@@ -461,6 +460,7 @@ struct Lagebildschirm: View {
             Bereichsleiste(text: text, hinweis: Sonderbereich.shared.hinweis(b: modell.bereich), paket: modell.bereich.name == "Paket") {
                 if modell.bereich.name == "Paket" { _ = modell.lage.instanzWechseln(id: Sonderbereich.shared.zurueck(stand: modell.stand, vorher: modell.vorherigeInstanz)) }
                 modell.dauerhaftOffen = false
+                modell.hauptmenueOffen = true
             }
         } else {
             VStack(spacing: Mass.abstand) {
