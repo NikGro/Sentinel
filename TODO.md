@@ -5,6 +5,60 @@ statt jede Änderung sofort einzubauen. Erledigtes wandert mit Version ins CHANG
 
 ## Geplant
 
+### Neustart auf 0.41 (nur iOS), beschlossen am 5.12.
+
+Stand: Server und SideStore laufen wieder mit 0.41.0 (App Build 204, Server 0.41.0). Der Neubau (iOS neu, Android,
+Kotlin-Kern) wird nicht weitergeführt. Sicherung des Neubau-Stands auf dem NAS: `backup/vor-rueckkehr-0.41-dez.tar`.
+
+**Grundlagen (zuerst):**
+
+- **Repository aufräumen:**
+  - Den Neubau (`apple/`, `android/`, `kern/`, die zugehörigen Workflows, `docs/ABGLEICH-NEUBAU.md`,
+    `docs/REVIEW-NEUBAU.md`, `docs/paritaet/`) in einen Archiv-Zweig verschieben.
+  - `main` enthält dann wieder nur die iOS-App, den Server und Web.
+  - Den Server im Repository auf den laufenden Stand 0.41 bringen. Im Repository liegt derzeit 0.51, auf dem NAS läuft 0.41.
+  - Die Release-Pipeline zurück auf die alte App stellen. Kein automatisches Release des Neubaus mehr bei einem Push auf `main`.
+  - Release-Angaben (Version, Build) automatisch aus der gebauten IPA erzeugen. Am 5.12. stand in der Quelle Build 205,
+    die IPA hatte aber Build 204.
+  - Ein Skript für die Rückkehr auf eine ältere Version mit Sicherung anlegen.
+  - Das README aktualisieren: nur iOS, aktueller Stand, Installation über SideStore.
+- **Großes Code-Review von 0.41:**
+  - Klären, welche Verbesserungen aus 0.42.x geprüft einzeln übernommen werden.
+  - Nach Lösungen suchen, die durch die vielen Überarbeitungen übereinandergestapelt wurden und in eine allgemeine
+    Lösung gehören. Ebenso nach doppelter Logik und ineffizienten Umsetzungen suchen.
+  - Toten Code entfernen.
+  - Große Dateien aufteilen: `MapEngine` 937 Zeilen, `HistoryMode` 734, `AdminScreens` 665, `LageStore` 636.
+  - Regeln aus den Ansichten in testbares Swift unter `Core/Domain` verschieben.
+  - Die Kartensteuerung eindeutig je Karte vergeben (Ursache der 0.42-Fehler).
+  - Texte an einer Stelle sammeln.
+  - Gemeinsame Beispieldaten für die Server-Tests und die App-Tests anlegen, damit Formatbrüche auffallen.
+  - Absicherung: Jede Änderung wird mit dem Bildschirmfoto-Rundgang der alten App geprüft. Die weiche Fahrt, das
+    Fahrzeugsymbol über dem eigenen Symbol und das Kartenbild nicht verschlechtern.
+
+**Wünsche:**
+
+- **Einsteigen und Aussteigen vorschlagen:**
+  - **Einsteigen:** Bewegt sich der eigene Standort etwa 5 Minuten lang zusammen mit einem aktiven Fahrzeug,
+    erscheint die Frage, ob man einsteigen möchte. Das Fahrzeug liefert seine Position zum Beispiel über einen Tracker
+    oder einen anderen Insassen.
+  - **Aussteigen:** Hat man sich etwa 5 Minuten lang vom eigenen Fahrzeug entfernt, erscheint die Frage „Zu Fuß
+    unterwegs?“. 5 Minuten, damit kurze Pausen nicht auslösen.
+  - **ÖPNV, wenn möglich:** Fährt man etwa 5 Minuten mit einem ÖPNV-Fahrzeug mit, erscheint die Frage „Im ÖPNV
+    unterwegs?“. Die Fahrzeuge sind im Hintergrund ohnehin geladen. Mit Ja geht man in das Fahrzeug hinein. Entfernt es
+    sich etwa 5 Minuten lang, schlägt die App vor, wieder auf „Zu Fuß“ zu wechseln.
+  - Vorschläge nur im Dienst. Ein abgelehnter Vorschlag wird nicht sofort wiederholt.
+- **Symbole statt Textknöpfe, wo sinnvoll, einheitlich in der ganzen App:**
+  - Zurück → Pfeil
+  - Sichern → Haken
+  - Schließen/Abbrechen → X
+  - Bearbeiten → Stift
+- **Kurzübersicht (Blatt nach dem Antippen eines Objekts):** Der dunkle, nach unten auslaufende Rand hinter den
+  Knöpfen oben soll nur im hochgezogenen Blatt erscheinen, damit darunter scrollender Inhalt sauber verschwindet. In
+  der kleinen Anfangsgröße ist er derzeit sichtbar. Dort soll normales Liquid Glass bleiben.
+- **Live-Aktivität auf dem Sperrbildschirm:**
+  - Einsatzinformationen wie in der Lageleiste anzeigen: wie viele online, Funkkanal, Modus bzw. A-Position.
+  - Einen Knopf „Sitzung verlassen“, der die Instanz direkt verlässt. Danach endet die Live-Aktivität.
+
 ### Nach 0.42 offen
 
 - **Standort außer Dienst und Schließen der App:** Nach dem Verlassen aller Instanzen fragt SENTINEL im Hintergrund
