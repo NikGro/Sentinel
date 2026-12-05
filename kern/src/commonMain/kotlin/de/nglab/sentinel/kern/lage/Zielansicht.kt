@@ -47,22 +47,21 @@ object Zieleditor {
     }
 
     fun felder(art: Zielart): List<Zielfeld> = when (art) {
+        // Wie im bisherigen Editor: Anschrift und genutztes Fahrzeug einer Person stehen nur noch unter „Frühere Angaben“.
         Zielart.Person -> listOf(
             Zielfeld("vorname", "Vorname"),
             Zielfeld("nachname", "Nachname"),
-            Zielfeld("bezeichnung", "Bezeichnung", "falls der Name unbekannt ist"),
             Zielfeld("geburtsdatum", "Geburtsdatum", "TT.MM.JJJJ"),
             Zielfeld("geburtsort", "Geburtsort"),
             Zielfeld("staatsangehoerigkeit", "Staatsangehörigkeit"),
-            Zielfeld("anschrift", "Anschrift"),
         )
         Zielart.Fahrzeug -> listOf(
-            Zielfeld("kennzeichen", "Kennzeichen", grossbuchstaben = true),
             Zielfeld("bezeichnung", "Fahrzeug", "z. B. BMW 3er dunkelblau"),
+            Zielfeld("kennzeichen", "Kennzeichen", grossbuchstaben = true),
         )
         Zielart.Objekt -> listOf(
             Zielfeld("bezeichnung", "Objekt", "z. B. Mehrfamilienhaus, Firmengebäude"),
-            Zielfeld("anschrift", "Anschrift"),
+            Zielfeld("anschrift", "Anschrift oder Firma suchen"),
         )
     } + Zielfeld("hinweise", "Notizen", mehrzeilig = true)
 
@@ -100,6 +99,40 @@ object Zieleditor {
         if (g != null && datumSpeichern(g) == null) return "Geburtsdatum prüfen (TT.MM.JJJJ)"
         return null
     }
+
+    /**
+     * Frühere Freitextangaben wie bisher (Person am Fahrzeug/Objekt, Anschrift an Person/Fahrzeug, genutztes Fahrzeug
+     * an der Person): sichtbar, bis sie als Beziehung angelegt und hier entfernt sind.
+     */
+    fun fruehereAngaben(z: Ziel): List<Pair<String, String>> = listOfNotNull(
+        listOf(z.vorname, z.nachname).filter { it.isNotBlank() }.joinToString(" ").takeIf { z.art != Zielart.Person && it.isNotBlank() }?.let { "Person" to it },
+        z.anschrift.takeIf { z.art != Zielart.Objekt && it.isNotBlank() }?.let { "Anschrift" to it },
+        z.kennzeichen.takeIf { z.art == Zielart.Person && it.isNotBlank() }?.let { "Genutztes Fahrzeug" to it },
+    )
+
+    fun ohneFruehereAngaben(z: Ziel): Ziel = z.copy(
+        vorname = if (z.art != Zielart.Person) "" else z.vorname,
+        nachname = if (z.art != Zielart.Person) "" else z.nachname,
+        anschrift = if (z.art != Zielart.Objekt) "" else z.anschrift,
+        kennzeichen = if (z.art == Zielart.Person) "" else z.kennzeichen,
+    )
+
+    const val FRUEHERE_HINWEIS = "Bitte als eigenes Ziel anlegen und unter „Beziehungen“ verbinden, danach hier entfernen."
+
+    /** Geburtsdatum eingegeben, aber nicht lesbar: „Datum prüfen“ neben dem Feld (wie bisher). */
+    fun datumUngueltig(z: Ziel): Boolean = z.geburtsdatum?.let { datumSpeichern(it) == null } ?: false
+
+    /** Neues Ziel für den Editor (aus der Liste ohne Ort, aus einer Gruppe gleich in ihr). */
+    fun neu(art: Zielart, gruppeId: String?): Ziel = Ziel(art = art, gruppeId = gruppeId)
+
+    /** Neues Ziel ohne jede Angabe: „Sichern“ bleibt aus (wie bisher). */
+    fun leer(z: Ziel): Boolean =
+        listOf(z.vorname, z.nachname, z.bezeichnung, z.kennzeichen, z.anschrift, z.hinweise).all { it.isBlank() } && z.anhaenge.isEmpty()
+
+    /** Titel des Editors: „Neu: Zielperson“ bzw. „Zielperson bearbeiten“. */
+    fun editorTitel(art: Zielart, neu: Boolean): String = if (neu) "Neu: ${artTitel(art)}" else "${artTitel(art)} bearbeiten"
+
+    const val BEZIEHUNGEN_NACH_SICHERN = "Nach dem Sichern lassen sich Personen, Fahrzeuge und Objekte verbinden."
 
     /** Bereinigter Stand zum Senden. */
     fun fertig(z: Ziel): Ziel = z.copy(

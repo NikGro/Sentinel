@@ -626,58 +626,6 @@ struct MarkierungsEditor: View {
 struct NeuesZielAuswahl: Identifiable {
     let id = UUID()
     let ziel: Ziel
-}
-
-struct ZielAnlegen: View {
-    @Environment(AppModell.self) private var modell
-    @Environment(\.dismiss) private var schliessen
-    let ziel: Ziel
-    /// Aus „Neu anlegen und verbinden“: meldet die neue Ziel-ID zurück.
-    var angelegt: ((String) -> Void)? = nil
-    @State private var vorname = ""
-    @State private var nachname = ""
-    @State private var bezeichnung = ""
-    @State private var kennzeichen = ""
-    @State private var anschrift = ""
-    @State private var hinweise = ""
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    switch ziel.art {
-                    case .person:
-                        TextField("Vorname", text: $vorname)
-                        TextField("Nachname", text: $nachname)
-                        TextField("Bezeichnung (falls Name unbekannt)", text: $bezeichnung)
-                    case .fahrzeug:
-                        TextField("Kennzeichen", text: $kennzeichen).textInputAutocapitalization(.characters)
-                        TextField("Fahrzeug (Marke, Modell, Farbe)", text: $bezeichnung)
-                    default:
-                        TextField("Bezeichnung", text: $bezeichnung)
-                        TextField("Anschrift", text: $anschrift)
-                    }
-                }
-                Section("Hinweise") {
-                    TextField("Hinweise", text: $hinweise, axis: .vertical).lineLimit(3...10)
-                }
-            }
-            .navigationTitle("Neu: \(AnlegbarNeuesZiel(art: ziel.art).titel)")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { schliessen() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") {
-                        let fertig = Zielerfassung.shared.fertig(z: ziel, vorname: vorname, nachname: nachname, bezeichnung: bezeichnung,
-                                                                 kennzeichen: kennzeichen, anschrift: anschrift, hinweise: hinweise)
-                        let neueId = Lage.companion.neueId()
-                        _ = modell.lage.setzen(art: .ziel, id: neueId, daten: fertig)
-                        angelegt?(neueId)
-                        schliessen()
-                    }
-                    .accessibilityIdentifier("Sichern")
-                }
-            }
-        }
-    }
+    /// Kennung des neuen Ziels, schon beim Öffnen des Editors vergeben.
+    let zielId = Lage.companion.neueId()
 }

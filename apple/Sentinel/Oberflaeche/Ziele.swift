@@ -1,30 +1,3 @@
-                Section {
-                    let verbunden = stand.verbundeneZiele(zielId: id)
-                    if verbunden.isEmpty { Text(Beziehungen.shared.KEINE).foregroundStyle(.secondary) }
-                    ForEach(verbunden, id: \.beziehung.id) { b in
-                        Button {
-                            beziehung = BeziehungKontext(id: b.beziehung.id, beziehung: b.beziehung.data, neu: false)
-                        } label: {
-                            HStack {
-                                BeziehungsZeile(beziehung: b.beziehung.data, anderes: b.anderes.data)
-                                Spacer(minLength: 0)
-                                Image(systemName: "chevron.right")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(.tertiary)
-                            }
-                            .contentShape(.rect)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    Button("Beziehung hinzufügen", systemImage: "link.badge.plus") {
-                        beziehung = BeziehungKontext(id: Lage.companion.neueId(), beziehung: Beziehungen.shared.leer(von: id), neu: true)
-                    }
-                } header: {
-                    Text("Beziehungen")
-                } footer: {
-                    Text(Beziehungen.shared.HINWEIS)
-                }
-
 import MapKit
 import SentinelKern
 import SwiftUI
@@ -43,6 +16,7 @@ struct Zielliste: View {
     @State private var suche = ""
     @State private var auswahl = Zielauswahl()
     @State private var gruppe: GruppenBearbeitung?
+    @State private var neuesZiel: NeuesZielAuswahl?
     @State private var pfad = NavigationPath()
 
     var body: some View {
@@ -69,9 +43,10 @@ struct Zielliste: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 Tabkopf(titel: "Ziele", suche: $suche, hinweis: "Name, Kennzeichen, Anschrift") {
                     Menu {
-                        ForEach(AnlegbarCompanion.shared.ziele.indices, id: \.self) { i in
-                            let z = AnlegbarCompanion.shared.ziele[i]
-                            Button(z.titel, systemImage: z.symbol.sf) { anlegen(z) }
+                        ForEach(Zielverzeichnis.shared.anlegenArten, id: \.self) { art in
+                            Button(Zieleditor.shared.artTitel(art: art), systemImage: ZielAbschnitte.symbol(art)) {
+                                neuesZiel = NeuesZielAuswahl(ziel: Zieleditor.shared.neu(art: art, gruppeId: nil))
+                            }
                         }
                         Divider()
                         Button("Gruppe", systemImage: "folder.badge.plus") { gruppe = GruppenBearbeitung(id: nil, gruppe: Zielgruppe(name: "", symbol: "folder.fill", farbe: "#0A84FF")) }
@@ -84,9 +59,12 @@ struct Zielliste: View {
                 Zielansicht(id: id, aufKarte: { aufKarte(KartenObjekt(art: .ziel, id: id)) }, hinfuehren: { hinfuehren(id) }, oepnvEinsteigen: { oepnvEinsteigen(id) })
             }
             .navigationDestination(for: GruppenWeg.self) { w in
-                GruppenSeite(gruppeId: w.id, auswahl: auswahl, anlegen: anlegen) { pfad.append($0) }
+                GruppenSeite(gruppeId: w.id, auswahl: auswahl) { pfad.append($0) }
             }
             .sheet(item: $gruppe) { b in GruppeBearbeiten(bearbeitung: b) { auswahl.ende() } }
+            .sheet(item: $neuesZiel) { n in
+                NavigationStack { ZielEditor(id: n.zielId, neu: n.ziel) }
+            }
         }
     }
 }
@@ -257,9 +235,9 @@ private struct GruppenSeite: View {
     @Environment(\.dismiss) private var zurueck
     let gruppeId: String
     let auswahl: Zielauswahl
-    let anlegen: (Anlegbar) -> Void
     let oeffnen: (String) -> Void
     @State private var gruppe: GruppenBearbeitung?
+    @State private var neuesZiel: NeuesZielAuswahl?
     @State private var aufloesen = false
 
     var body: some View {
@@ -283,10 +261,9 @@ private struct GruppenSeite: View {
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
-                        ForEach(AnlegbarCompanion.shared.ziele.indices, id: \.self) { i in
-                            let z = AnlegbarCompanion.shared.ziele[i]
-                            if let n = z as? AnlegbarNeuesZiel {
-                                Button(z.titel, systemImage: z.symbol.sf) { anlegen(AnlegbarNeuesZiel(art: n.art, gruppeId: gruppeId)) }
+                        ForEach(Zielverzeichnis.shared.anlegenArten, id: \.self) { art in
+                            Button(Zieleditor.shared.artTitel(art: art), systemImage: ZielAbschnitte.symbol(art)) {
+                                neuesZiel = NeuesZielAuswahl(ziel: Zieleditor.shared.neu(art: art, gruppeId: gruppeId))
                             }
                         }
                     } label: {
@@ -303,6 +280,9 @@ private struct GruppenSeite: View {
                 }
             }
             .sheet(item: $gruppe) { b in GruppeBearbeiten(bearbeitung: b) { auswahl.ende() } }
+            .sheet(item: $neuesZiel) { n in
+                NavigationStack { ZielEditor(id: n.zielId, neu: n.ziel) }
+            }
             .alert("Gruppe „\(g.data.name)“ auflösen?", isPresented: $aufloesen) {
                 Button("Abbrechen", role: .cancel) {}
                 Button("Auflösen", role: .destructive) {
@@ -814,11 +794,15 @@ struct BeziehungsZeile: View {
 /// Ziel bearbeiten (aus „Bearbeiten“ der Zielansicht): alle Angaben, Standortquelle, Gruppe, Beziehungen.
 /// Felder und Regeln kommen aus dem Kern (gleich wie auf Android). Änderungen gelten erst mit „Sichern“; Unterwegs,
 /// Sichtbarkeit und Beziehungen wirken sofort.
-private struct ZielEditor: View {
+struct ZielEditor: View {
     @Environment(AppModell.self) private var modell
     @Environment(\.dismiss) private var schliessen
     let id: String
-    let aufKarte: () -> Void
+    /// Neues Ziel (wie bisher derselbe Editor, Titel „Neu: …“); `nil` beim Bearbeiten.
+    var neu: Ziel? = nil
+    /// Nach dem Sichern eines neuen Ziels, mit seiner Kennung (z. B. um es gleich zu verbinden).
+    var angelegt: ((String) -> Void)? = nil
+    var aufKarte: () -> Void = {}
     var standortSetzen: (() -> Void)?
 
     @State private var z: Ziel?
@@ -830,39 +814,34 @@ private struct ZielEditor: View {
 
     var body: some View {
         let stand = modell.stand
-        if let v = stand.ziele[id] {
-            let aktuell = z ?? v.data
+        let istNeu = neu != nil
+        if let basis = stand.ziele[id]?.data ?? neu {
+            let aktuell = z ?? basis
             let fehlt = Zieleditor.shared.fehlt(z: aktuell)
             let jetzt = Int64(Date.now.timeIntervalSince1970 * 1000)
             // Aufbau wie in der bisherigen App: Angaben nach Art, frühere Angaben, Gruppe, Beziehungen, Fotos, Notizen,
             // Standort. „Unterwegs“ steht in der Zielansicht, der Kartenschalter in der Liste.
             Form {
-                if let fehlt { Section { Text(fehlt).foregroundStyle(.red) } }
-
                 let felder = Zieleditor.shared.felder(art: aktuell.art)
-                let frueher = aktuell.art == .person && !aktuell.anschrift.isEmpty
                 Section(Zieleditor.shared.artTitel(art: aktuell.art).replacingOccurrences(of: "Ziel", with: "").capitalized) {
-                    ForEach(felder.filter { f in
-                        if f.schluessel == "hinweise" { return false }
-                        // Person wie bisher: Anschrift unter „Frühere Angaben“; Bezeichnung nur, wenn kein Name bekannt ist.
-                        if aktuell.art == .person && f.schluessel == "anschrift" { return false }
-                        if aktuell.art == .person && f.schluessel == "bezeichnung" && aktuell.bezeichnung.isEmpty && !(aktuell.vorname.isEmpty && aktuell.nachname.isEmpty) { return false }
-                        return true
-                    }, id: \.schluessel) { f in
-                        feld(f, v: v, aktuell: aktuell)
+                    ForEach(felder.filter { $0.schluessel != "hinweise" }, id: \.schluessel) { f in
+                        feld(f, basis: basis, aktuell: aktuell)
                     }
                 }
 
-                if frueher {
+                let frueher = Zieleditor.shared.fruehereAngaben(z: aktuell)
+                if !frueher.isEmpty {
                     Section {
-                        LabeledContent("Anschrift", value: aktuell.anschrift)
+                        ForEach(frueher.indices, id: \.self) { i in
+                            LabeledContent((frueher[i].first as String?) ?? "", value: (frueher[i].second as String?) ?? "")
+                        }
                         Button("Frühere Angaben entfernen", systemImage: "eraser", role: .destructive) {
-                            z = Zieleditor.shared.setzen(z: aktuell, schluessel: "anschrift", wert: "")
+                            z = Zieleditor.shared.ohneFruehereAngaben(z: aktuell)
                         }
                     } header: {
                         Text("Frühere Angaben")
                     } footer: {
-                        Text("Bitte als eigenes Ziel anlegen und unter „Beziehungen“ verbinden, danach hier entfernen.")
+                        Text(Zieleditor.shared.FRUEHERE_HINWEIS)
                     }
                 }
 
@@ -877,97 +856,96 @@ private struct ZielEditor: View {
                     }
                 }
 
+                if istNeu {
+                    Section("Beziehungen") {
+                        Text(Zieleditor.shared.BEZIEHUNGEN_NACH_SICHERN).foregroundStyle(.secondary)
+                    }
+                } else {
                 Section {
                     let verbunden = stand.verbundeneZiele(zielId: id)
-                    if verbunden.isEmpty { Text("Nicht zugeordnet").foregroundStyle(.secondary) }
+                    if verbunden.isEmpty { Text(Beziehungen.shared.KEINE).foregroundStyle(.secondary) }
                     ForEach(verbunden, id: \.beziehung.id) { b in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(b.anderes.data.anzeigename)
-                                Text([b.beziehung.data.bezeichnung, Beziehungen.shared.statusTitel(s: b.beziehung.data.status)].filter { !$0.isEmpty }.joined(separator: " · "))
-                                    .font(.caption).foregroundStyle(.secondary)
+                        Button {
+                            beziehung = BeziehungKontext(id: b.beziehung.id, beziehung: b.beziehung.data, neu: false)
+                        } label: {
+                            HStack {
+                                BeziehungsZeile(beziehung: b.beziehung.data, anderes: b.anderes.data)
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
                             }
-                            Spacer()
-                            Button("Lösen") { _ = modell.lage.loeschen(art: .beziehung, id: b.beziehung.id) }
-                                .buttonStyle(.borderless)
+                            .contentShape(.rect)
                         }
+                        .buttonStyle(.plain)
                     }
-                    if !Beziehungen.shared.kandidaten(stand: stand, zielId: id).isEmpty {
-                        Button("Beziehung hinzufügen", systemImage: "link.badge.plus") { beziehungNeu = true }
+                    Button("Beziehung hinzufügen", systemImage: "link.badge.plus") {
+                        beziehung = BeziehungKontext(id: Lage.companion.neueId(), beziehung: Beziehungen.shared.leer(von: id), neu: true)
                     }
                 } header: {
                     Text("Beziehungen")
                 } footer: {
-                    Text("Personen, Fahrzeuge und Objekte werden als eigene Ziele angelegt und hier verbunden.")
+                    Text(Beziehungen.shared.HINWEIS)
+                }
                 }
 
                 Section("Fotos und Dateien") {
                     AnhaengeAbschnitt(ziel: aktuell) { aenderung in
-                        if let jetzt = modell.stand.ziele[id]?.data { _ = modell.lage.setzen(art: .ziel, id: id, daten: aenderung(jetzt)) }
-                        if let z0 = z { z = aenderung(z0) }
+                        if istNeu {
+                            z = aenderung(z ?? basis)
+                        } else {
+                            if let jetzt = modell.stand.ziele[id]?.data { _ = modell.lage.setzen(art: .ziel, id: id, daten: aenderung(jetzt)) }
+                            if let z0 = z { z = aenderung(z0) }
+                        }
                     }
                 }
 
                 if let notiz = felder.first(where: { $0.schluessel == "hinweise" }) {
                     Section("Notizen") {
                         TextField(notizHinweis(aktuell.art), text: Binding(
-                            get: { Zieleditor.shared.wert(z: z ?? v.data, schluessel: notiz.schluessel) },
-                            set: { z = Zieleditor.shared.setzen(z: z ?? v.data, schluessel: notiz.schluessel, wert: $0) }
+                            get: { Zieleditor.shared.wert(z: z ?? basis, schluessel: notiz.schluessel) },
+                            set: { z = Zieleditor.shared.setzen(z: z ?? basis, schluessel: notiz.schluessel, wert: $0) }
                         ), axis: .vertical)
                         .lineLimit(4...20)
                     }
                 }
 
-                standortAbschnitt(stand: stand, v: v, aktuell: aktuell, jetzt: jetzt)
+                standortAbschnitt(stand: stand, aktuell: aktuell, jetzt: jetzt)
 
-                if aktuell.art != .person {
-                    Section(aktuell.art == .fahrzeug ? "Insassen" : "Im Gebäude") {
-                        let insassen = Zielverzeichnis.shared.insassen(stand: stand, zielId: id)
-                        if insassen.isEmpty { Text("Niemand bekannt.").foregroundStyle(.secondary) }
-                        ForEach(insassen, id: \.id) { p in
-                            NavigationLink(value: p.id) { Text(p.data.anzeigename) }
-                        }
+                if !istNeu {
+                    Section {
+                        Button("Ziel löschen", systemImage: "trash", role: .destructive) { loeschen = true }
                     }
-                }
-
-                Section {
-                    Toggle(isOn: Binding(get: { v.data.aufzeichnung }, set: { an in
-                        _ = modell.lage.setzen(art: .ziel, id: id, daten: Zieleditor.shared.mitAufzeichnung(z: v.data, an: an))
-                        if let z0 = z { z = Zieleditor.shared.mitAufzeichnung(z: z0, an: an) }
-                    })) {
-                        Text("Standort aufzeichnen")
-                        Text("Für den Verlauf")
-                    }
-                }
-
-                Section {
-                    Button("Ziel löschen", systemImage: "trash", role: .destructive) { loeschen = true }
                 }
             }
-            .navigationTitle("\(Zieleditor.shared.artTitel(art: v.data.art)) bearbeiten")
+            .navigationTitle(Zieleditor.shared.editorTitel(art: basis.art, neu: istNeu))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { schliessen() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern") {
-                        if let z { _ = modell.lage.setzen(art: .ziel, id: id, daten: Zieleditor.shared.fertig(z: z)) }
+                        if istNeu {
+                            _ = modell.lage.setzen(art: .ziel, id: id, daten: Zieleditor.shared.fertig(z: aktuell))
+                            angelegt?(id)
+                        } else if let z {
+                            _ = modell.lage.setzen(art: .ziel, id: id, daten: Zieleditor.shared.fertig(z: z))
+                        }
                         schliessen()
                     }
-                    .disabled(fehlt != nil)
+                    .disabled(fehlt != nil || (istNeu && Zieleditor.shared.leer(z: aktuell)))
                     .accessibilityIdentifier("Sichern")
                 }
             }
-            .confirmationDialog("Ziel löschen?", isPresented: $loeschen, titleVisibility: .visible) {
+            .alert("Ziel für alle löschen?", isPresented: $loeschen) {
+                Button("Abbrechen", role: .cancel) {}
                 Button("Löschen", role: .destructive) {
                     _ = modell.lage.loeschen(art: .ziel, id: id)
                     schliessen()
                 }
-            } message: {
-                Text("„\(v.data.anzeigename)“ wird für alle entfernt.")
             }
             .sheet(isPresented: $standortWahl) {
                 Standortwahl(titel: "Standort wählen", anfang: aktuell.standort.map { GeoPunkt(lat: $0.lat, lon: $0.lon) }, zielId: id) { p in
-                    z = Zieleditor.shared.standortSetzen(z: z ?? v.data, p: p, jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000))
+                    z = Zieleditor.shared.standortSetzen(z: z ?? basis, p: p, jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000))
                 }
             }
             .sheet(item: $beziehung) { k in
@@ -987,14 +965,14 @@ private struct ZielEditor: View {
     }
 
     /// Eingabefeld einer Angabe; beim Geburtsdatum steht das Alter rechts daneben (wie bisher).
-    @ViewBuilder private func feld(_ f: Zielfeld, v: Versioniert<Ziel>, aktuell: Ziel) -> some View {
+    @ViewBuilder private func feld(_ f: Zielfeld, basis: Ziel, aktuell: Ziel) -> some View {
         let bindung = Binding(
-            get: { Zieleditor.shared.wert(z: z ?? v.data, schluessel: f.schluessel) },
-            set: { z = Zieleditor.shared.setzen(z: z ?? v.data, schluessel: f.schluessel, wert: $0) }
+            get: { Zieleditor.shared.wert(z: z ?? basis, schluessel: f.schluessel) },
+            set: { z = Zieleditor.shared.setzen(z: z ?? basis, schluessel: f.schluessel, wert: $0) }
         )
         if Zieleditor.shared.mitVorschlaegen(schluessel: f.schluessel) {
             AnschriftFeld(titel: f.titel, text: bindung) { t in
-                z = Zieleditor.shared.anschriftUebernehmen(z: z ?? v.data, t: t, jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000))
+                z = Zieleditor.shared.anschriftUebernehmen(z: z ?? basis, t: t, jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000))
             }
         } else if f.schluessel == "geburtsdatum" {
             HStack {
@@ -1002,17 +980,20 @@ private struct ZielEditor: View {
                 let k = Calendar.current.dateComponents([.year, .month, .day], from: .now)
                 if let a = Zieleditor.shared.alter(geburtsdatum: aktuell.geburtsdatum, jahr: Int32(k.year!), monat: Int32(k.month!), tag: Int32(k.day!)) {
                     Text("\(a.intValue) Jahre").foregroundStyle(.secondary)
+                } else if Zieleditor.shared.datumUngueltig(z: aktuell) {
+                    Text("Datum prüfen").foregroundStyle(.red)
                 }
             }
         } else {
             TextField(f.titel, text: bindung, prompt: Text(f.hinweis.isEmpty ? f.titel : "\(f.titel), \(f.hinweis)"))
                 .textInputAutocapitalization(f.grossbuchstaben ? .characters : .sentences)
+                .autocorrectionDisabled(f.grossbuchstaben)
         }
     }
 
     /// Standort wie bisher: was gilt (Tracker, von Hand gesetzt) mit kleiner Karte, darunter „Standort ändern“ mit
     /// Karte/Adresse, Anschrift, eigenem Standort, GPS-Tracker und Entfernen.
-    @ViewBuilder private func standortAbschnitt(stand: LageStand, v: Versioniert<Ziel>, aktuell: Ziel, jetzt: Int64) -> some View {
+    @ViewBuilder private func standortAbschnitt(stand: LageStand, aktuell: Ziel, jetzt: Int64) -> some View {
         Section {
             let tracker = aktuell.trackerId.flatMap { stand.tracker[$0]?.data }
             if let tracker {
@@ -1194,7 +1175,7 @@ private struct BeziehungEditor: View {
                 }
             }
             .sheet(item: $anlegen) { n in
-                ZielAnlegen(ziel: n.ziel) { neueId in anderesId = neueId }
+                NavigationStack { ZielEditor(id: n.zielId, neu: n.ziel, angelegt: { neueId in anderesId = neueId }) }
             }
         }
     }

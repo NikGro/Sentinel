@@ -699,7 +699,7 @@ struct Lagebildschirm: View {
                 .presentationDetents([.medium, .large])
             }
             .sheet(item: $neuesZiel) { n in
-                ZielAnlegen(ziel: n.ziel)
+                NavigationStack { ZielEditor(id: n.zielId, neu: n.ziel) }
             }
             .sheet(item: $fahrtAnsicht) { f in FahrtAnsicht(tripId: f.id, zweck: oepnvZweck) { oepnvKarteSchliessen() } }
             .sheet(item: $abfahrtenHalt) { h in

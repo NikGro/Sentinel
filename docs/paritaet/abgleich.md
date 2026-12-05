@@ -127,3 +127,15 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | B4 | Beziehung bearbeiten | „Beziehung“, Art ändern, „Beziehung löschen“ mit Rückfrage „Beziehung löschen?“ | fehlte | iOS behoben |
 | B5 | Schluss der Ansicht | nur „Zuletzt geändert von …“ als kleine Zeile; kein Kartenschalter (der sitzt in der Liste) | zusätzlicher Schalter „Auf der Karte zeigen“ | iOS behoben |
 | B6 | Zielobjekt ohne Ort | Hinweis „Noch kein Standort …“ unter der Karte | über der Karte | iOS behoben |
+
+## Ziel-Editor (TargetEditor)
+
+| # | Element | Soll (alt) | Neu vorher | Stand |
+|---|---|---|---|---|
+| E1 | Neues Ziel | derselbe Editor, Titel „Neu: Zielperson“, Beziehungen „Nach dem Sichern lassen sich …“, kein Löschen, „Sichern“ erst mit einer Angabe | eigenes kurzes Formular | iOS behoben (Kern: `Zieleditor.editorTitel`, `leer`, `neu`) |
+| E2 | Plus im Ziele-Tab / in einer Gruppe | Zielfahrzeug, Zielperson, Zielobjekt öffnen den Editor direkt (ohne Karte), in der Gruppe gleich mit Gruppe | wechselte zur Karte | iOS behoben |
+| E3 | Felder | Person: Vorname, Nachname, Geburtsdatum (Alter bzw. rot „Datum prüfen“), Geburtsort, Staatsangehörigkeit; Fahrzeug: „Fahrzeug, z. B. …“, dann Kennzeichen; Objekt: Bezeichnung, „Anschrift oder Firma suchen“ | Person mit Bezeichnung, Fahrzeug Kennzeichen zuerst, Fehlerzeile oben | iOS behoben |
+| E4 | Frühere Angaben | Person (an Fahrzeug/Objekt), Anschrift (an Person/Fahrzeug), Genutztes Fahrzeug (an Person); „Frühere Angaben entfernen“ | nur Anschrift der Person | iOS behoben (Kern: `fruehereAngaben`) |
+| E5 | Insassen, Standort aufzeichnen | nicht im Editor (Insassen in der Ansicht) | zusätzlich im Editor | iOS entfernt |
+| E6 | Ziel löschen | Rückfrage „Ziel für alle löschen?“ mit Abbrechen/Löschen | Aktionsblatt „Ziel löschen?“ | iOS behoben |
+| E7 | Gruppe, Fotos und Dateien, Notizen mit Hinweis je Art, Standort-Menü | wie bisher | gleich | gleich |

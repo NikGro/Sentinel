@@ -32,6 +32,9 @@ object Zielverzeichnis {
     }
 
     /** Ohne Gruppen wie in der früheren App nach Art: Zielfahrzeuge, Zielpersonen, Zielobjekte. */
+    /** Plus im Ziele-Tab und auf der Gruppenseite wie bisher: Zielfahrzeug, Zielperson, Zielobjekt. */
+    val anlegenArten: List<Zielart> = listOf(Zielart.Fahrzeug, Zielart.Person, Zielart.Objekt)
+
     val arten: List<Triple<Zielart, String, String>> = listOf(
         Triple(Zielart.Fahrzeug, "Zielfahrzeuge", "Keine Zielfahrzeuge."),
         Triple(Zielart.Person, "Zielpersonen", "Keine Zielpersonen."),

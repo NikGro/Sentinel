@@ -64,6 +64,15 @@ class ZielansichtTest {
         assertEquals(Triple("p", "f", "Fahrer"), Triple(neu.von, neu.nach, neu.bezeichnung))
         val alt = Beziehungen.sichern(Beziehung("f", "p", "Halter"), "p", "f", neu = false, ich = "k")
         assertEquals("f", alt.von)
+        assertEquals(true, Zieleditor.leer(Ziel(art = Zielart.Fahrzeug)))
+        val alt2 = Ziel(art = Zielart.Fahrzeug, kennzeichen = "HH X 1", vorname = "Max", anschrift = "Weg 1")
+        assertEquals(listOf("Person" to "Max", "Anschrift" to "Weg 1"), Zieleditor.fruehereAngaben(alt2))
+        assertEquals(emptyList(), Zieleditor.fruehereAngaben(Zieleditor.ohneFruehereAngaben(alt2)))
+        assertEquals("HH X 1", Zieleditor.ohneFruehereAngaben(alt2).kennzeichen)
+        assertEquals(listOf("bezeichnung", "kennzeichen", "hinweise"), Zieleditor.felder(Zielart.Fahrzeug).map { it.schluessel })
+        assertEquals(false, Zieleditor.leer(Ziel(art = Zielart.Fahrzeug, kennzeichen = "HH X 1")))
+        assertEquals("Neu: Zielobjekt", Zieleditor.editorTitel(Zielart.Objekt, neu = true))
+        assertEquals("Zielperson bearbeiten", Zieleditor.editorTitel(Zielart.Person, neu = false))
     }
 }
 
