@@ -45,6 +45,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -102,13 +114,17 @@ fun NaviLeisteOben(n: Navistand, luftlinie: Double? = null) {
                 }
             }
             if (f != null) {
-                if (f.spuren.size > 1) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (f.spuren.isNotEmpty()) {
+                    // Fahrspuren wie auf iOS: nutzbare hell, übrige gedämpft.
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "Spuren: ${f.spuren.count { it.aktiv }} von ${f.spuren.size} nutzbar" },
+                    ) {
                         for (s in f.spuren) {
                             Box(
-                                Modifier.size(30.dp).background(if (s.aktiv) Color.White else Color.White.copy(alpha = 0.18f), RoundedCornerShape(6.dp)),
+                                Modifier.size(26.dp).background(Color.White.copy(alpha = if (s.aktiv) 0.18f else 0.06f), RoundedCornerShape(5.dp)),
                                 contentAlignment = Alignment.Center,
-                            ) { Icon((s.symbole.firstOrNull() ?: Manoever.Geradeaus).bild(), null, tint = if (s.aktiv) farbe else Color.White, modifier = Modifier.size(20.dp)) }
+                            ) { Icon((s.symbole.firstOrNull() ?: Manoever.Geradeaus).bild(), null, tint = if (s.aktiv) Color.White else Color.White.copy(alpha = 0.35f), modifier = Modifier.size(18.dp)) }
                         }
                     }
                 }
@@ -154,8 +170,10 @@ private fun gewaehlteArt(z: Naviziel): String = when (z) {
 @Composable
 fun NaviLeisteUnten(
     n: Navistand, sonderrechte: Boolean, sonderrechteUmschalten: () -> Unit, modusWaehlen: (Naviziel) -> Unit, beenden: () -> Unit,
-    zielImOepnv: Boolean = false, busUndBahn: (() -> Unit)? = null, mitVerbindung: Boolean = false, ueberschlagHinweis: String? = null,
+    zielImOepnv: Boolean = false, busUndBahn: (() -> Unit)? = null, mitVerbindung: Boolean = false, routing: Boolean = true,
     fortbewegung: Fortbewegung = Fortbewegung.Fahrzeug, fortbewegungWaehlen: (Fortbewegung) -> Unit = {},
+    /** Im ÖPNV: Verbindungskarte wie auf iOS. */
+    verbindungskarte: (@Composable () -> Unit)? = null,
 ) {
     val f = n.fortschritt
     val jetzt = System.currentTimeMillis()
@@ -170,7 +188,6 @@ fun NaviLeisteUnten(
                         Text("${Format.entfernung(f.restMeter)} · Ankunft ${Format.uhrzeit(f.ankunftMs(jetzt))}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else Text("Route wird berechnet …")
                     Text(n.titel.ifBlank { "Ziel" }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                    ueberschlagHinweis?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium) }
                     if (n.info.verkehr) Text("Umfährt Stau oder Sperrung", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
                 }
                 Button(
@@ -205,12 +222,15 @@ fun NaviLeisteUnten(
                     Icon(Icons.Filled.Tram, null, Modifier.size(18.dp))
                     Text(if (mitVerbindung) "Verbindung mit Bus und Bahn" else "Bus und Bahn", Modifier.padding(start = 8.dp))
                 }
-            } else {
+            }
+            verbindungskarte?.invoke()
+            // Wie auf iOS: Sonderrechte außer zu Fuß, gesperrt ohne Routing auf dem Server.
+            if (fortbewegung != Fortbewegung.Fuss) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Filled.Emergency, null, tint = if (sonderrechte) SentinelFarben.aPosition else MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Sonderrechte", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     androidx.compose.material3.Switch(
-                        checked = sonderrechte, onCheckedChange = { sonderrechteUmschalten() },
+                        checked = sonderrechte, onCheckedChange = { sonderrechteUmschalten() }, enabled = routing,
                         colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = SentinelFarben.aPosition),
                     )
                 }
@@ -227,4 +247,72 @@ fun Tempolimit(kmh: Int) {
             .border(4.dp, Color(0xFFE2001A), androidx.compose.foundation.shape.CircleShape),
         contentAlignment = Alignment.Center,
     ) { Text("$kmh", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+}
+
+/**
+ * Verbindung mit Bus und Bahn in der Navi-Leiste (wie auf iOS): Zeit und Umstiege, aufklappbar zu den Schritten
+ * (Fußweg in einer Zeile; Fahrt mit Richtung, Ab, An mit Halten und Echtzeit), eingeklappt die Abschnitte in einer Reihe.
+ */
+@Composable
+fun NaviVerbindungskarte(modell: de.nglab.sentinel.AppModell, nach: de.nglab.sentinel.kern.modell.GeoPunkt?) {
+    val v = de.nglab.sentinel.kern.oepnv.Verbindungen
+    val c by modell.oepnvVerbindung.collectAsStateWithLifecycle()
+    var laedt by remember { mutableStateOf(true) }
+    var offen by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(nach?.lat, nach?.lon) {
+        laedt = true
+        val api = modell.api
+        val o = modell.ort.value
+        if (api != null && o != null && nach != null) {
+            modell.oepnvVerbindung.value = v.laden(api, de.nglab.sentinel.kern.modell.GeoPunkt(o.lat, o.lon), nach).firstOrNull()
+        }
+        laedt = false
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { modell.oepnvVerbindung.value = null } }
+    val uhr = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+    fun zeit(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).format(uhr)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val verbindung = c
+        when {
+            verbindung != null -> {
+                Row(Modifier.fillMaxWidth().clickable { offen = !offen }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(v.titel(verbindung), fontWeight = FontWeight.SemiBold)
+                    Text(if (verbindung.transfers == 0) "ohne Umstieg" else "${verbindung.transfers}× umsteigen", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    Text(if (offen) "Weniger" else "Schritte", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
+                if (offen) {
+                    for (s in v.naviSchritte(verbindung)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.width(32.dp), contentAlignment = Alignment.TopCenter) {
+                            val linie = s.linie
+                            if (linie != null) Linienschild(linie, s.mode, groesse = 12f) else Icon(Icons.AutoMirrored.Filled.DirectionsWalk, null, Modifier.size(20.dp))
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            if (s.linie == null) Text(s.titel, style = MaterialTheme.typography.bodyMedium) else {
+                                Text(s.titel, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text(s.ab, style = MaterialTheme.typography.bodySmall)
+                                Text(s.an, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (s.echtzeit) Text("Echtzeit", style = MaterialTheme.typography.labelSmall, color = Color(0xFF34C759))
+                            }
+                        }
+                    }
+                } else {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        verbindung.legs.forEachIndexed { i, a ->
+                            if (i > 0) Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (a.zuFuss) Text("${v.minuten(a)} Min. zu Fuß", style = MaterialTheme.typography.labelMedium)
+                            else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Linienschild(a.name, a.mode)
+                                Text("${zeit(a.from.time)} ${a.from.name}", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+            laedt -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                Text("Verbindung wird gesucht …")
+            }
+            else -> Text("Keine Verbindung gefunden.")
+        }
+    }
 }

@@ -506,9 +506,10 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
                     hinfuehren(n.ziel)
                 }, modusWaehlen = { hinfuehren(it) }, beenden = ::naviBeenden,
                     zielImOepnv = de.nglab.sentinel.kern.navi.Navizielaufloesung.oepnvFahrzeug(n.ziel, stand) != null,
-                    busUndBahn = if (stand.ich?.data?.fortbewegung != de.nglab.sentinel.kern.modell.Fortbewegung.Fahrzeug) ({ verbindungenOffen = true }) else null,
+                    busUndBahn = if (stand.ich?.data?.fortbewegung == de.nglab.sentinel.kern.modell.Fortbewegung.Fuss) ({ verbindungenOffen = true }) else null,
+                    verbindungskarte = if (stand.ich?.data?.fortbewegung == de.nglab.sentinel.kern.modell.Fortbewegung.Oepnv) ({ NaviVerbindungskarte(modell, n.route.lastOrNull()) }) else null,
                     mitVerbindung = verbindung != null,
-                    ueberschlagHinweis = de.nglab.sentinel.kern.navi.Ueberschlag.hinweis(stand),
+                    routing = stand.routing,
                     fortbewegung = stand.ich?.data?.fortbewegung ?: Fortbewegung.Fahrzeug,
                     fortbewegungWaehlen = { art ->
                         if (art == Fortbewegung.Fahrzeug) fahrzeugWahl = true
