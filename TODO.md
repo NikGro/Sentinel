@@ -55,6 +55,12 @@ Kotlin-Kern) wird nicht weitergeführt. Sicherung des Neubau-Stands auf dem NAS:
 - **Kurzübersicht (Blatt nach dem Antippen eines Objekts):** Der dunkle, nach unten auslaufende Rand hinter den
   Knöpfen oben soll nur im hochgezogenen Blatt erscheinen, damit darunter scrollender Inhalt sauber verschwindet. In
   der kleinen Anfangsgröße ist er derzeit sichtbar. Dort soll normales Liquid Glass bleiben.
+- **Gruppenseite der Ziele:** Plus-Knopf in der Gruppe. Das neue Ziel wird angelegt und die Gruppe ist schon
+  vorausgewählt. Nach 0.41 gibt es das im Repository bereits (Commit `f3632d9`, `TargetListScreen`), nur übernehmen.
+- **Mehrfachauswahl:** Der blaue Knopf mit den drei Punkten wirkt unstimmig. Entweder ist der Knopf zu klein oder das
+  Symbol zu groß. Größe und Symbol an die anderen runden Knöpfe angleichen.
+- **Beziehungen beim Bearbeiten eines Ziels:** Einträge durch seitliches Wischen löschen, wie in den anderen Listen.
+  Gegebenenfalls mit Rückfrage.
 - **Live-Aktivität auf dem Sperrbildschirm:**
   - Einsatzinformationen wie in der Lageleiste anzeigen: wie viele online, Funkkanal, Modus bzw. A-Position.
   - Einen Knopf „Sitzung verlassen“, der die Instanz direkt verlässt. Danach endet die Live-Aktivität.
