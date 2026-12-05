@@ -1,5 +1,20 @@
 # Änderungen
 
+## 0.51.2
+
+Weiterer Abgleich mit der früheren App.
+
+- ÖPNV: Linienschilder und Fahrzeugsymbole wie früher; Fahrzeug oder Haltestelle antippen öffnet unten die Karte
+  mit Ziel, Echtzeit bzw. Verspätung, Abfahrten und Einsteigen; Detailansicht der Fahrt mit Abschnitt, nächstem
+  Halt, Ankunft, Echtzeit- oder Fahrplanhinweis und Countdown bis zum Verschwinden
+- Dienstfahrzeuge: Detailansicht mit Hinführen, Bild, „Im heutigen Einsatz“, Besatzung und Standort; Editor wie
+  früher (Funkrufname mit Formathinweis, Fahrzeugbild, GPS-Tracker, Löschen); Wischen zum Löschen in der Kräfteliste
+- Ziele: Standort setzen wie früher – „Von Hand“ öffnet die Standortwahl mit eigener Karte und Adresssuche,
+  „Tracker“ die Trackerwahl, „A-Position“ gilt sofort; im Editor das frühere Menü (Karte oder Adresse, Anschrift als
+  Standort, Mein Standort, GPS-Tracker, von Hand gesetzten Standort entfernen)
+- Profil wie früher mit Pflichtangaben, Profilbild, Handynummer aus Kontakten und „Dieses Gerät abmelden“
+- Fotos überall über dasselbe Fotofeld (aufnehmen, aus Mediathek wählen, entfernen)
+
 ## 0.51.1
 
 Detailabgleich Ansicht für Ansicht mit der früheren App (Bildschirmfotos alt und neu nebeneinander).
