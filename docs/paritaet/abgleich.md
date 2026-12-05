@@ -116,3 +116,14 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | Z5 | Auswahl | gedrückt halten; Zeile „2 Ziele ausgewählt“ mit blauen Kapseln „Optionen“ (Alle auswählen, Zur Gruppe hinzufügen ▸ Gruppen mit Symbol / Neue Gruppe …, Aus Gruppe entfernen, Fertig) und „Fertig“; Häkchenkreise | Bearbeitungsmodus der Liste | iOS behoben |
 | Z6 | Löschen | Wischen „Löschen“ | fehlte | iOS behoben |
 | Z7 | Gruppen-Editor | „Name, z. B. Verfahren Nord“, Farbe (Palette), Symbol (16 im Raster), „Neue Gruppe“/„Gruppe bearbeiten“, Sichern | Name, 8 Farben, Löschen | iOS behoben |
+
+## Zielansicht und Beziehungen (TargetDetail, RelationsSection, RelationEditor)
+
+| # | Element | Soll (alt) | Neu vorher | Stand |
+|---|---|---|---|---|
+| B1 | Beziehungszeile | Symbol in Zielfarbe (28), Name fett, darunter „Halter · Zielfahrzeug“ (ohne Bezeichnung „Verbunden“); beendet blass und durchgestrichen; in der Ansicht Antippen öffnet das Ziel | Name links, Bezeichnung rechts | iOS behoben (Kern: `Beziehungen.details`) |
+| B2 | Editor-Abschnitt | „Nicht zugeordnet“, Zeilen mit Pfeil (Antippen öffnet die Beziehung), „Beziehung hinzufügen“, Fußzeile | Zeilen mit „Lösen“ | iOS behoben |
+| B3 | Beziehung anlegen | „Neue Beziehung“: Suche „Suchen: Name, Kennzeichen, Anschrift“, „Neu anlegen und verbinden“ (Neu: Zielperson/Zielfahrzeug/Zielobjekt), Ziele nach Art mit zweiter Zeile; danach „Verbunden mit“ mit „Ändern“ und „Art der Beziehung“ | Auswahlliste „Mit“ und Vorschlagskapseln | iOS behoben (Kern: `Beziehungen.auswahl`, `sichern`) |
+| B4 | Beziehung bearbeiten | „Beziehung“, Art ändern, „Beziehung löschen“ mit Rückfrage „Beziehung löschen?“ | fehlte | iOS behoben |
+| B5 | Schluss der Ansicht | nur „Zuletzt geändert von …“ als kleine Zeile; kein Kartenschalter (der sitzt in der Liste) | zusätzlicher Schalter „Auf der Karte zeigen“ | iOS behoben |
+| B6 | Zielobjekt ohne Ort | Hinweis „Noch kein Standort …“ unter der Karte | über der Karte | iOS behoben |

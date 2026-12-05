@@ -1,3 +1,30 @@
+                Section {
+                    let verbunden = stand.verbundeneZiele(zielId: id)
+                    if verbunden.isEmpty { Text(Beziehungen.shared.KEINE).foregroundStyle(.secondary) }
+                    ForEach(verbunden, id: \.beziehung.id) { b in
+                        Button {
+                            beziehung = BeziehungKontext(id: b.beziehung.id, beziehung: b.beziehung.data, neu: false)
+                        } label: {
+                            HStack {
+                                BeziehungsZeile(beziehung: b.beziehung.data, anderes: b.anderes.data)
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Button("Beziehung hinzufügen", systemImage: "link.badge.plus") {
+                        beziehung = BeziehungKontext(id: Lage.companion.neueId(), beziehung: Beziehungen.shared.leer(von: id), neu: true)
+                    }
+                } header: {
+                    Text("Beziehungen")
+                } footer: {
+                    Text(Beziehungen.shared.HINWEIS)
+                }
+
 import MapKit
 import SentinelKern
 import SwiftUI
@@ -463,15 +490,16 @@ struct Zielansicht: View {
                 unterwegs(v.data)
                 insassen(v.data)
                 karte(v.data)
+                ohneStandort(v)
                 beziehungen()
                 angaben(v.data)
                 if !Anhaenge.shared.bilder(z: v.data).isEmpty || !Anhaenge.shared.dateien(z: v.data).isEmpty {
                     Section("Fotos und Dateien") { AnhaengeAbschnitt(ziel: v.data, aendern: { _ in }, nurAnsehen: true) }
                 }
                 Section {
-                    Toggle("Auf der Karte zeigen", isOn: Binding(get: { modell.stand.zielEingeblendet(id: id) }, set: { _ = modell.lage.zielEinblenden(zielId: id, sichtbar: $0) }))
-                } footer: {
                     Text("Zuletzt geändert von \(modell.stand.name(akteurId: v.updatedBy)), \(Format.shared.vor(ms: v.updatedAt, jetztMs: jetzt))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
             // Hinführen, Standort und Unterwegs eng beieinander (wie bisher).
@@ -541,7 +569,6 @@ struct Zielansicht: View {
         let z = v.data
         let gebunden = z.bindung.map { $0.art != .fuss && $0.zielId != nil } ?? false
         let quellen = Zieleditor.shared.quellen(z: z)
-        let o = modell.stand.ortung(ziel: v, jetztMs: jetzt, tiefe: 0)
         if quellen.count > 1, !gebunden {
             Section("Standort") {
                 VStack(alignment: .leading, spacing: 8) {
@@ -571,7 +598,12 @@ struct Zielansicht: View {
                 }
                 .padding(.vertical, 2)
             }
-        } else if z.art == .objekt, o == nil {
+        }
+    }
+
+    /// Zielobjekt ohne Ort: Hinweis wie bisher unter der Karte (der Ort kommt über die Anschrift).
+    @ViewBuilder private func ohneStandort(_ v: Versioniert<Ziel>) -> some View {
+        if v.data.art == .objekt, modell.stand.ortung(ziel: v, jetztMs: jetzt, tiefe: 0) == nil {
             Section("Standort") {
                 Text("Noch kein Standort. Unter Bearbeiten die Anschrift wählen.").foregroundStyle(.secondary)
             }
@@ -739,15 +771,43 @@ struct Zielansicht: View {
             Section("Beziehungen") {
                 ForEach(verbunden, id: \.beziehung.id) { b in
                     if kurz {
-                        LabeledContent(b.anderes.data.anzeigename, value: b.beziehung.data.bezeichnung)
+                        BeziehungsZeile(beziehung: b.beziehung.data, anderes: b.anderes.data)
                     } else {
                         NavigationLink(value: b.anderes.id) {
-                            LabeledContent(b.anderes.data.anzeigename, value: b.beziehung.data.bezeichnung)
+                            BeziehungsZeile(beziehung: b.beziehung.data, anderes: b.anderes.data)
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/// Zeile einer Beziehung wie bisher: Symbol in Zielfarbe, Name fett, darunter „Halter · Zielfahrzeug“; beendete blass
+/// und durchgestrichen.
+struct BeziehungsZeile: View {
+    let beziehung: Beziehung
+    let anderes: Ziel
+
+    var body: some View {
+        let beendet = Beziehungen.shared.beendet(b: beziehung)
+        HStack(spacing: 12) {
+            Image(systemName: ZielAbschnitte.symbol(anderes.art))
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Color.ziele)
+                .frame(width: 28)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(anderes.anzeigename)
+                    .font(.body.weight(.semibold))
+                    .strikethrough(beendet)
+                Text(Beziehungen.shared.details(b: beziehung, anderes: anderes))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+        }
+        .opacity(beendet ? 0.6 : 1)
     }
 }
 
@@ -763,7 +823,7 @@ private struct ZielEditor: View {
 
     @State private var z: Ziel?
     @State private var loeschen = false
-    @State private var beziehungNeu = false
+    @State private var beziehung: BeziehungKontext?
     @State private var standortWahl = false
     @State private var sucheAnschrift = false
     @State private var ortFehler: String?
@@ -910,8 +970,8 @@ private struct ZielEditor: View {
                     z = Zieleditor.shared.standortSetzen(z: z ?? v.data, p: p, jetztMs: Int64(Date.now.timeIntervalSince1970 * 1000))
                 }
             }
-            .sheet(isPresented: $beziehungNeu) {
-                BeziehungAnlegen(id: id)
+            .sheet(item: $beziehung) { k in
+                BeziehungEditor(eigenesId: id, kontext: k)
             }
         } else {
             ContentUnavailableView("Ziel nicht mehr vorhanden", systemImage: "questionmark.circle")
@@ -1030,47 +1090,113 @@ private struct ZielEditor: View {
 
 }
 
-private struct BeziehungAnlegen: View {
+struct BeziehungKontext: Identifiable {
+    let id: String
+    let beziehung: Beziehung
+    let neu: Bool
+}
+
+/// Beziehung anlegen oder bearbeiten wie bisher: anderes Ziel wählen (vorhanden, über die Suche, oder neu anlegen),
+/// dann nur die Art der Beziehung als Freitext; bestehende lassen sich löschen.
+private struct BeziehungEditor: View {
     @Environment(AppModell.self) private var modell
     @Environment(\.dismiss) private var schliessen
-    let id: String
-    @State private var anderes = ""
-    @State private var bezeichnung = ""
+    let eigenesId: String
+    let kontext: BeziehungKontext
+    @State private var b: Beziehung
+    @State private var anderesId: String
+    @State private var suche = ""
+    @State private var anlegen: NeuesZielAuswahl?
+    @State private var loeschen = false
+
+    init(eigenesId: String, kontext: BeziehungKontext) {
+        self.eigenesId = eigenesId
+        self.kontext = kontext
+        _b = State(initialValue: kontext.beziehung)
+        _anderesId = State(initialValue: kontext.beziehung.nach.isEmpty ? "" : kontext.beziehung.andere(als: eigenesId))
+    }
 
     var body: some View {
         let stand = modell.stand
-        let kandidaten = Beziehungen.shared.kandidaten(stand: stand, zielId: id)
+        let anderes = anderesId.isEmpty ? nil : stand.ziele[anderesId]
         NavigationStack {
             Form {
-                Picker("Mit", selection: $anderes) {
-                    ForEach(kandidaten, id: \.id) { k in Text(k.data.anzeigename).tag(k.id) }
-                }
-                Section {
-                    TextField("Beziehung, z. B. Halter, Fahrer, Bewohner", text: $bezeichnung)
-                    ScrollView(.horizontal, showsIndicators: false) {
+                if let anderes {
+                    Section("Verbunden mit") {
                         HStack {
-                            ForEach(Beziehungen.shared.vorschlaege, id: \.self) { v in
-                                Button(v) { bezeichnung = v }.buttonStyle(.bordered).buttonBorderShape(.capsule)
+                            Label(anderes.data.anzeigename, systemImage: ZielAbschnitte.symbol(anderes.data.art))
+                            Spacer()
+                            if kontext.neu {
+                                Button("Ändern") { anderesId = "" }
+                                    .font(.subheadline)
+                            }
+                        }
+                    }
+                    Section {
+                        TextField(Beziehungen.shared.ART_PLATZHALTER, text: Binding(get: { b.bezeichnung }, set: { b = Beziehungen.shared.mitBezeichnung(b: b, text: $0) }), axis: .vertical)
+                            .lineLimit(1...3)
+                    } header: {
+                        Text("Art der Beziehung")
+                    }
+                } else {
+                    Section {
+                        TextField(Beziehungen.shared.SUCHE, text: $suche)
+                            .autocorrectionDisabled()
+                    }
+                    Section("Neu anlegen und verbinden") {
+                        ForEach(Beziehungen.shared.neuArten, id: \.self) { art in
+                            Button("Neu: \(Zieleditor.shared.artTitel(art: art))", systemImage: ZielAbschnitte.symbol(art)) {
+                                anlegen = NeuesZielAuswahl(ziel: Beziehungen.shared.neuesZiel(art: art))
+                            }
+                        }
+                    }
+                    ForEach(Beziehungen.shared.auswahl(stand: stand, eigenesId: eigenesId, suche: suche), id: \.titel) { a in
+                        Section(a.titel) {
+                            ForEach(a.ziele, id: \.id) { z in
+                                Button {
+                                    anderesId = z.id
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(z.data.anzeigename).foregroundStyle(.primary)
+                                        if let zweite = z.data.zweiteZeile {
+                                            Text(zweite).font(.caption).foregroundStyle(.secondary)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
+                if !kontext.neu {
+                    Section {
+                        Button("Beziehung löschen", systemImage: "trash", role: .destructive) { loeschen = true }
+                    }
+                }
             }
-            .navigationTitle("Verbinden")
+            .navigationTitle(kontext.neu ? "Neue Beziehung" : "Beziehung")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { schliessen() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Verbinden") {
-                        _ = modell.lage.setzen(art: .beziehung, id: Lage.companion.neueId(), daten: Beziehungen.shared.neu(von: id, nach: anderes, bezeichnung: bezeichnung, ich: stand.ichId))
+                    Button("Sichern") {
+                        let fertig = Beziehungen.shared.sichern(b: b, eigenesId: eigenesId, anderesId: anderesId, neu: kontext.neu, ich: stand.ichId)
+                        _ = modell.lage.setzen(art: .beziehung, id: kontext.id, daten: fertig)
                         schliessen()
                     }
-                    .disabled(anderes.isEmpty)
+                    .disabled(anderes == nil)
                 }
             }
-            .onAppear { anderes = kandidaten.first?.id ?? "" }
+            .alert("Beziehung löschen?", isPresented: $loeschen) {
+                Button("Abbrechen", role: .cancel) {}
+                Button("Löschen", role: .destructive) {
+                    _ = modell.lage.loeschen(art: .beziehung, id: kontext.id)
+                    schliessen()
+                }
+            }
+            .sheet(item: $anlegen) { n in
+                ZielAnlegen(ziel: n.ziel) { neueId in anderesId = neueId }
+            }
         }
-        .presentationDetents([.medium])
     }
 }
 

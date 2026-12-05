@@ -283,6 +283,43 @@ object Beziehungen {
         return stand.zieleSortiert.filter { it.id != zielId && it.id !in verbunden }
     }
 
+    const val KEINE = "Nicht zugeordnet"
+    const val HINWEIS = "Personen, Fahrzeuge und Objekte werden als eigene Ziele angelegt und hier verbunden."
+    const val SUCHE = "Suchen: Name, Kennzeichen, Anschrift"
+    const val ART_PLATZHALTER = "z. B. Halter, Fahrer, Bewohner"
+
+    /** Zweite Zeile wie bisher: „Halter · Zielfahrzeug“, ohne Bezeichnung „Verbunden · …“. */
+    fun details(b: Beziehung, anderes: Ziel): String =
+        listOf(b.bezeichnung.ifBlank { "Verbunden" }, Zieleditor.artTitel(anderes.art)).joinToString(" · ")
+
+    fun beendet(b: Beziehung): Boolean = b.status == BeziehungsStatus.Beendet
+
+    fun mitBezeichnung(b: Beziehung, text: String): Beziehung = b.copy(bezeichnung = text.take(80))
+
+    /** Neue Beziehung geht von diesem Ziel aus; eine bestehende behält ihre Richtung. */
+    fun sichern(b: Beziehung, eigenesId: String, anderesId: String, neu: Boolean, ich: String?): Beziehung =
+        if (neu) b.copy(von = eigenesId, nach = anderesId, bezeichnung = b.bezeichnung.trim(), status = BeziehungsStatus.Bestaetigt, herkunft = ich ?: "")
+        else b.copy(bezeichnung = b.bezeichnung.trim())
+
+    fun leer(von: String): Beziehung = Beziehung(von = von, nach = "")
+
+    /** Auswahl des anderen Ziels wie bisher: nach Art (Zielpersonen, Zielfahrzeuge, Zielobjekte), über die Suche gefiltert. */
+    fun auswahl(stand: LageStand, eigenesId: String, suche: String): List<Zielabschnitt> {
+        val q = Sortierung.text(suche).trim()
+        val ziele = stand.zieleSortiert.filter { z ->
+            z.id != eigenesId && (q.isEmpty() || listOf(z.data.anzeigename, z.data.kennzeichen, z.data.anschrift, z.data.bezeichnung).any { q in Sortierung.text(it) })
+        }
+        return listOf(Zielart.Person to "Zielpersonen", Zielart.Fahrzeug to "Zielfahrzeuge", Zielart.Objekt to "Zielobjekte").mapNotNull { (art, titel) ->
+            ziele.filter { it.data.art == art }.takeIf { it.isNotEmpty() }?.let { Zielabschnitt(null, titel, null, it, art, "") }
+        }
+    }
+
+    /** „Neu: Zielperson“ usw. in der Reihenfolge der bisherigen App. */
+    val neuArten: List<Zielart> = listOf(Zielart.Person, Zielart.Fahrzeug, Zielart.Objekt)
+
+    /** Neues Ziel aus „Neu anlegen und verbinden“, noch ohne Standort. */
+    fun neuesZiel(art: Zielart): Ziel = Ziel(art = art)
+
     fun statusTitel(s: BeziehungsStatus): String = when (s) {
         BeziehungsStatus.Vermutet -> "Vermutet"
         BeziehungsStatus.Bestaetigt -> "Bestätigt"

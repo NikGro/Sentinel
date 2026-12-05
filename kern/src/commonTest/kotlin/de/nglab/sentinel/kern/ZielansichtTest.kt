@@ -1,8 +1,10 @@
 package de.nglab.sentinel.kern
 
+import de.nglab.sentinel.kern.lage.Beziehungen
 import de.nglab.sentinel.kern.lage.Bindungsziel
 import de.nglab.sentinel.kern.lage.LageStand
 import de.nglab.sentinel.kern.lage.Zieleditor
+import de.nglab.sentinel.kern.modell.Beziehung
 import de.nglab.sentinel.kern.modell.BindungsArt
 import de.nglab.sentinel.kern.modell.Versioniert
 import de.nglab.sentinel.kern.modell.ZeitPunkt
@@ -42,6 +44,26 @@ class ZielansichtTest {
         val raus = Zieleditor.binden(neu, "p", Bindungsziel(BindungsArt.Fuss, null, ""), 9)!!
         assertNull(raus.bindung)
         assertEquals(54.0, raus.standort?.lat)
+    }
+
+    @Test
+    fun beziehungenWieBisher() {
+        val stand = LageStand(
+            ziele = mapOf(
+                "p" to Versioniert("p", data = Ziel(art = Zielart.Person, vorname = "Max", nachname = "Muster")),
+                "f" to Versioniert("f", data = Ziel(art = Zielart.Fahrzeug, kennzeichen = "HH X 1")),
+                "o" to Versioniert("o", data = Ziel(art = Zielart.Objekt, bezeichnung = "Lager", anschrift = "Hafenweg 2")),
+            ),
+        )
+        val f = stand.ziele["f"]!!.data
+        assertEquals("Verbunden · Zielfahrzeug", Beziehungen.details(Beziehung("p", "f"), f))
+        assertEquals("Halter · Zielfahrzeug", Beziehungen.details(Beziehung("p", "f", bezeichnung = "Halter"), f))
+        assertEquals(listOf("Zielfahrzeuge", "Zielobjekte"), Beziehungen.auswahl(stand, "p", "").map { it.titel })
+        assertEquals(listOf("o"), Beziehungen.auswahl(stand, "p", "hafen").flatMap { a -> a.ziele.map { it.id } })
+        val neu = Beziehungen.sichern(Beziehungen.mitBezeichnung(Beziehungen.leer("p"), " Fahrer "), "p", "f", neu = true, ich = "k")
+        assertEquals(Triple("p", "f", "Fahrer"), Triple(neu.von, neu.nach, neu.bezeichnung))
+        val alt = Beziehungen.sichern(Beziehung("f", "p", "Halter"), "p", "f", neu = false, ich = "k")
+        assertEquals("f", alt.von)
     }
 }
 

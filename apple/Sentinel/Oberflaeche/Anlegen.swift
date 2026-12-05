@@ -632,6 +632,8 @@ struct ZielAnlegen: View {
     @Environment(AppModell.self) private var modell
     @Environment(\.dismiss) private var schliessen
     let ziel: Ziel
+    /// Aus „Neu anlegen und verbinden“: meldet die neue Ziel-ID zurück.
+    var angelegt: ((String) -> Void)? = nil
     @State private var vorname = ""
     @State private var nachname = ""
     @State private var bezeichnung = ""
@@ -668,7 +670,9 @@ struct ZielAnlegen: View {
                     Button("Sichern") {
                         let fertig = Zielerfassung.shared.fertig(z: ziel, vorname: vorname, nachname: nachname, bezeichnung: bezeichnung,
                                                                  kennzeichen: kennzeichen, anschrift: anschrift, hinweise: hinweise)
-                        _ = modell.lage.setzen(art: .ziel, id: Lage.companion.neueId(), daten: fertig)
+                        let neueId = Lage.companion.neueId()
+                        _ = modell.lage.setzen(art: .ziel, id: neueId, daten: fertig)
+                        angelegt?(neueId)
                         schliessen()
                     }
                     .accessibilityIdentifier("Sichern")
