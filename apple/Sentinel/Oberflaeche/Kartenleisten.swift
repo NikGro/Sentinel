@@ -206,6 +206,8 @@ struct Fortbewegungswahl: View {
             .frame(maxWidth: .infinity)
             .frame(height: Mass.knopf)
             .sensoryFeedback(.selection, trigger: ich.data.fortbewegung)
+            // Wie bisher: im Ruhemodus nicht wählbar.
+            .disabled(!ich.data.aktiv)
         }
     }
 }

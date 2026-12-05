@@ -1109,7 +1109,7 @@ private struct RunderKnopf: View {
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .glassEffect(betont ? .regular.tint(.blue).interactive() : .regular.interactive(), in: .circle)
+        .glassEffect(betont ? .regular.tint(.accentColor).interactive() : .regular.interactive(), in: .circle)
         .accessibilityLabel(titel)
     }
 }
