@@ -51,6 +51,8 @@ class AppModell(private val kontext: Context) {
     /** Letzte Meldung (Fehler, Hinweise), zur Anzeige als Banner. */
     /** „Dauerhafte Orte bearbeiten“ ist offen (nur auf diesem Gerät). */
     val dauerhaftOffen = MutableStateFlow(false)
+    /** Hauptmenü (Instanzen) über dem Dienst offen, z. B. nach „Fertig“ in einem Sonderbereich (wie auf iOS). */
+    val hauptmenueOffen = MutableStateFlow(false)
     /** Gewählte Verbindung mit Bus und Bahn (zu Fuß), auf der Karte statt der Fußroute. */
     val oepnvVerbindung = MutableStateFlow<de.nglab.sentinel.kern.oepnv.Oepnvverbindung?>(null)
     /** Instanz vor dem Öffnen eines Pakets; „Fertig“ kehrt dorthin zurück. */

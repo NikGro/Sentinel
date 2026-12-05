@@ -106,10 +106,10 @@ private enum class Tab(val titel: String, val bild: ImageVector) {
 @Composable
 fun Hauptansicht(modell: AppModell) {
     val stand by modell.lage.stand.collectAsStateWithLifecycle()
-    var hauptmenue by rememberSaveable { mutableStateOf(false) }
+    val hauptmenue by modell.hauptmenueOffen.collectAsStateWithLifecycle()
     val dauerhaft by modell.dauerhaftOffen.collectAsStateWithLifecycle()
     if ((!stand.imDienst && !dauerhaft) || hauptmenue) {
-        Hauptmenue(modell, stand) { hauptmenue = false }
+        Hauptmenue(modell, stand) { modell.hauptmenueOffen.value = false }
         return
     }
     var tab by rememberSaveable { mutableStateOf(Tab.Lage) }
@@ -137,7 +137,7 @@ fun Hauptansicht(modell: AppModell) {
                     oepnvEinsteigen = { id -> auftrag = Anlegeauftrag(oepnv = de.nglab.sentinel.kern.oepnv.OepnvZweck.Zielperson(id)); tab = Tab.Lage },
                 )
                 Tab.Kraefte -> Kraefteliste(modell, stand, hinfuehren = { o -> auftrag = Anlegeauftrag(ziel = Naviziel.Objekt(o)); tab = Tab.Lage }) { fokus = it; tab = Tab.Lage }
-                Tab.Mehr -> Mehr(modell, stand) { hauptmenue = true }
+                Tab.Mehr -> Mehr(modell, stand) { modell.hauptmenueOffen.value = true }
             }
         }
     }
@@ -409,6 +409,7 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
             Bereichsleiste(text, Sonderbereich.hinweis(sonderbereich)) {
                 if (sonderbereich == de.nglab.sentinel.kern.lage.Bereich.Paket) modell.lage.instanzWechseln(Sonderbereich.zurueck(stand, modell.vorherigeInstanz))
                 modell.dauerhaftOffen.value = false
+                modell.hauptmenueOffen.value = true
             }
         }
 

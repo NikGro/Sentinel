@@ -75,6 +75,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -689,23 +691,37 @@ private fun BeziehungAnlegen(stand: LageStand, id: String, abbrechen: () -> Unit
     )
 }
 
-/** Anschrift mit Vorschlägen aus der Ortssuche; ein Vorschlag übernimmt die Anschrift und setzt den Standort. */
+/**
+ * Anschrift mit Vorschlägen aus der Ortssuche (wie auf iOS): bis zu drei Zeilen, Löschknopf beim Tippen, Vorschläge
+ * nur solange das Feld aktiv ist und nahe dem eigenen Standort; ein Vorschlag übernimmt Anschrift und Standort.
+ */
 @Composable
 private fun AnschriftFeld(modell: AppModell, titel: String, wert: String, aendern: (String) -> Unit, waehlen: (de.nglab.sentinel.kern.netz.Suchtreffer) -> Unit) {
     var tippt by remember { mutableStateOf(false) }
+    var fokus by remember { mutableStateOf(false) }
     var vorschlaege by remember { mutableStateOf(emptyList<de.nglab.sentinel.kern.netz.Suchtreffer>()) }
+    val fokusSteuerung = androidx.compose.ui.platform.LocalFocusManager.current
     androidx.compose.runtime.LaunchedEffect(wert, tippt) {
         if (!tippt || wert.trim().length < 3) { vorschlaege = emptyList(); return@LaunchedEffect }
         kotlinx.coroutines.delay(300)
-        vorschlaege = runCatching { modell.api?.suche(wert, null) ?: emptyList() }.getOrDefault(emptyList()).filter { it.art != "objekt" }.take(5)
+        val nahe = modell.ort.value?.let { de.nglab.sentinel.kern.modell.GeoPunkt(it.lat, it.lon) }
+        vorschlaege = runCatching { modell.api?.suche(wert, nahe) ?: emptyList() }.getOrDefault(emptyList()).filter { it.art != "objekt" }.take(5)
     }
     Column {
-        OutlinedTextField(value = wert, onValueChange = { tippt = true; aendern(it) }, label = { Text(titel) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        for (t in vorschlaege) ListItem(
+        OutlinedTextField(
+            value = wert, onValueChange = { tippt = true; aendern(it) }, label = { Text(titel) }, maxLines = 3,
+            trailingIcon = if (fokus && wert.isNotEmpty()) {
+                { IconButton(onClick = { aendern(""); vorschlaege = emptyList() }) { Icon(Icons.Filled.Cancel, "Feld leeren") } }
+            } else null,
+            modifier = Modifier.fillMaxWidth().onFocusChanged { f ->
+                fokus = f.isFocused
+                if (!f.isFocused) { vorschlaege = emptyList(); tippt = false }
+            },
+        )
+        if (fokus) for (t in vorschlaege) ListItem(
             headlineContent = { Text(t.titel) },
             supportingContent = { if (t.untertitel.isNotBlank()) Text(t.untertitel) },
-            leadingContent = { Icon(Icons.Filled.Place, null) },
-            modifier = Modifier.clickable { tippt = false; vorschlaege = emptyList(); waehlen(t) },
+            modifier = Modifier.clickable { tippt = false; vorschlaege = emptyList(); fokusSteuerung.clearFocus(); waehlen(t) },
         )
     }
 }
