@@ -616,7 +616,7 @@ struct Lagebildschirm: View {
                     tempolimitJetzt = tempolimitAbfrage.kmh.map { Int($0.int32Value) }
                 }
             }
-            .sheet(isPresented: $lageUebersicht) { LageUebersicht().presentationDetents([.medium, .large]) }
+            .sheet(isPresented: $lageUebersicht) { LageUebersicht() }
             .overlay(alignment: .topTrailing) {
                 knopfspalte
             }
@@ -1252,35 +1252,141 @@ struct Tempoanzeige: View {
 /// Lageübersicht (aus der Lageleiste): Einsatz, Funkkanal, A-Position und Erreichbarkeit der Kräfte mit Anrufen.
 struct LageUebersicht: View {
     @Environment(AppModell.self) private var modell
+    @Environment(\.dismiss) private var schliessen
+    @State private var kanalOffen = false
+    @State private var hinweiseOffen = false
 
     var body: some View {
         let stand = modell.stand
-        let jetzt = Int64(Date.now.timeIntervalSince1970 * 1000)
+        let e = stand.einsatz
         NavigationStack {
             List {
-                Section {
-                    let zeile = [stand.einsatz.funkkanal.map { "Kanal \($0)" }, stand.aHalter.map { "A: \($0.data.spitzname) (\(stand.fortbewegungText(f: $0.data)))" }].compactMap { $0 }.joined(separator: " · ")
-                    Text(zeile.isEmpty ? "Kein Kanal, keine A" : zeile).foregroundStyle(.secondary)
-                    if !stand.einsatz.hinweise.isEmpty { Text(stand.einsatz.hinweise) }
+                Section("Einsatz") {
+                    LabeledContent("Lage") { Text(stand.aktuelleInstanz?.data.name ?? "–") }
+                    Button { kanalOffen = true } label: {
+                        LabeledContent {
+                            Text(e.funkkanal ?? "nicht gesetzt").monospacedDigit()
+                        } label: {
+                            Label("Funkkanal", systemImage: "antenna.radiowaves.left.and.right")
+                        }
+                    }
+                    .tint(.primary)
+                    if !e.hinweise.isEmpty { Text(e.hinweise).font(.callout) }
+                    Button("Titel und Hinweise bearbeiten", systemImage: "square.and.pencil") { hinweiseOffen = true }
+                }
+                Section("A-Position") {
+                    if let a = stand.aHalter, let seit = e.a?.seit {
+                        LabeledContent(stand.beschriftung(f: a.data)) {
+                            Text("seit \(Date(timeIntervalSince1970: Double(seit) / 1000).formatted(date: .omitted, time: .shortened))")
+                        }
+                        if a.data.fortbewegung == .oepnv, let l = a.data.oepnv {
+                            Label("\(l.linie) Richtung \(l.richtung)", systemImage: "tram.fill")
+                            ForEach(Array(e.ueberschlagen.naechste.enumerated()), id: \.offset) { i, halt in
+                                HStack {
+                                    Text("\(i + 1).").monospacedDigit().foregroundStyle(.secondary)
+                                    Text(halt.name)
+                                    Spacer()
+                                    let zugewiesen = e.ueberschlagen.zuweisungen.filter { $0.value == halt }.compactMap { stand.kraefte.first(where: { k in k.id == $0.key })?.data.spitzname }
+                                    if !zugewiesen.isEmpty {
+                                        Text(zugewiesen.joined(separator: ", ")).font(.caption).foregroundStyle(.green)
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Text("Niemand hält die A-Position.").foregroundStyle(.secondary)
+                    }
                 }
                 Section("Kräfte") {
                     ForEach(Kraefteansicht.shared.sortiert(stand: stand), id: \.id) { f in
-                        HStack {
+                        HStack(spacing: 12) {
+                            Kraftbild(spitzname: f.data.spitzname, foto: f.data.fotoBlob, groesse: 36,
+                                      farbe: stand.istOnline(fahnderId: f.id) && f.data.aktiv ? .green : .gray)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(f.data.spitzname)
-                                Text(Kraefteansicht.shared.status(stand: stand, f: f, jetztMs: jetzt)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                Text(f.data.spitzname).font(.body.weight(.semibold))
+                                Text(f.data.aktiv ? stand.fortbewegungText(f: f.data) : "Ruhemodus").font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
                             if !f.data.telefon.isEmpty, f.id != stand.ichId, let url = URL(string: "tel:\(f.data.telefon.filter { !$0.isWhitespace })") {
                                 Link(destination: url) { Image(systemName: "phone.fill") }
                                     .buttonStyle(.bordered).buttonBorderShape(.circle).tint(.green)
+                                    .accessibilityLabel("\(f.data.spitzname) anrufen")
                             }
                         }
                     }
                 }
             }
-            .navigationTitle(stand.einsatz.titel.isEmpty ? (stand.aktuelleInstanz?.data.name ?? "Lage") : stand.einsatz.titel)
+            .navigationTitle("Lageübersicht")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { schliessen() } } }
+            .sheet(isPresented: $kanalOffen) { FunkkanalEditor(aktuell: e.funkkanal).presentationDetents([.height(260)]) }
+            .sheet(isPresented: $hinweiseOffen) { EinsatzhinweiseEditor(titel: e.titel, hinweise: e.hinweise) }
+        }
+    }
+}
+
+/// Funkkanal setzen wie bisher: 1 bis 5 Ziffern.
+struct FunkkanalEditor: View {
+    let aktuell: String?
+    @Environment(AppModell.self) private var modell
+    @Environment(\.dismiss) private var schliessen
+    @State private var text = ""
+    @FocusState private var fokus: Bool
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Kanal", text: $text)
+                        .keyboardType(.numberPad)
+                        .font(.title2.monospacedDigit())
+                        .focused($fokus)
+                        .onChange(of: text) { _, neu in text = String(neu.filter(\.isNumber).prefix(5)) }
+                } footer: {
+                    Text("1 bis 5 Ziffern. Gilt für alle und wird in jeder Ansicht angezeigt.")
+                }
+            }
+            .navigationTitle("Funkkanal")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { schliessen() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Setzen") {
+                        _ = modell.lage.funkkanalSetzen(kanal: text.isEmpty ? nil : text)
+                        schliessen()
+                    }
+                }
+            }
+            .onAppear { text = aktuell ?? ""; fokus = true }
+        }
+    }
+}
+
+/// Einsatzhinweise wie bisher (der Titel bleibt erhalten).
+struct EinsatzhinweiseEditor: View {
+    let titel: String
+    @State var hinweise: String
+    @Environment(AppModell.self) private var modell
+    @Environment(\.dismiss) private var schliessen
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Einsatzhinweise") {
+                    TextField("Auftrag, Treffpunkt, Eigensicherung …", text: $hinweise, axis: .vertical).lineLimit(5...14)
+                }
+            }
+            .navigationTitle("Einsatzinformationen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { schliessen() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Sichern") {
+                        _ = modell.lage.lageSetzen(titel: String(titel.prefix(80)), hinweise: String(hinweise.prefix(4000)))
+                        schliessen()
+                    }
+                }
+            }
         }
     }
 }

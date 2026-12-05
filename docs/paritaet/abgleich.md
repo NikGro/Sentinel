@@ -60,3 +60,12 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | N4 | Parallel ohne Nebenstrecke | orange Warnung „Keine Nebenstrecke, Route über die Straße des Ziels“ | fehlte | iOS behoben |
 | N5 | ÖPNV | Verbindungskarte in der Leiste (Zeiten, Umstiege, „Schritte“ aufklappbar, sonst „Apple Karten“) | Knopf „Bus und Bahn“ öffnet Blatt | iOS behoben |
 | N6 | Zu Fuß | weder Sonderrechte noch Bus-Knopf | Knopf „Bus und Bahn“ | iOS behoben |
+
+## Lageleiste und Lageübersicht (SituationBar, SituationSheet)
+
+| # | Element | Soll (alt) | Neu vorher | Stand |
+|---|---|---|---|---|
+| U1 | Lageleiste | Kanal, A mit Fortbewegung, Lagename, Verbindung + Zahl | gleich | gleich |
+| U2 | Lageübersicht | Titel „Lageübersicht“, „Fertig“; Abschnitte Einsatz (Lage, Funkkanal antippbar, Hinweise, „Titel und Hinweise bearbeiten“), A-Position (Name, seit, Linie und nächste Halte mit Zuweisungen), Kräfte (Bild, Name, Fortbewegung/Ruhemodus, Anrufen) | eine Textzeile, Kräfte ohne Bild, Titel = Einsatz | iOS behoben |
+| U3 | Funkkanal-Editor | Ziffernfeld 1–5, „Setzen“, Fußzeile | fehlte (nur unter Mehr) | iOS behoben |
+| U4 | Einsatzhinweise | Blatt „Einsatzinformationen“, Feld „Auftrag, Treffpunkt, Eigensicherung …“ | fehlte | iOS behoben |
