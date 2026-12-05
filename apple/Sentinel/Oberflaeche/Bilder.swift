@@ -1,8 +1,10 @@
 import MapKit
 import PhotosUI
+import QuickLook
 import SentinelKern
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// Bilder vom eigenen Server, im Speicher zwischengehalten.
 @MainActor
@@ -55,8 +57,8 @@ struct ServerBild: View {
     }
 }
 
-/// Fotos und Dateien eines Ziels: Vorschaubilder, Antippen zeigt das Bild groß, das Menü bietet Titelfoto und
-/// Entfernen. Änderungen wirken sofort (`aendern` erhält eine Änderung am jeweils aktuellen Stand).
+/// Fotos und Dateien eines Ziels (wie bisher): das Titelbild steht vorn und ist gekennzeichnet. Änderungen wirken
+/// sofort (`aendern` erhält eine Änderung am jeweils aktuellen Stand).
 struct AnhaengeAbschnitt: View {
     let ziel: Ziel
     let aendern: (@escaping (Ziel) -> Ziel) -> Void
@@ -64,100 +66,341 @@ struct AnhaengeAbschnitt: View {
     var nurAnsehen = false
 
     var body: some View {
+        let A = Anhaenge.shared
         AnhangListe(
-            anhaenge: ziel.anhaenge, titelfoto: Anhaenge.shared.titelfoto(z: ziel), nurAnsehen: nurAnsehen,
-            hinzufuegen: { a in aendern { Anhaenge.shared.hinzufuegen(z: $0, a: a) } },
-            entfernen: { id in aendern { Anhaenge.shared.entfernen(z: $0, blobId: id) } },
-            alsTitelfoto: { id in aendern { Anhaenge.shared.alsTitelfoto(z: $0, blobId: id) } }
+            anhaenge: A.geordnet(liste: ziel.anhaenge, titelfoto: A.titelfoto(z: ziel)), titelfoto: A.titelfoto(z: ziel), nurAnsehen: nurAnsehen,
+            hinzufuegen: { a in aendern { A.hinzufuegen(z: $0, a: a) } },
+            ersetzen: { id, a in aendern { A.ersetzen(z: $0, blobId: id, a: a) } },
+            entfernen: { id in aendern { A.entfernen(z: $0, blobId: id) } },
+            alsTitelfoto: { id in aendern { A.alsTitelfoto(z: $0, blobId: id) } }
         )
     }
 }
 
-/// Fotos und Dateien als reine Liste (Ziele und Markierungen): Raster mit gestrichelter Kachel „Hinzufügen“,
-/// Dateien darunter. Ohne `alsTitelfoto` gibt es kein Titelfoto.
+/// Abschnitt „Fotos und Dateien (n)“ wie bisher, überall gleich: Raster aus Kacheln (Fotos und Dateien), dazu die
+/// gestrichelte Kachel „Hinzufügen“ (Foto aufnehmen, Fotos aus Mediathek, Datei). Antippen bietet Ansehen,
+/// Titelbild, Ersetzen und Entfernen; ohne Bearbeiten öffnet es direkt. Fotos im Vollbild, Dateien in der Vorschau.
 struct AnhangListe: View {
     @Environment(AppModell.self) private var modell
     let anhaenge: [Anhang]
     var titelfoto: String? = nil
     var nurAnsehen = false
     let hinzufuegen: (Anhang) -> Void
+    var ersetzen: ((String, Anhang) -> Void)? = nil
     let entfernen: (String) -> Void
     var alsTitelfoto: ((String) -> Void)? = nil
-    @State private var auswahl: PhotosPickerItem?
-    @State private var laedt = false
+
+    @State private var blatt: Blatt?
+    @State private var danach: Danach?
+    @State private var ersetzt: String?
+    @State private var mediathek = false
+    @State private var kamera = false
+    @State private var dateien = false
+    @State private var auswahl: [PhotosPickerItem] = []
+    @State private var laufend = 0
     @State private var fehler: String?
-    @State private var gross: GrossesBild?
+    @State private var foto: Anhang?
+    @State private var vorschau: URL?
 
-    struct GrossesBild: Identifiable { let id: String }
-
-    var body: some View {
-        let bilder = Anhaenge.shared.bilderIn(liste: anhaenge)
-        if !bilder.isEmpty || !nurAnsehen {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 8)], spacing: 8) {
-                ForEach(bilder, id: \.blobId) { a in
-                    ServerBild(blobId: a.blobId)
-                        .frame(height: 88)
-                        .clipShape(.rect(cornerRadius: 12))
-                        .overlay(alignment: .topTrailing) {
-                            if titelfoto == a.blobId { Image(systemName: "star.fill").foregroundStyle(.yellow).padding(5).shadow(radius: 2) }
-                        }
-                        .onTapGesture { gross = GrossesBild(id: a.blobId) }
-                        .contextMenu(menuItems: { if !nurAnsehen {
-                            if let alsTitelfoto { Button("Als Titelfoto", systemImage: "star") { alsTitelfoto(a.blobId) } }
-                            Button("Entfernen", systemImage: "trash", role: .destructive) { entfernen(a.blobId) }
-                        } })
-                }
-                if !nurAnsehen {
-                    PhotosPicker(selection: $auswahl, matching: .images) {
-                        Fotoplatzhalter(text: laedt ? nil : "Hinzufügen")
-                            .overlay { if laedt { ProgressView() } }
-                            .frame(height: 84)
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(laedt)
-                    .accessibilityLabel("Foto hinzufügen")
-                }
-            }
-            .padding(.vertical, 4)
-            .onChange(of: auswahl) { _, neu in
-                guard let neu else { return }
-                Task { await hochladen(neu) }
-            }
-            .fullScreenCover(item: $gross) { g in
-                ZStack {
-                    Color.black.ignoresSafeArea()
-                    ServerBild(blobId: g.id, fuellen: false)
-                }
-                .onTapGesture { gross = nil }
+    private enum Blatt: Identifiable {
+        case quellen
+        case aktionen(Anhang)
+        var id: String {
+            switch self {
+            case .quellen: "quellen"
+            case .aktionen(let a): a.blobId
             }
         }
-        ForEach(Anhaenge.shared.dateienIn(liste: anhaenge), id: \.blobId) { a in
-            HStack {
-                Label(a.name.isEmpty ? "Datei" : a.name, systemImage: "doc")
-                Spacer()
-                Text(Anhaenge.shared.groesseText(bytes: a.groesse)).foregroundStyle(.secondary)
-            }
-            .swipeActions { if !nurAnsehen { Button("Entfernen", role: .destructive) { entfernen(a.blobId) } } }
-        }
-        if let fehler { Text(fehler).foregroundStyle(.red) }
     }
 
-    private func hochladen(_ item: PhotosPickerItem) async {
-        laedt = true
-        fehler = nil
-        defer { laedt = false; auswahl = nil }
-        guard let api = modell.api else { return }
-        do {
-            guard let roh = try await item.loadTransferable(type: Data.self), let klein = Bildspeicher.verkleinern(roh) else {
-                fehler = "Foto konnte nicht gelesen werden."
-                return
+    private enum Danach { case kamera, mediathek, dateien, ansehen(Anhang), ersetzen(String) }
+
+    var body: some View {
+        let A = Anhaenge.shared
+        Section {
+            if !anhaenge.isEmpty || !nurAnsehen {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 8)], spacing: 8) {
+                    ForEach(anhaenge, id: \.blobId) { a in kachel(a) }
+                    if !nurAnsehen, A.kannHinzufuegen(liste: anhaenge) {
+                        Button {
+                            ersetzt = nil
+                            blatt = .quellen
+                        } label: {
+                            Fotoplatzhalter(text: laufend > 0 ? nil : "Hinzufügen")
+                                .overlay { if laufend > 0 { ProgressView() } }
+                                .frame(height: 84)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(laufend > 0)
+                        .accessibilityLabel("Foto oder Datei hinzufügen")
+                    }
+                }
+                .padding(.vertical, 4)
+                .sheet(item: $blatt, onDismiss: weiter) { inhalt($0) }
+                .fullScreenCover(item: $foto) { a in Fotoansicht(blobId: a.blobId, titel: a.name.isEmpty ? "Foto" : a.name) }
+                .photosPicker(isPresented: $mediathek, selection: $auswahl, maxSelectionCount: ersetzt == nil ? Int(A.MEDIATHEK_AUF_EINMAL) : 1, matching: .images)
+                .onChange(of: auswahl) { _, neu in
+                    guard !neu.isEmpty else { return }
+                    Task {
+                        for item in neu {
+                            if let d = try? await item.loadTransferable(type: Data.self), let klein = Bildspeicher.verkleinern(d) {
+                                await laden(klein, mime: "image/jpeg", name: "Foto.jpg")
+                            }
+                        }
+                        auswahl = []
+                    }
+                }
+                .fullScreenCover(isPresented: $kamera) {
+                    Kameraaufnahme { bild in
+                        kamera = false
+                        if let bild, let d = bild.jpegData(compressionQuality: 1), let klein = Bildspeicher.verkleinern(d) {
+                            Task { await laden(klein, mime: "image/jpeg", name: "Foto.jpg") }
+                        }
+                    }
+                    .ignoresSafeArea()
+                }
+                .fileImporter(isPresented: $dateien, allowedContentTypes: [.item], allowsMultipleSelection: true) { r in
+                    if case .success(let urls) = r { Task { for u in urls { await datei(u) } } }
+                }
+                .quickLookPreview($vorschau)
             }
-            let d = try await api.hochladen(daten: Bruecke.shared.ausData(d: klein), mime: "image/jpeg")
-            hinzufuegen(Anhaenge.shared.aus(d: d, name: "Foto.jpg"))
-        } catch {
-            fehler = "Hochladen fehlgeschlagen."
+            if let fehler {
+                Label(fehler, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            }
+        } header: {
+            Text(A.ueberschrift(anzahl: Int32(anhaenge.count), titel: A.TITEL))
+        } footer: {
+            if !nurAnsehen, alsTitelfoto != nil, anhaenge.contains(where: { A.istBild(a: $0) }) {
+                Text(A.TITELBILD_HINWEIS)
+            }
         }
+    }
+
+    @ViewBuilder private func kachel(_ a: Anhang) -> some View {
+        let A = Anhaenge.shared
+        let titel = alsTitelfoto != nil && titelfoto == a.blobId && A.istBild(a: a)
+        Button {
+            if nurAnsehen { ansehen(a) } else { blatt = .aktionen(a) }
+        } label: {
+            ZStack(alignment: .bottomLeading) {
+                if A.istBild(a: a) {
+                    // Das Bild füllt die Kachel, bestimmt aber nicht ihre Größe.
+                    Color.secondary.opacity(0.15)
+                        .overlay { ServerBild(blobId: a.blobId) }
+                        .clipped()
+                } else {
+                    VStack(spacing: 4) {
+                        Image(systemName: A.istAudio(a: a) ? "waveform" : "doc.fill").font(.title2)
+                        Text(A.beschriftung(a: a))
+                            .font(.caption2)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(6)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.secondary.opacity(0.15))
+                }
+                if titel {
+                    Text("Titelbild")
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(.ultraThinMaterial, in: .capsule)
+                        .padding(5)
+                }
+            }
+            .frame(height: 84)
+            .frame(maxWidth: .infinity)
+            .clipShape(.rect(cornerRadius: 12))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(titel ? "Titelbild" : A.beschriftung(a: a))
+        .accessibilityHint(nurAnsehen ? "Ansehen" : "Ansehen, ersetzen oder entfernen")
+    }
+
+    @ViewBuilder private func inhalt(_ b: Blatt) -> some View {
+        switch b {
+        case .quellen:
+            Auswahlblatt(titel: ersetzt == nil ? "Hinzufügen" : "Foto ersetzen", aktionen: quellen) { x in
+                danach = x.id == "kamera" ? .kamera : x.id == "mediathek" ? .mediathek : .dateien
+            }
+        case .aktionen(let a):
+            Auswahlblatt(titel: Anhaenge.shared.beschriftung(a: a), aktionen: aktionen(a)) { x in
+                switch x.id {
+                case "ansehen": danach = .ansehen(a)
+                case "titel": alsTitelfoto?(a.blobId)
+                case "ersetzen": danach = .ersetzen(a.blobId)
+                case "entfernen": entfernen(a.blobId)
+                default: break
+                }
+            }
+        }
+    }
+
+    private var quellen: [Auswahlaktion] {
+        var q: [Auswahlaktion] = []
+        if UIImagePickerController.isSourceTypeAvailable(.camera) { q.append(Auswahlaktion(id: "kamera", titel: "Foto aufnehmen", symbol: "camera")) }
+        q.append(Auswahlaktion(id: "mediathek", titel: ersetzt == nil ? "Fotos aus Mediathek" : "Foto aus Mediathek", symbol: "photo.on.rectangle"))
+        if ersetzt == nil { q.append(Auswahlaktion(id: "datei", titel: "Datei", symbol: "doc")) }
+        return q
+    }
+
+    private func aktionen(_ a: Anhang) -> [Auswahlaktion] {
+        var x = [Auswahlaktion(id: "ansehen", titel: "Ansehen", symbol: "eye")]
+        if Anhaenge.shared.istBild(a: a) {
+            if alsTitelfoto != nil, titelfoto != a.blobId { x.append(Auswahlaktion(id: "titel", titel: "Als Titelbild verwenden", symbol: "star")) }
+            x.append(Auswahlaktion(id: "ersetzen", titel: "Ersetzen", symbol: "arrow.triangle.2.circlepath"))
+        }
+        x.append(Auswahlaktion(id: "entfernen", titel: "Entfernen", symbol: "trash", rolle: .destructive))
+        return x
+    }
+
+    /// Erst nach dem Schließen des Auswahlblatts: die gewählte Ansicht öffnen (nie zwei gleichzeitig).
+    private func weiter() {
+        guard let d = danach else { return }
+        danach = nil
+        switch d {
+        case .kamera: kamera = true
+        case .mediathek: mediathek = true
+        case .dateien: dateien = true
+        case .ansehen(let a): ansehen(a)
+        case .ersetzen(let id):
+            ersetzt = id
+            blatt = .quellen
+        }
+    }
+
+    private func ansehen(_ a: Anhang) {
+        if Anhaenge.shared.istBild(a: a) { foto = a } else { Task { await oeffnen(a) } }
+    }
+
+    private func datei(_ url: URL) async {
+        let zugriff = url.startAccessingSecurityScopedResource()
+        defer { if zugriff { url.stopAccessingSecurityScopedResource() } }
+        guard let d = try? Data(contentsOf: url) else {
+            fehler = Anhaenge.shared.UNLESBAR
+            return
+        }
+        let typ = UTType(filenameExtension: url.pathExtension)
+        if typ?.conforms(to: .image) == true, let klein = Bildspeicher.verkleinern(d) {
+            await laden(klein, mime: "image/jpeg", name: url.lastPathComponent)
+        } else {
+            await laden(d, mime: typ?.preferredMIMEType ?? "application/octet-stream", name: url.lastPathComponent)
+        }
+    }
+
+    private func laden(_ daten: Data, mime: String, name: String) async {
+        guard let api = modell.api else { return }
+        guard Int64(daten.count) <= Anhaenge.shared.MAX_BYTES else {
+            fehler = Anhaenge.shared.ZU_GROSS
+            return
+        }
+        laufend += 1
+        defer { laufend -= 1 }
+        do {
+            let d = try await api.hochladen(daten: Bruecke.shared.ausData(d: daten), mime: mime)
+            let neu = Anhaenge.shared.aus(d: d, name: name)
+            if let alt = ersetzt, let ersetzen {
+                ersetzen(alt, neu)
+                ersetzt = nil
+            } else {
+                hinzufuegen(neu)
+            }
+            fehler = nil
+        } catch {
+            fehler = error.localizedDescription
+        }
+    }
+
+    private func oeffnen(_ a: Anhang) async {
+        guard let api = modell.api, let bytes = try? await api.datei(id: a.blobId) else { return }
+        let name = a.name.isEmpty ? a.blobId : a.name.replacingOccurrences(of: "/", with: "_")
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(a.blobId.prefix(8))-\(name)")
+        do {
+            try Bruecke.shared.alsData(b: bytes).write(to: url, options: [.atomic, .completeFileProtection])
+            vorschau = url
+        } catch {
+            vorschau = nil
+        }
+    }
+}
+
+/// Fotoansicht im Vollbild wie bisher: Bedienelemente bleiben sichtbar, Zoomen mit zwei Fingern oder Doppeltipp,
+/// „Schließen“ und Teilen oben.
+struct Fotoansicht: View {
+    @Environment(AppModell.self) private var modell
+    @Environment(\.dismiss) private var schliessen
+    let blobId: String
+    var titel = "Foto"
+    @State private var bild: UIImage?
+    @State private var massstab: CGFloat = 1
+    @State private var letzterMassstab: CGFloat = 1
+    @State private var versatz: CGSize = .zero
+    @State private var letzterVersatz: CGSize = .zero
+
+    var body: some View {
+        NavigationStack {
+            GeometryReader { g in
+                ZStack {
+                    Color(.systemBackground)
+                    if let bild {
+                        Image(uiImage: bild)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: g.size.width, height: g.size.height)
+                            .scaleEffect(massstab)
+                            .offset(versatz)
+                            .gesture(
+                                MagnifyGesture()
+                                    .onChanged { massstab = min(max(letzterMassstab * $0.magnification, 1), 6) }
+                                    .onEnded { _ in
+                                        letzterMassstab = massstab
+                                        if massstab <= 1 { zuruecksetzen() }
+                                    }
+                                    .simultaneously(with: DragGesture()
+                                        .onChanged { v in
+                                            guard massstab > 1 else { return }
+                                            versatz = CGSize(width: letzterVersatz.width + v.translation.width, height: letzterVersatz.height + v.translation.height)
+                                        }
+                                        .onEnded { _ in letzterVersatz = versatz })
+                            )
+                            .onTapGesture(count: 2) {
+                                withAnimation(.snappy) {
+                                    if massstab > 1 { zuruecksetzen() } else {
+                                        massstab = 2.5
+                                        letzterMassstab = 2.5
+                                    }
+                                }
+                            }
+                    } else {
+                        ProgressView()
+                    }
+                }
+            }
+            .ignoresSafeArea(edges: .bottom)
+            .navigationTitle(titel)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Schließen", systemImage: "xmark") { schliessen() }
+                }
+                if let bild {
+                    ToolbarItem(placement: .primaryAction) {
+                        ShareLink(item: Image(uiImage: bild), preview: SharePreview(titel, image: Image(uiImage: bild)))
+                    }
+                }
+            }
+        }
+        .task { bild = await Bildspeicher.laden(modell, blobId) }
+    }
+
+    private func zuruecksetzen() {
+        massstab = 1
+        letzterMassstab = 1
+        versatz = .zero
+        letzterVersatz = .zero
     }
 }
 

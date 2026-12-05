@@ -271,3 +271,17 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | N3 | Keine Zusatzzeilen „Umfährt Stau oder Sperrung“ und Überschlag-Hinweis | wie alt (entfernt) |
 | N4 | Verbindung aufgeklappt: „5 Min. zu Fuß bis X“/„zum Ziel“, Fahrt mit „Richtung …“, „08:12 ab X“, „08:30 an Y · 6 Halte“, Echtzeit | wie alt (`Verbindungen.naviSchritte`) |
 | N5 | Ortswahl: einheitliches Suchfeld (grau, Ecken 12, Höhe 38), Eingabetaste nimmt den ersten Vorschlag, sonst „Adresse nicht gefunden.“ | wie alt (vorher Glaskapsel, Fehlertext des Servers) |
+
+## Fotos und Dateien (AttachmentsSection, MediaSheets, PhotoField)
+
+| # | Element | Alt | Neu vorher | Stand |
+|---|---|---|---|---|
+| F1 | Kopf | „Fotos und Dateien (n)“, Fußnote zum Titelbild nur im Ziel-Editor | ohne Anzahl, keine Fußnote | iOS behoben (Kern: `Anhaenge.ueberschrift`, `TITELBILD_HINWEIS`) |
+| F2 | Raster | Fotos und Dateien als Kacheln 84 pt (Datei: `doc.fill`/`waveform` + Name), Titelbild vorn mit Kapsel „Titelbild“ unten links | nur Fotos im Raster, Dateien als Zeilen, Stern oben rechts | iOS behoben (Kern: `geordnet`, `beschriftung`) |
+| F3 | Hinzufügen | Auswahlblatt: „Foto aufnehmen“, „Fotos aus Mediathek“ (bis 30), „Datei“; bis 100 Anhänge, Dateien bis 15 MB | nur ein Foto aus der Mediathek | iOS behoben |
+| F4 | Antippen | Auswahlblatt: Ansehen, „Als Titelbild verwenden“, Ersetzen, Entfernen; ohne Bearbeiten direkt ansehen | Vollbild, Kontextmenü | iOS behoben (Kern: `ersetzen`) |
+| F5 | Fotoansicht | Vollbild mit Titel, „Schließen“, Teilen, Zoom per Fingern und Doppeltipp | schwarzer Hintergrund, Tippen schließt | iOS behoben (`Fotoansicht`) |
+| F6 | Dateien ansehen | Systemvorschau (QuickLook) | – | iOS behoben |
+| F7 | Fehler | orangefarbenes Dreieck mit Text im Abschnitt | roter Text | iOS behoben |
+| F8 | Einzelfoto (Profilbild, Fahrzeugbild) | Zeile 64 pt, Auswahlblatt Aufnehmen/Mediathek/Entfernen | gleich | – |
+| F9 | Verläufe unter „Mehr“ (HistoryScreens) | in der alten App nicht erreichbar (kein Aufrufer) | – | entfällt |

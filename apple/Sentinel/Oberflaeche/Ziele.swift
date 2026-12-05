@@ -474,7 +474,7 @@ struct Zielansicht: View {
                 beziehungen()
                 angaben(v.data)
                 if !Anhaenge.shared.bilder(z: v.data).isEmpty || !Anhaenge.shared.dateien(z: v.data).isEmpty {
-                    Section("Fotos und Dateien") { AnhaengeAbschnitt(ziel: v.data, aendern: { _ in }, nurAnsehen: true) }
+                    AnhaengeAbschnitt(ziel: v.data, aendern: { _ in }, nurAnsehen: true)
                 }
                 Section {
                     Text("Zuletzt geändert von \(modell.stand.name(akteurId: v.updatedBy)), \(Format.shared.vor(ms: v.updatedAt, jetztMs: jetzt))")
@@ -936,14 +936,12 @@ struct ZielEditor: View {
                 }
                 }
 
-                Section("Fotos und Dateien") {
-                    AnhaengeAbschnitt(ziel: aktuell) { aenderung in
-                        if istNeu {
-                            z = aenderung(z ?? basis)
-                        } else {
-                            if let jetzt = modell.stand.ziele[id]?.data { _ = modell.lage.setzen(art: .ziel, id: id, daten: aenderung(jetzt)) }
-                            if let z0 = z { z = aenderung(z0) }
-                        }
+                AnhaengeAbschnitt(ziel: aktuell) { aenderung in
+                    if istNeu {
+                        z = aenderung(z ?? basis)
+                    } else {
+                        if let jetzt = modell.stand.ziele[id]?.data { _ = modell.lage.setzen(art: .ziel, id: id, daten: aenderung(jetzt)) }
+                        if let z0 = z { z = aenderung(z0) }
                     }
                 }
 

@@ -967,9 +967,7 @@ struct KurzInhalt: View {
         fahrzeugDerKraft(stand)
         // Fotos und Dateien der Markierung zum Ansehen (wie bisher).
         if objekt.art == .markierung, let m = stand.markierungen[objekt.id]?.data, !m.anhaenge.isEmpty {
-            Section("Fotos und Dateien") {
-                AnhangListe(anhaenge: m.anhaenge, nurAnsehen: true, hinzufuegen: { _ in }, entfernen: { _ in })
-            }
+            AnhangListe(anhaenge: m.anhaenge, nurAnsehen: true, hinzufuegen: { _ in }, entfernen: { _ in })
         }
         let weitere = knoepfe.filter { !Self.oben.contains($0.name) && !(verlaufKnopf != nil && $0.name == "Verlauf") }
         if !weitere.isEmpty {

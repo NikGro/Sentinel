@@ -93,3 +93,25 @@ class AnhaengeTest {
         assertEquals(1, z.anhaenge.size)
     }
 }
+
+class AnhaengeWieBisherTest {
+    private fun d(id: String, mime: String = "image/jpeg") =
+        de.nglab.sentinel.kern.lage.Anhaenge.aus(de.nglab.sentinel.kern.netz.HochgeladeneDatei(id, mime, 10), "$id.x")
+
+    @kotlin.test.Test
+    fun titelbildVornUndErsetzen() {
+        val A = de.nglab.sentinel.kern.lage.Anhaenge
+        var z = A.hinzufuegen(Ziel(), d("a"))
+        z = A.hinzufuegen(z, d("b"))
+        z = A.hinzufuegen(z, d("c", "application/pdf"))
+        z = A.alsTitelfoto(z, "b")
+        kotlin.test.assertEquals(listOf("b", "a", "c"), A.geordnet(z.anhaenge, z.fotoBlob).map { it.blobId })
+        z = A.ersetzen(z, "b", d("n"))
+        kotlin.test.assertEquals("n", z.fotoBlob)
+        kotlin.test.assertEquals(listOf("a", "n", "c"), z.anhaenge.map { it.blobId })
+        kotlin.test.assertEquals("Fotos und Dateien (3)", A.ueberschrift(3))
+        kotlin.test.assertEquals("Fotos und Dateien", A.ueberschrift(0))
+        kotlin.test.assertEquals("c.x", A.beschriftung(z.anhaenge[2]))
+        kotlin.test.assertEquals("Foto", A.beschriftung(z.anhaenge[0]))
+    }
+}

@@ -203,13 +203,12 @@ struct MarkierungsEditor: View {
                 }
 
                 if ed.zeigtAnhaenge(m: m) {
-                    Section("Fotos und Dateien") {
-                        AnhangListe(
-                            anhaenge: m.anhaenge,
-                            hinzufuegen: { a in aendern { ed.mitAnhaengen(m: $0, anhaenge: Anhaenge.shared.mit(liste: $0.anhaenge, a: a)) } },
-                            entfernen: { id in aendern { ed.mitAnhaengen(m: $0, anhaenge: Anhaenge.shared.ohne(liste: $0.anhaenge, blobId: id)) } }
-                        )
-                    }
+                    AnhangListe(
+                        anhaenge: m.anhaenge,
+                        hinzufuegen: { a in aendern { ed.mitAnhaengen(m: $0, anhaenge: Anhaenge.shared.mit(liste: $0.anhaenge, a: a)) } },
+                        ersetzen: { id, a in aendern { ed.mitAnhaengen(m: $0, anhaenge: Anhaenge.shared.ersetzen(liste: $0.anhaenge, blobId: id, a: a)) } },
+                        entfernen: { id in aendern { ed.mitAnhaengen(m: $0, anhaenge: Anhaenge.shared.ohne(liste: $0.anhaenge, blobId: id)) } }
+                    )
                 }
 
                 if ed.zeigtStandortspur(m: m) {

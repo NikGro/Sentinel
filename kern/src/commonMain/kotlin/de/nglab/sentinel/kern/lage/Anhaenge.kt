@@ -53,6 +53,42 @@ object Anhaenge {
     fun bilderIn(liste: List<Anhang>): List<Anhang> = liste.filter { it.art == Anhangart.Bild }
     fun dateienIn(liste: List<Anhang>): List<Anhang> = liste.filter { it.art != Anhangart.Bild }
 
+    /** Wie bisher: höchstens 100 Anhänge, Dateien bis 15 MB, bis zu 30 Fotos auf einmal aus der Mediathek. */
+    const val GRENZE = 100
+    const val MAX_BYTES = 15L * 1024 * 1024
+    const val MEDIATHEK_AUF_EINMAL = 30
+    const val TITEL = "Fotos und Dateien"
+    const val TITELBILD_HINWEIS = "Das erste Foto ist das Titelbild. Foto antippen zum Ansehen, Ersetzen oder Entfernen."
+    const val ZU_GROSS = "Die Datei ist größer als 15 MB."
+    const val UNLESBAR = "Die Datei konnte nicht gelesen werden."
+
+    /** Kopf des Abschnitts: „Fotos und Dateien (3)“, ohne Zahl solange leer. */
+    fun ueberschrift(anzahl: Int, titel: String = TITEL): String = if (anzahl == 0) titel else "$titel ($anzahl)"
+
+    /** Reihenfolge wie bisher: das Titelbild steht vorn. */
+    fun geordnet(liste: List<Anhang>, titelfoto: String?): List<Anhang> {
+        val t = liste.firstOrNull { it.blobId == titelfoto && it.art == Anhangart.Bild } ?: return liste
+        return listOf(t) + liste.filter { it.blobId != titelfoto }
+    }
+
+    /** Beschriftung einer Kachel bzw. des Auswahlblatts. */
+    fun beschriftung(a: Anhang): String = if (a.art == Anhangart.Bild) "Foto" else a.name.ifEmpty { "Datei" }
+
+    fun kannHinzufuegen(liste: List<Anhang>): Boolean = liste.size < GRENZE
+
+    /** Anhang an derselben Stelle ersetzen (Foto ersetzen). */
+    fun ersetzen(liste: List<Anhang>, blobId: String, a: Anhang): List<Anhang> =
+        if (liste.none { it.blobId == blobId }) mit(liste, a) else liste.map { if (it.blobId == blobId) a else it }
+
+    /** Am Ziel ersetzen; war es das Titelfoto, wird das neue Foto Titelfoto. */
+    fun ersetzen(z: Ziel, blobId: String, a: Anhang): Ziel {
+        val neu = z.copy(anhaenge = ersetzen(z.anhaenge, blobId, a))
+        return if (z.fotoBlob == blobId) neu.copy(fotoBlob = a.blobId) else if (neu.fotoBlob == null && a.art == Anhangart.Bild) neu.copy(fotoBlob = a.blobId) else neu
+    }
+
+    fun istBild(a: Anhang): Boolean = a.art == Anhangart.Bild
+    fun istAudio(a: Anhang): Boolean = a.art == Anhangart.Audio
+
     fun groesseText(bytes: Long): String = when {
         bytes >= 1_000_000 -> "${(bytes / 100_000) / 10.0} MB"
         bytes >= 1_000 -> "${bytes / 1_000} kB"
