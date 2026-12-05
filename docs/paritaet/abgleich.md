@@ -218,3 +218,12 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | V5 | Ebenen: Symbol je Art, „n Objekte, Entwurf“, Menü „Ebene leeren“, Kapsel Laden/Zurückziehen, Wischen Löschen/Leeren, Rückfrage | Knöpfe ohne Kapsel, Papierkorb, „Lage abschließen“ | wie alt („Lage abschließen“ nur noch in Sentinel Web) |
 | V6 | Pakete aus der Bibliothek importieren mit Rückfrage | fehlte | wie alt |
 | V7 | Argus: Stepper Von/Bis/Zellen, „Als Paket anlegen“, Meldung „Paket angelegt“ | Auswahllisten, „Importieren“ | wie alt |
+
+## Lageleiste, Sperre, Sichtschutz, Version
+
+| Nr | Alt | Jetzt |
+|---|---|---|
+| L1 | Lageleiste: Bedienhilfe mit Fortbewegung der A und Verbindungszahl | wie alt |
+| L2 | Einsatzhinweise-Feld mit Löschen-Knopf | wie alt |
+| L3 | Sichtschutz und Sperre: gleiches Schild (Akzentfarbe, 64 pt, „SENTINEL“), gesperrt mit „Entsperren“ (Face ID) | wie alt (vorher rotes Schild bzw. Schloss mit „SENTINEL ist gesperrt“) |
+| L4 | Version passt nicht: ContentUnavailableView mit Text, Zusatzsatz und „Abmelden“ (bordered) | wie alt, Texte im Kern wie alt |

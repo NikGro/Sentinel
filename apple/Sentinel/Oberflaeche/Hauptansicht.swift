@@ -1427,7 +1427,7 @@ struct EinsatzhinweiseEditor: View {
         NavigationStack {
             Form {
                 Section("Einsatzhinweise") {
-                    TextField("Auftrag, Treffpunkt, Eigensicherung …", text: $hinweise, axis: .vertical).lineLimit(5...14)
+                    TextField("Auftrag, Treffpunkt, Eigensicherung …", text: $hinweise, axis: .vertical).lineLimit(5...14).leerbar($hinweise)
                 }
             }
             .navigationTitle("Einsatzinformationen")

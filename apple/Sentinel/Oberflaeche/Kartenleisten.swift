@@ -276,7 +276,7 @@ struct Lageleiste: View {
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .capsule)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Funkkanal \(stand.einsatz.funkkanal ?? "nicht gesetzt"), A-Position \(stand.aHalter.map { stand.beschriftung(f: $0.data) } ?? "frei")\(name.isEmpty ? "" : ", Einsatz \(name)")")
+        .accessibilityLabel("Funkkanal \(stand.einsatz.funkkanal ?? "nicht gesetzt"), A-Position \(stand.aHalter.map { "\(stand.beschriftung(f: $0.data)), \(stand.fortbewegungText(f: $0.data))" } ?? "frei")\(name.isEmpty ? "" : ", Einsatz \(name)"), \(verbunden ? "\(online) Kräfte verbunden" : (modell.verbindungszustand == .verbinde ? "Verbindet" : "Getrennt"))")
         .accessibilityHint("Öffnet die Lageübersicht")
     }
 }

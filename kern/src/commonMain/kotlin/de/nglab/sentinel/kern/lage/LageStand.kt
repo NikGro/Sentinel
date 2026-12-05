@@ -252,8 +252,8 @@ data class LageStand(
         val a = schluessel(appVersion)
         if (s.size != 2 || a.size != 2 || s == a) return null
         val serverAelter = s[0] < a[0] || (s[0] == a[0] && s[1] < a[1])
-        return if (serverAelter) "Server $server ist älter als die App $appVersion. Bitte den Server aktualisieren."
-        else "Die App $appVersion ist älter als der Server $server. Bitte die App aktualisieren."
+        return if (serverAelter) "Server $server ist älter als die App $appVersion. Bitte den Server aktualisieren, sonst können Funktionen fehlen oder fehlschlagen."
+        else "Die App $appVersion ist älter als der Server $server. Bitte die App über SideStore aktualisieren."
     }
 
     /** Liste der Objekte einer Art (für die Anwendung von Änderungen). */

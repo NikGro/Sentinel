@@ -68,59 +68,78 @@ struct Wurzel: View {
 /// Sperrbildschirm: verdeckt alle Inhalte, bis mit Face ID bzw. Gerätecode entsperrt ist (wie Android).
 struct Sperrbildschirm: View {
     @Environment(AppModell.self) private var modell
+    @State private var pruefe = false
 
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "lock.fill").font(.system(size: 44)).foregroundStyle(.tint)
-            Text("SENTINEL ist gesperrt").font(.title3.weight(.semibold))
-            Button("Entsperren") { entsperren() }.buttonStyle(.glassProminent).controlSize(.large)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.background)
-        .accessibilityIdentifier("Sperre")
-        .task { entsperren() }
+        Schild(gesperrt: true) { entsperren() }
+            .accessibilityIdentifier("Sperre")
+            .task { entsperren() }
     }
 
     private func entsperren() {
+        guard !pruefe else { return }
         let kontext = LAContext()
+        kontext.localizedCancelTitle = "Abbrechen"
         var fehler: NSError?
         guard kontext.canEvaluatePolicy(.deviceOwnerAuthentication, error: &fehler) else {
             // Ohne eingerichtete Gerätesperre lässt sich nicht prüfen; dann nicht aussperren.
             modell.gesperrt = false
             return
         }
+        pruefe = true
         kontext.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "SENTINEL entsperren") { ok, _ in
-            if ok { Task { @MainActor in modell.gesperrt = false } }
+            Task { @MainActor in
+                pruefe = false
+                if ok { modell.gesperrt = false }
+            }
         }
     }
 }
 
-/// Sichtschutz: rotes SENTINEL-Schild auf neutralem Grund (App-Umschalter, Wechsel in den Hintergrund).
+/// Sichtschutz wie bisher: Schild in der Akzentfarbe und „SENTINEL“ (App-Umschalter, Wechsel in den Hintergrund).
 struct Sichtschutz: View {
+    var body: some View { Schild(gesperrt: false) {} }
+}
+
+/// Schild wie bisher; gesperrt zusätzlich „Entsperren“ mit Face ID.
+private struct Schild: View {
+    let gesperrt: Bool
+    let entsperren: () -> Void
+
     var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "shield.lefthalf.filled").font(.system(size: 56, weight: .semibold)).foregroundStyle(.red)
-            Text("SENTINEL").font(.title.weight(.heavy)).tracking(4)
+        ZStack {
+            Rectangle().fill(.background).ignoresSafeArea()
+            VStack(spacing: 20) {
+                Image(systemName: "shield.lefthalf.filled")
+                    .font(.system(size: 64))
+                    .foregroundStyle(.tint)
+                Text("SENTINEL")
+                    .font(.title.weight(.bold))
+                    .tracking(4)
+                if gesperrt {
+                    Button("Entsperren", systemImage: "faceid", action: entsperren)
+                        .buttonStyle(.glassProminent)
+                        .controlSize(.large)
+                }
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.background)
     }
 }
 
-/// App und Server passen nicht zusammen (Haupt- oder Nebenversion verschieden): kein Einsatzbetrieb, nur Abmelden.
+/// App und Server passen nicht zusammen (Haupt- oder Nebenversion verschieden): gesperrt bis zur passenden Version.
 struct VersionPasstNicht: View {
     @Environment(AppModell.self) private var modell
     let hinweis: String
 
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "exclamationmark.lock.fill").font(.system(size: 44)).foregroundStyle(.red)
-            Text("Version passt nicht").font(.title3.weight(.semibold))
-            Text(hinweis).multilineTextAlignment(.center).foregroundStyle(.secondary)
-            Button("Abmelden", role: .destructive) { modell.abmelden() }.buttonStyle(.glass)
+        ContentUnavailableView {
+            Label("Version passt nicht", systemImage: "exclamationmark.arrow.triangle.2.circlepath")
+        } description: {
+            Text(hinweis + "\n\nBis dahin ist die App gesperrt, damit keine Fehler durch unterschiedliche Stände entstehen.")
+        } actions: {
+            Button("Abmelden", role: .destructive) { modell.abmelden() }
+                .buttonStyle(.bordered)
         }
-        .padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityIdentifier("Version")
     }
 }
