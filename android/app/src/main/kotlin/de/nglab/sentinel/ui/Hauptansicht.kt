@@ -294,6 +294,35 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
         )
     }
 
+    var taktfahrzeug by remember { mutableStateOf<de.nglab.sentinel.kern.karte.Taktfahrzeug?>(null) }
+    /** Taktfahrzeug als eigenes ÖPNV-Fahrzeug sichern; liefert dessen Id. */
+    fun taktfahrzeugAnlegen(t: de.nglab.sentinel.kern.karte.Taktfahrzeug): String? {
+        val m = de.nglab.sentinel.kern.karte.Markierungseditor.fahrzeugAusTakt(modell.lage.stand.value, t) ?: return null
+        val id = Lage.neueId()
+        modell.lage.markierungSichern(m, id)
+        return id
+    }
+    taktfahrzeug?.let { t ->
+        ModalBottomSheet(onDismissRequest = { taktfahrzeug = null }) {
+            Column(Modifier.padding(horizontal = 24.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(t.titel, style = MaterialTheme.typography.titleMedium)
+                Text(t.hinweis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            ListItem(
+                headlineContent = { Text("Als ÖPNV-Fahrzeug anlegen") },
+                modifier = Modifier.clickable { taktfahrzeug = null; taktfahrzeugAnlegen(t) },
+            )
+            ListItem(
+                headlineContent = { Text("Hinführen") },
+                modifier = Modifier.clickable {
+                    taktfahrzeug = null
+                    taktfahrzeugAnlegen(t)?.let { hinfuehren(Naviziel.Objekt(KartenObjekt(Objektart.Markierung, it))) }
+                },
+            )
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+
     fun ergebnis(e: Platzierung.Ergebnis?) {
         when (e) {
             is Platzierung.Ergebnis.NeueMarkierung -> editor = Markierungsbearbeitung(Lage.neueId(), e.markierung, neu = true)
@@ -364,6 +393,8 @@ private fun Lagebildschirm(modell: AppModell, stand: LageStand, fokus: KartenObj
         ) { o ->
             // Auf der ÖPNV-Karte: Fahrzeug bzw. Haltestelle zeigt die Karte unten (wie auf iOS)
             when {
+                // Im Takt eingeblendetes Fahrzeug: wie auf iOS Rückfrage, ob es als eigenes Fahrzeug angelegt wird.
+                oepnvZweck == null && o.art == Objektart.OepnvFahrzeug -> taktfahrzeug = de.nglab.sentinel.kern.karte.Markierungseditor.taktfahrzeug(stand, o.id)
                 oepnvZweck == null -> auswahl = o
                 o.art == Objektart.OepnvLive -> oepnvAuswahl = OepnvAuswahl.Fahrzeug(o.id)
                 o.art == Objektart.HaltLive -> live.halt(o.id)?.let { oepnvAuswahl = OepnvAuswahl.Halt(it) }
