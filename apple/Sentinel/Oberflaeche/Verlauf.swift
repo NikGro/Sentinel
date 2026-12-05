@@ -204,7 +204,7 @@ struct VerlaufPunktKarte: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Image(systemName: "mappin.and.ellipse").foregroundStyle(.tint)
+                Image(systemName: punkt.stelle.quelle.symbol).foregroundStyle(Color(hex: punkt.stelle.quelle.farbe))
                 Text(punkt.titel).font(.headline).lineLimit(1)
                 Spacer()
                 Button(action: schliessen) { Kartensymbol(symbol: "xmark") }
@@ -212,7 +212,15 @@ struct VerlaufPunktKarte: View {
                     .glassEffect(.regular.interactive(), in: .circle)
                     .accessibilityLabel("Punkt schließen")
             }
-            Text(punkt.stelle.text).font(.subheadline).foregroundStyle(.secondary)
+            // Wie bisher: Zeit, Geschwindigkeit, Quelle und ggf. Standzeit als Zeilen.
+            ForEach(punkt.stelle.zeilen, id: \.titel) { z in
+                HStack(alignment: .firstTextBaseline) {
+                    Text(z.titel).foregroundStyle(.secondary)
+                    Spacer(minLength: 12)
+                    Text(z.wert).multilineTextAlignment(.trailing)
+                }
+                .font(.subheadline)
+            }
         }
         .padding(14)
         .glassEffect(.regular, in: .rect(cornerRadius: 22))

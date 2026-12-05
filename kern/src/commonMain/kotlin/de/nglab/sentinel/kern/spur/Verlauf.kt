@@ -13,7 +13,14 @@ import de.nglab.sentinel.kern.netz.Api
 import kotlinx.serialization.json.JsonObject
 
 /** Angetippte Stelle eines Verlaufs: Punkt, Zeit, Anteil für den Regler und Werte als Text. */
-data class Spurstelle(val punkt: GeoPunkt, val zeitMs: Long, val anteil: Double, val text: String)
+data class Spurstelle(
+    val punkt: GeoPunkt, val zeitMs: Long, val anteil: Double, val text: String,
+    /** Zeilen der Punktkarte wie bisher: Zeit, Geschwindigkeit, Quelle, Stand hier. */
+    val zeilen: List<Stellenzeile> = emptyList(),
+    val quelle: SpurQuelle = SpurQuelle.Gps,
+)
+
+data class Stellenzeile(val titel: String, val wert: String)
 
 /** Zeitraum eines Verlaufs. */
 data class Zeitraum(val titel: String, val vonMs: Long, val bisMs: Long)
@@ -123,7 +130,15 @@ class Verlauf(val objekt: KartenObjekt, val titel: String, private val quelleArt
             )
             val erster = s.punkte.first().zeitMs
             val dauer = (s.punkte.last().zeitMs - erster).coerceAtLeast(1)
-            return Spurstelle(pt.punkt, pt.zeitMs, ((pt.zeitMs - erster).toDouble() / dauer).coerceIn(0.0, 1.0), zeilen.joinToString(" · "))
+            val geschaetzt = pt.tempo == null && tempo != null
+            val stand = s.standzeiten.firstOrNull { pt.zeitMs in it.vonMs..it.bisMs }
+            val karte = listOfNotNull(
+                Stellenzeile("Zeit", Format.datumUhrzeit(pt.zeitMs)),
+                tempo?.let { Stellenzeile("Geschwindigkeit", Format.kmh(it) + if (geschaetzt) " (geschätzt)" else "") },
+                Stellenzeile("Quelle", listOfNotNull(pt.quelle.titel, pt.info).joinToString(" · ")),
+                stand?.let { Stellenzeile("Stand hier", "${Format.uhrzeit(it.vonMs)}–${Format.uhrzeit(it.bisMs)} (${Format.dauer(it.dauerMs / 1000.0)})") },
+            )
+            return Spurstelle(pt.punkt, pt.zeitMs, ((pt.zeitMs - erster).toDouble() / dauer).coerceIn(0.0, 1.0), zeilen.joinToString(" · "), karte, pt.quelle)
         }
 
         /** Verlauf für ein angetipptes Objekt; Markierungen mit Tracker zeigen den Verlauf des Trackers. */

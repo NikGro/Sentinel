@@ -28,6 +28,17 @@ enum class SpurQuelle(val schluessel: String, val titel: String, val farbe: Stri
     /** Meldet sich die Quelle laufend? Dann ist eine lange Pause eine Datenlücke, keine Standzeit. */
     val laufend: Boolean get() = this != Hand && this != Abgestellt
 
+    /** Symbol (SF) wie bisher in der Punktkarte. */
+    val symbol: String get() = when (this) {
+        Gps -> "location.fill"
+        Tracker -> "sensor.tag.radiowaves.forward.fill"
+        A -> "a.circle.fill"
+        Oepnv -> "tram.fill"
+        Hand -> "hand.point.up.left.fill"
+        Besatzung -> "car.fill"
+        Abgestellt -> "parkingsign"
+    }
+
     companion object {
         fun von(s: String): SpurQuelle? = entries.firstOrNull { it.schluessel == s }
     }
