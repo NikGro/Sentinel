@@ -49,3 +49,14 @@ Je Ansicht: Abweichung, Soll (alte App, Datei:Zeile), Stand.
 | V7 | Zeitregler | – (gab es nicht) | Schieberegler | entfernt |
 | V8 | Auf die Karte legen | ein Objekt mit allen Spuren, läuft mit, Hinweis „Standortverlauf auf der Karte“ | nur eine Spur, „Auf der Karte behalten“ | iOS behoben |
 | V9 | Suche im Verlauf | aus dem Fenster, verschiebt nur die Karte | – | iOS behoben |
+
+## Navigation unten (NavigationBottomBar)
+
+| # | Element | Soll (alt) | Neu vorher | Stand |
+|---|---|---|---|---|
+| N1 | Tempolimit | unten links neben dem Tempo, nicht in der Leiste | in der Leiste | iOS behoben |
+| N2 | Auswahl | zwei flache Segmente (Höhe 34) nebeneinander; ÖPNV-Ziel `tram.fill`/`1.circle.fill`/`2.circle.fill`/`arrow.triangle.2.circlepath`; fahrendes Ziel `scope` „Zum Ziel“/`arrow.up.forward.circle.fill`/`road.lanes` | andere Symbole | iOS behoben |
+| N3 | Erklärtext | nur bei Vorlauf und Parallel | auch bei „1 Halt voraus“ usw. | iOS behoben |
+| N4 | Parallel ohne Nebenstrecke | orange Warnung „Keine Nebenstrecke, Route über die Straße des Ziels“ | fehlte | iOS behoben |
+| N5 | ÖPNV | Verbindungskarte in der Leiste (Zeiten, Umstiege, „Schritte“ aufklappbar, sonst „Apple Karten“) | Knopf „Bus und Bahn“ öffnet Blatt | iOS behoben |
+| N6 | Zu Fuß | weder Sonderrechte noch Bus-Knopf | Knopf „Bus und Bahn“ | iOS behoben |

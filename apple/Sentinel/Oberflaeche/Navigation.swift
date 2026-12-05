@@ -68,9 +68,6 @@ struct NaviLeisteUnten: View {
     @Binding var sonderrechte: Bool
     var modusWaehlen: (Naviziel) -> Void = { _ in }
     var zielImOepnv = false
-    /// Zu Fuß bzw. im ÖPNV: Verbindungen mit Bus und Bahn statt Sonderrechte.
-    var busUndBahn: (() -> Void)?
-    var mitVerbindung = false
     var ueberschlagHinweis: String?
     /// Verkehrsmittel während der Navigation wechseln (wie auf der Karte).
     var fortbewegung: Fortbewegung = .fahrzeug
@@ -82,14 +79,14 @@ struct NaviLeisteUnten: View {
         let basis = n.ziel.basis
         if zielImOepnv {
             return [("direkt", "tram.fill", "Zum Fahrzeug", basis),
-                    ("1", "1.circle", "1 Halt voraus", NavizielHalteVoraus(ziel: basis, halte: 1)),
-                    ("2", "2.circle", "2 Halte voraus", NavizielHalteVoraus(ziel: basis, halte: 2)),
-                    ("ueber", "arrow.forward.to.line", "Überschlagend", NavizielUeberschlagend(ziel: basis))]
+                    ("1", "1.circle.fill", "1 Halt voraus", NavizielHalteVoraus(ziel: basis, halte: 1)),
+                    ("2", "2.circle.fill", "2 Halte voraus", NavizielHalteVoraus(ziel: basis, halte: 2)),
+                    ("ueber", "arrow.triangle.2.circlepath", "Überschlagend", NavizielUeberschlagend(ziel: basis))]
         }
         let bewegt = basis is NavizielAPosition || ((basis as? NavizielObjekt).map { ["kraft", "fahrzeug", "ziel"].contains($0.objekt.art.schluessel) } ?? false)
         guard bewegt else { return [] }
-        return [("direkt", "scope", "Direkt", basis),
-                ("vorlauf", "arrow.up.right.circle", "Vorlauf: zur Kreuzung vor dem Ziel", NavizielVorlauf(ziel: basis)),
+        return [("direkt", "scope", "Zum Ziel", basis),
+                ("vorlauf", "arrow.up.forward.circle.fill", "Vorlauf: zur Kreuzung vor dem Ziel", NavizielVorlauf(ziel: basis)),
                 ("parallel", "road.lanes", "Parallel: über eine Nebenstrecke zur Kreuzung vor dem Ziel", NavizielParallel(ziel: basis))]
     }
 
@@ -117,6 +114,13 @@ struct NaviLeisteUnten: View {
                         Text("Route wird berechnet …").font(.subheadline)
                     }
                     Text(n.titel.isEmpty ? "Ziel" : n.titel).font(.caption.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
+                    if gewaehlt == "parallel", n.fortschritt != nil, !n.info.gemieden {
+                        // Ehrlich sagen, wenn es keine Nebenstrecke gab: Dann führt die Route über die Straße des Ziels.
+                        Label("Keine Nebenstrecke, Route über die Straße des Ziels", systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.orange)
+                            .lineLimit(2)
+                    }
                     if let ueberschlagHinweis { Text(ueberschlagHinweis).font(.caption.weight(.semibold)).foregroundStyle(.tint) }
                     if n.info.verkehr { Text("Umfährt Stau oder Sperrung").font(.caption.weight(.semibold)).foregroundStyle(.tint) }
                 }
@@ -134,6 +138,7 @@ struct NaviLeisteUnten: View {
                 .glassEffect(.regular.tint(.red).interactive(), in: .capsule)
                 .accessibilityIdentifier("Navigation beenden")
             }
+            // Schmal nebeneinander wie bisher: links das Verkehrsmittel, rechts die Navigationsart.
             HStack(spacing: 8) {
                 Picker("Fortbewegung", selection: Binding(get: { fortbewegung }, set: fortbewegungWaehlen)) {
                     Image(systemName: "figure.walk").accessibilityLabel("Zu Fuß").tag(Fortbewegung.fuss)
@@ -141,6 +146,9 @@ struct NaviLeisteUnten: View {
                     Image(systemName: "tram.fill").accessibilityLabel("ÖPNV").tag(Fortbewegung.oepnv)
                 }
                 .pickerStyle(.segmented)
+                .frame(maxWidth: .infinity)
+                .frame(height: 34)
+                .sensoryFeedback(.selection, trigger: fortbewegung)
                 let arten = arten
                 if !arten.isEmpty {
                     Picker("Navigationsart", selection: Binding(get: { gewaehlt }, set: { k in
@@ -149,17 +157,20 @@ struct NaviLeisteUnten: View {
                         ForEach(arten, id: \.0) { a in Image(systemName: a.1).accessibilityLabel(a.2).tag(a.0) }
                     }
                     .pickerStyle(.segmented)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 34)
+                    .sensoryFeedback(.selection, trigger: gewaehlt)
                 }
-                if let kmh = n.tempolimit { Tempolimit(kmh: kmh) }
             }
             .controlSize(.large)
-            if gewaehlt != "direkt", let a = arten.first(where: { $0.0 == gewaehlt }) {
+            // Die Symbole allein sind nicht selbsterklärend: Vorlauf und Parallel in Worten darunter.
+            if gewaehlt == "vorlauf" || gewaehlt == "parallel", let a = arten.first(where: { $0.0 == gewaehlt }) {
                 Text(a.2).font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
-            if let busUndBahn {
-                Button(mitVerbindung ? "Verbindung mit Bus und Bahn" : "Bus und Bahn", systemImage: "tram.fill", action: busUndBahn)
-                    .buttonStyle(.glass)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            if fortbewegung == .oepnv {
+                NaviVerbindungskarte(nach: n.route.last)
+            } else if fortbewegung == .fuss {
+                EmptyView()
             } else {
                 Toggle(isOn: $sonderrechte) {
                     Label {
@@ -189,5 +200,87 @@ struct Tempolimit: View {
             .overlay(Circle().strokeBorder(Color.red, lineWidth: 5))
             .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
             .accessibilityLabel("Höchstgeschwindigkeit \(kmh) Kilometer pro Stunde")
+    }
+}
+
+/// ÖPNV-Verbindung in der Navi-Leiste wie bisher: erste Verbindung zum Ziel, „08:12 – 08:40“, Umstiege, aufklappbare
+/// Schritte; ohne Verbindung „Apple Karten“. Die Verbindung zeichnet die Karte statt der Fußroute.
+struct NaviVerbindungskarte: View {
+    let nach: GeoPunkt?
+    @Environment(AppModell.self) private var modell
+    @State private var laedt = true
+    @State private var offen = false
+
+    private var v: Verbindungen { Verbindungen.shared }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let c = modell.oepnvVerbindung {
+                Button {
+                    withAnimation(.snappy) { offen.toggle() }
+                } label: {
+                    HStack {
+                        Text(v.titel(v: c)).font(.subheadline.weight(.semibold).monospacedDigit())
+                        Text(c.transfers == 0 ? "ohne Umstieg" : "\(c.transfers)× umsteigen").font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        Label(offen ? "Weniger" : "Schritte", systemImage: offen ? "chevron.up" : "chevron.down").font(.caption.weight(.semibold))
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                if offen {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(Array(v.schritte(v: c).enumerated()), id: \.offset) { _, s in
+                            HStack(alignment: .top, spacing: 10) {
+                                Group {
+                                    if let linie = s.linie { Linienschild(name: linie, mode: s.mode, groesse: 12) } else { Image(systemName: "figure.walk").font(.subheadline.weight(.semibold)) }
+                                }
+                                .frame(minWidth: 28)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(s.zeit) \(s.titel)").font(.subheadline)
+                                    if !s.zusatz.isEmpty { Text(s.zusatz).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
+                                }
+                                Spacer(minLength: 0)
+                            }
+                        }
+                    }
+                    .padding(.top, 4)
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(Array(c.legs.enumerated()), id: \.offset) { i, a in
+                                if i > 0 { Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary) }
+                                if a.zuFuss {
+                                    Label("\(max(1, (a.to.time - a.from.time) / 60_000)) Min.", systemImage: "figure.walk").font(.caption)
+                                } else {
+                                    HStack(spacing: 4) {
+                                        Linienschild(name: a.name, mode: a.mode)
+                                        Text("\(Date(timeIntervalSince1970: Double(a.from.time) / 1000).formatted(date: .omitted, time: .shortened)) \(a.from.name)").font(.caption).lineLimit(1)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if laedt {
+                HStack { ProgressView(); Text("Verbindung wird gesucht …").font(.subheadline) }
+            } else {
+                HStack {
+                    Text("Keine Verbindung gefunden.").font(.subheadline)
+                    Spacer()
+                    if let nach, let url = URL(string: "maps://?daddr=\(nach.lat),\(nach.lon)&dirflg=r") {
+                        Button("Apple Karten") { UIApplication.shared.open(url) }.buttonStyle(.glass)
+                    }
+                }
+            }
+        }
+        .task(id: nach.map { "\($0.lat),\($0.lon)" }) {
+            laedt = true
+            defer { laedt = false }
+            guard let api = modell.api, let o = modell.standort.aktuell, let nach else { return }
+            let von = GeoPunkt(lat: o.coordinate.latitude, lon: o.coordinate.longitude)
+            modell.oepnvVerbindung = (try? await v.laden(api: api, von: von, nach: nach))?.first
+        }
+        .onDisappear { modell.oepnvVerbindung = nil }
     }
 }

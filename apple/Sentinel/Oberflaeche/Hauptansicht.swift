@@ -471,10 +471,8 @@ struct Lagebildschirm: View {
         let stand = modell.stand
         let imOepnv: Bool = Navizielaufloesung.shared.oepnvFahrzeug(ziel: n.ziel, stand: stand) != nil
         let art: Fortbewegung = stand.ich?.data.fortbewegung ?? .fahrzeug
-        let bus: (() -> Void)? = art == .fahrzeug ? nil : { verbindungenOffen = true }
         let hinweis = Ueberschlag.shared.hinweis(stand: stand)
         return NaviLeisteUnten(n: n, sonderrechte: sonder, modusWaehlen: { hinfuehren($0) }, zielImOepnv: imOepnv,
-                               busUndBahn: bus, mitVerbindung: modell.oepnvVerbindung != nil,
                                ueberschlagHinweis: hinweis, fortbewegung: art,
                                fortbewegungWaehlen: { naviFortbewegung($0, n) }, beenden: naviBeenden)
     }
