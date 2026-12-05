@@ -330,7 +330,7 @@ struct OepnvAuswahlKarte: View {
         HStack(spacing: 10) {
             if let a { Linienschild(name: a.name, mode: a.mode, groesse: 15) } else if let f = fahrt { Linienschild(name: f.name, mode: f.mode, eigene: f.color, groesse: 15) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(fahrt.map { $0.headsign.isEmpty ? nil : $0.headsign } ?? a?.to.name ?? "Fahrt").font(.headline).lineLimit(1)
+                Text(fahrt.flatMap { $0.headsign.isEmpty ? nil : $0.headsign } ?? a?.to.name ?? "Fahrt").font(.headline).lineLimit(1)
                 if let a {
                     let st = Linienart.shared.livestand(a: a)
                     Text(st.text).font(.caption)
