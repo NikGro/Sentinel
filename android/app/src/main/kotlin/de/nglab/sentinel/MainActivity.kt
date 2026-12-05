@@ -44,7 +44,7 @@ class MainActivity : FragmentActivity() {
                         Phase.Bereit -> {
                             val stand by modell.lage.stand.collectAsStateWithLifecycle()
                             val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
-                            val hinweis = stand.versionsHinweis(version)
+                            val hinweis = stand.versionsHinweis(version)?.replace("über SideStore", "mit der neuen APK aus der Kommandozentrale")
                             if (hinweis != null) de.nglab.sentinel.ui.VersionPasstNicht(hinweis) { modell.abmelden() } else Hauptansicht(modell)
                         }
                     }

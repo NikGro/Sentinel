@@ -145,7 +145,7 @@ private fun HauptmenueMehr(modell: AppModell, stand: LageStand) {
     var seite by remember { mutableStateOf<String?>(null) }
     teil?.let { t -> ZentraleAnsicht(modell, stand, t) { teil = null }; return }
     when {
-        seite == "tracker" -> { BackHandler { seite = null }; TrackerListe(stand, { seite = null }) { seite = "tracker:$it" }; return }
+        seite == "tracker" -> { BackHandler { seite = null }; TrackerListe(modell, stand, { seite = null }) { seite = "tracker:$it" }; return }
         seite?.startsWith("tracker:") == true -> { TrackerDetail(modell, stand, seite!!.removePrefix("tracker:")) { seite = "tracker" }; return }
     }
     val zustand by modell.verbindungszustand.collectAsStateWithLifecycle()

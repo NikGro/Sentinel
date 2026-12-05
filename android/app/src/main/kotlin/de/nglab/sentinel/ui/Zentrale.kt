@@ -76,10 +76,8 @@ fun ZentraleAnsicht(modell: AppModell, stand: LageStand, teil: ZentraleTeil = Ze
     var s by remember { mutableStateOf<Verwaltungsstand?>(null) }
     var fehler by remember { mutableStateOf(false) }
     var hinweis by remember { mutableStateOf<String?>(null) }
-    var sperren by remember { mutableStateOf<Geraet?>(null) }
-    var pajGeraete by remember { mutableStateOf<List<PajGeraet>?>(null) }
-    var email by remember { mutableStateOf("") }
-    var passwort by remember { mutableStateOf("") }
+    var sperren by remember { mutableStateOf<de.nglab.sentinel.kern.lage.Geraetezeile?>(null) }
+    var zeigen by remember { mutableStateOf(false) }
     var mitZielen by remember { mutableStateOf(false) }
     var abschliessen by remember { mutableStateOf(false) }
     var loeschen by remember { mutableStateOf<String?>(null) }
@@ -110,68 +108,36 @@ fun ZentraleAnsicht(modell: AppModell, stand: LageStand, teil: ZentraleTeil = Ze
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
             if (teil == ZentraleTeil.Geraete) {
-            // Geräte und Zugangscode
+            // Wie auf iOS: Zugangscode (verdeckt), angemeldete Geräte, App-Verteilung. Tracker liegen unter „GPS-Tracker“.
             item { ZKopf("Zugangscode") }
             item {
                 ListItem(
-                    headlineContent = { SelectionContainer { Text(st.zugangscode, fontFamily = FontFamily.Monospace, fontSize = 22.sp) } },
-                    supportingContent = { Text("Für neue Geräte und Sentinel Web") },
-                    trailingContent = { OutlinedButton(onClick = { aktion { Zentrale.zugangscodeErneuern(it) } }) { Text("Erneuern") } },
+                    headlineContent = { SelectionContainer { Text(if (zeigen) st.zugangscode else Zentrale.ZUGANGSCODE_VERDECKT, fontFamily = FontFamily.Monospace, fontSize = 20.sp) } },
+                    trailingContent = { OutlinedButton(onClick = { zeigen = !zeigen }) { Text(if (zeigen) "Verbergen" else "Anzeigen") } },
                 )
             }
-            item { ZKopf("Geräte") }
-            items(Zentrale.geraete(st), key = { "g" + it.id }) { g ->
+            item {
+                TextButton(onClick = { aktion { Zentrale.zugangscodeErneuern(it) } }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                    Text("Neuen Zugangscode erzeugen", color = MaterialTheme.colorScheme.error)
+                }
+            }
+            item { ZFuss(Zentrale.ZUGANGSCODE_HINWEIS) }
+            item { ZKopf("Angemeldete Geräte") }
+            items(Zentrale.angemeldete(stand, st, jetzt), key = { "g" + it.id }) { g ->
                 ListItem(
-                    headlineContent = { Text(g.name.ifBlank { g.id }) },
-                    supportingContent = { Text(Zentrale.geraetUntertitel(g, jetzt)) },
-                    trailingContent = { if (!g.revoked) TextButton(onClick = { sperren = g }) { Text("Sperren", color = MaterialTheme.colorScheme.error) } },
+                    headlineContent = { Text(g.titel, fontWeight = FontWeight.SemiBold) },
+                    supportingContent = { Text(g.untertitel) },
+                    trailingContent = {
+                        if (g.eigenes) Text("Dieses Gerät", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else OutlinedButton(onClick = { sperren = g }) { Text("Sperren", color = MaterialTheme.colorScheme.error) }
+                    },
                 )
             }
-
-            // Tracker übernehmen
-            item { ZKopf("Tracker übernehmen") }
-            item { ZFuss(Zentrale.empfangText(st)) }
-            val unbekannt = Zentrale.unbekannt(stand, st)
-            items(unbekannt, key = { "u" + it.kennung }) { u ->
-                ListItem(
-                    headlineContent = { Text(u.kennung, fontFamily = FontFamily.Monospace) },
-                    supportingContent = { Text("Unbekannter SinoTrack, ${de.nglab.sentinel.kern.format.Format.vor(u.zuletzt, jetzt)}") },
-                    trailingContent = { FilledTonalButton(onClick = { modell.lage.setzen(Art.Tracker, Lage.neueId(), Zentrale.sinotrackTracker(u)) }) { Text("Übernehmen") } },
-                )
-            }
-            item { ListItem(headlineContent = { Text("PAJ-Konto") }, supportingContent = { Text(Zentrale.pajText(st)) }) }
-            if (st.tracker.paj.aktiv) {
-                item {
-                    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(onClick = { modell.api?.let { api -> scope.launch { pajGeraete = Zentrale.pajGeraete(api) ?: emptyList() } } }) { Text("Geräte abrufen") }
-                        OutlinedButton(onClick = { aktion { Zentrale.pajTrennen(it) } }) { Text("Zugang entfernen") }
-                    }
-                }
-                pajGeraete?.let { liste ->
-                    val neu = Zentrale.pajNeu(stand, liste)
-                    if (neu.isEmpty()) item { ZFuss("Alle Geräte des Kontos sind angelegt.") }
-                    items(neu, key = { "p" + it.kennung }) { g ->
-                        ListItem(
-                            headlineContent = { Text(g.name.ifBlank { g.kennung }) },
-                            supportingContent = { Text(g.kennung, fontFamily = FontFamily.Monospace) },
-                            trailingContent = { FilledTonalButton(onClick = { modell.lage.setzen(Art.Tracker, Lage.neueId(), Zentrale.pajTracker(g)) }) { Text("Übernehmen") } },
-                        )
-                    }
-                }
-            } else {
-                item {
-                    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(email, { email = it }, label = { Text("E-Mail des PAJ-Kontos") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(passwort, { passwort = it }, label = { Text("Passwort") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-                        FilledTonalButton(
-                            onClick = { val e = email; val p = passwort; passwort = ""; aktion { Zentrale.pajVerbinden(it, e, p) } },
-                            enabled = Zentrale.pajFehlt(email, passwort) == null,
-                        ) { Text("Verbinden") }
-                    }
-                }
-                item { ZFuss("Sentinel holt die Positionen alle 20 Sekunden beim Hersteller ab. Die Zugangsdaten werden verschlüsselt gespeichert.") }
-            }
-
+            item { ZFuss(Zentrale.GERAETE_HINWEIS) }
+            item { ZKopf("App-Verteilung") }
+            item { SelectionContainer { Text(st.sidestoreQuelle, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) } }
+            st.freigabe?.let { r -> item { ListItem(headlineContent = { Text("Aktuelle Version") }, trailingContent = { Text(Zentrale.versionText(r)) }) } }
+            st.oepnv?.let { o -> item { ListItem(headlineContent = { Text("ÖPNV-Linien") }, trailingContent = { Text(Zentrale.oepnvText(o)) }) } }
             }
             if (teil == ZentraleTeil.Ebenen) {
             // Ebenen
@@ -220,9 +186,9 @@ fun ZentraleAnsicht(modell: AppModell, stand: LageStand, teil: ZentraleTeil = Ze
     sperren?.let { g ->
         AlertDialog(
             onDismissRequest = { sperren = null },
-            title = { Text("„${g.name}“ sperren?") },
+            title = { Text("Gerät „${g.name}“ sperren?") },
             text = { Text("Das Gerät wird sofort abgemeldet und braucht danach den Zugangscode, um wieder hineinzukommen.") },
-            confirmButton = { TextButton(onClick = { sperren = null; aktion { Zentrale.sperren(it, g) } }) { Text("Sperren", color = MaterialTheme.colorScheme.error) } },
+            confirmButton = { TextButton(onClick = { sperren = null; aktion { Zentrale.sperren(it, g.id) } }) { Text("Sperren", color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { sperren = null }) { Text("Abbrechen") } },
         )
     }
