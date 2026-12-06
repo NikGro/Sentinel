@@ -34,6 +34,26 @@ Kotlin-Kern) wird nicht weitergeführt. Sicherung des Neubau-Stands auf dem NAS:
   - Gemeinsame Beispieldaten für die Server-Tests und die App-Tests anlegen, damit Formatbrüche auffallen.
   - Absicherung: Jede Änderung wird mit dem Bildschirmfoto-Rundgang der alten App geprüft. Die weiche Fahrt, das
     Fahrzeugsymbol über dem eigenen Symbol und das Kartenbild nicht verschlechtern.
+- **Größen nach Rollen vereinheitlichen (Apple-Empfehlung: Systemelemente über Größenstufen, nicht über feste Höhen):**
+  - Eine Bestandsliste aller Knöpfe anlegen: Rolle, System oder selbst gezeichnet, aktuelle Höhe.
+  - **Rollen, zentral im `Theme`:**
+    - Hauptbedienung auf der Karte (A-Knopf, Fortbewegungs-Schalter, SOS, Plus, runde Kartenknöpfe): eine gemeinsame
+      Stufe, auf dem Gerät gemessen.
+    - Blätter und Leisten: eine Stufe kleiner.
+    - Listen und Zeilen: normal oder klein.
+  - Suchleiste: Systemsuche, wo möglich. Wo sie neben Kartenknöpfen steht, an der konkreten Stelle ausrichten.
+  - Feste Maße nur bei selbst gezeichneten Bausteinen, dann mit Skalierung nach Textgröße (`@ScaledMetric`).
+    Mindestens 44 × 44 pt Trefferfläche.
+  - Enthält den Anlass: Der Fortbewegungs-Schalter neben „A übernehmen“ ist höher als der A-Knopf.
+    - `GlassSegmentedControl` in `MapCameraControls.swift` nutzt `.controlSize(.extraLarge)`. Das System zeichnet das
+      in fester Höhe, das umgebende `.frame(height: 44)` verkleinert es nicht.
+    - Ohne Stilwechsel: dieselbe Stufe eine kleiner, oder den A-Knopf über dieselbe Stufe steuern.
+  - **Keine Umstellung ohne Abnahme:**
+    - Zuerst die Bildschirmfotos aus dem Simulator vorher und nachher nebeneinander zeigen, ohne Release.
+    - Die Fotos kommen aus dem vorhandenen Rundgang in der CI. Ein Build ist dafür nötig, aber nur einer für beide
+      Stände.
+    - Was abgenommen ist, wird übernommen. Alles andere bleibt wie gehabt.
+  - Zeitpunkt: wenn Lust und Zeit sind, nicht dringend.
 
 **Wünsche:**
 
@@ -71,14 +91,6 @@ Kotlin-Kern) wird nicht weitergeführt. Sicherung des Neubau-Stands auf dem NAS:
   Schalter im Ebenen-Menü entfallen dann.
 - **GPS-Tracker, SinoTrack:** Die Knöpfe „Alarm scharf“ und „Alarm unscharf“ (Geofence- bzw. Bewegungsalarm des
   Geräts) aus dem Tracker-Menü entfernen. Die Funktion wird nicht genutzt.
-- **Schalter Fortbewegung (Fuß/Fahrzeug/ÖPNV) neben „A übernehmen“:** Er ist etwas höher als der A-Knopf.
-  - Ursache: `GlassSegmentedControl` (`MapCameraControls.swift`) nutzt das native Segment mit
-    `.controlSize(.extraLarge)`. Das System zeichnet es in seiner eigenen, festen Höhe. Das umgebende
-    `.frame(height: 44)` verkleinert es nicht.
-  - Lösung ohne Stilwechsel: dasselbe native Segment eine Stufe kleiner (`.large`). Die Größen sind feste Stufen
-    (klein, normal, groß, extragroß).
-  - Auf dem Gerät prüfen, welche Stufe den 44 pt des A-Knopfs am nächsten kommt. Passt keine genau, lieber den A-Knopf
-    angleichen, als den Schalter-Stil zu wechseln.
 - **Live-Aktivität auf dem Sperrbildschirm:**
   - Einsatzinformationen wie in der Lageleiste anzeigen: wie viele online, Funkkanal, Modus bzw. A-Position.
   - Einen Knopf „Sitzung verlassen“, der die Instanz direkt verlässt. Danach endet die Live-Aktivität.
