@@ -81,9 +81,12 @@ Kotlin-Kern) wird nicht weitergeführt. Sicherung des Neubau-Stands auf dem NAS:
   Symbol zu groß. Größe und Symbol an die anderen runden Knöpfe angleichen.
 - **Beziehungen beim Bearbeiten eines Ziels:** Einträge durch seitliches Wischen löschen, wie in den anderen Listen.
   Gegebenenfalls mit Rückfrage.
-- **Dynamic Island:** Die dauerhafte Anzeige bleibt genau wie sie ist. Nur der rote Navigationspfeil wird durch das
-  rote SENTINEL-Schild ersetzt, in der zugeklappten Ansicht und in der kleinen Blase. Nach 0.41 gibt es das bereits
-  (Commit `6198bc8`, `SentinelStatus.swift`), nur übernehmen.
+- **Dynamic Island und Live-Aktivität:** Die dauerhafte Anzeige bleibt genau wie sie ist. Nur die Symbole werden durch
+  das rote SENTINEL-Schild ersetzt:
+  - in der Dynamic Island der rote Navigationspfeil, zugeklappt und in der kleinen Blase,
+  - in der Live-Aktivität auf dem Sperrbildschirm der rote Aufnahmepunkt (`LiveDot`).
+
+  Nach 0.41 gibt es das bereits (Commit `6198bc8`, `SentinelStatus.swift`), nur übernehmen.
 - **Fahndungsraum wird „Weg-Zeit-Berechnung“:** überall umbenennen, in Plus-Menü, Editor, Kurzübersicht und Texten.
   Die Flächen Zu Fuß, ÖPNV und Kfz nicht mehr über Schalter im Ebenen-Menü ein- und ausschalten. Stattdessen dieselbe
   Pillen-Auswahl wie bei der Standortspur und bei ÖPNV (Fahrzeug, Haltestelle, Linie): mit Plus eine Pille
