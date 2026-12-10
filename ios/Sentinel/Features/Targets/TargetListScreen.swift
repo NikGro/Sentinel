@@ -37,6 +37,10 @@ struct TargetListScreen: View {
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .top, spacing: 0) {
                 TabHeader(title: "Ziele", query: $query, prompt: "Name, Kennzeichen, Anschrift") {
+                    // Auswahlmodus auch per Knopf, nicht nur durch langes Drücken auf ein Ziel.
+                    if !lage.targets.isEmpty, !selection.isActive {
+                        Button("Auswählen", systemImage: "checkmark.circle") { selection.begin() }
+                    }
                     Menu {
                         ForEach(TargetSections.order) { art in
                             Button(art.title, systemImage: art.symbolName) {
@@ -100,6 +104,11 @@ struct TargetGroupScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 // Wie in der Hauptansicht: Plus legt ein Ziel an, hier gleich in dieser Gruppe.
+                if !selection.isActive, lage.targets.values.contains(where: { $0.data.gruppeId == groupId }) {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Auswählen", systemImage: "checkmark.circle") { selection.begin() }
+                    }
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         ForEach(TargetSections.order) { art in
@@ -306,6 +315,12 @@ final class TargetSelection {
     func begin(with id: String) {
         isActive = true
         ids = [id]
+    }
+
+    /// Über den Knopf „Auswählen“: noch nichts ausgewählt.
+    func begin() {
+        isActive = true
+        ids = []
     }
 
     func toggle(_ id: String) {

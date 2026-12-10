@@ -9,6 +9,7 @@
   Bewegung (höchstens alle 4 Sekunden).
 - Kein Zielfähnchen mehr über Kräften, Fahrzeugen, Zielen und Markierungen; es kommt nur noch bei Orten ohne eigenes
   Symbol (Adresse, Kreuzung, Haltestelle).
+- Ziele-Tab und Gruppenseite: Knopf „Auswählen“ öffnet den Auswahlmodus (bisher nur durch langes Drücken).
 - Fahrzeugwahl der Kräfte und Einsteigen der Zielpersonen: Suchfeld immer da, nicht erst ab vier Einträgen.
 - Einsteigen einer Zielperson: Gruppen wie im Ziele-Tab (Gruppe antippen öffnet ihre Fahrzeuge bzw. Gebäude), ohne
   Gruppe direkt darunter; ein Haken zeigt, in welcher Gruppe das gewählte steckt. Die Suche findet über alle Gruppen.

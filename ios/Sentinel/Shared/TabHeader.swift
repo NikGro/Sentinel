@@ -22,12 +22,15 @@ struct TabHeader<Actions: View>: View {
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
                 if Actions.self != EmptyView.self {
-                    actions()
-                        .labelStyle(.iconOnly)
-                        .font(.system(size: 17, weight: .semibold))
-                        .buttonStyle(.plain)
-                        .frame(width: Theme.roundButton, height: Theme.roundButton)
-                        .glassEffect(.regular.interactive(), in: .circle)
+                    // Jede Aktion ein eigener runder Glasknopf (z. B. Auswählen und Plus nebeneinander).
+                    ForEach(subviews: actions()) { action in
+                        action
+                            .labelStyle(.iconOnly)
+                            .font(.system(size: 17, weight: .semibold))
+                            .buttonStyle(.plain)
+                            .frame(width: Theme.roundButton, height: Theme.roundButton)
+                            .glassEffect(.regular.interactive(), in: .circle)
+                    }
                 }
             }
             .frame(minHeight: Theme.roundButton)
