@@ -216,7 +216,7 @@ struct NavigationTests {
 
     @Test func polylineSechsStellen() {
         // Bekanntes Beispiel: (38.5, -120.2), (40.7, -120.95), (43.252, -126.453) mit Faktor 1e6.
-        let points = NaviRequestLoader.decodePolyline6("_izlhA~rlgdF_{geC~ywl@_kwzCn`{nI")
+        let points = OSRMRoute.decodePolyline6("_izlhA~rlgdF_{geC~ywl@_kwzCn`{nI")
         #expect(points.count == 3)
         #expect(abs(points[0].latitude - 38.5) < 1e-6 && abs(points[2].longitude + 126.453) < 1e-6)
     }
@@ -420,6 +420,76 @@ struct RouteProjectionTests {
         // Fährt man schon zurück (Süden), gilt der Rückweg.
         let late = try #require(RouteProjection.project(route, from: 10, point: here, course: 180))
         #expect(late.index >= 10)
+    }
+    @Test func linieBeginntUnterDerPfeilspitze() throws {
+        // Gerade nach Norden, Stützpunkte alle 10 m; man steht 25 m nach dem Start, Vorlauf 8 m.
+        let route = (0...10).map { CLLocationCoordinate2D(latitude: 53.55 + Double($0) * 0.00009, longitude: 10.0) }
+        let here = CLLocationCoordinate2D(latitude: 53.55 + 0.000225, longitude: 10.0)
+        let rest = try #require(RouteProjection.remaining(route, progressIndex: 0, here: here, course: 0, lead: 8))
+        let first = try #require(rest.first)
+        let ahead = MKMapPoint(here).distance(to: MKMapPoint(first))
+        #expect(abs(ahead - 8) < 0.5, "Linie beginnt 8 m voraus (\(ahead) m)")
+        #expect(rest.last?.latitude == route.last?.latitude)
+        // Am Ende der Route bleibt nichts übrig.
+        #expect(RouteProjection.remaining(route, progressIndex: 9, here: route[10], course: 0, lead: 20) == nil)
+    }
+}
+
+/// Bewusste Umwege rund um Apple Karten (`docs/ARCHITEKTUR.md`): Prüfregel der Verkehrsvorgabe, Kamera-Rechnung.
+struct MapWorkaroundTests {
+    private let guide = TrafficGuide(path: [], distance: 10_000, travelTime: 900)
+
+    @Test func vorgabeGiltNurOhneSchleifen() {
+        let direct = OSRMRoute(distance: 10_000, duration: 700)
+        #expect(guide.accepts(OSRMRoute(distance: 10_050, duration: 720), comparedTo: direct))
+        // Deutlich länger als Apples eigener Weg: Durchfahrtspunkt auf der falschen Fahrbahn.
+        #expect(!guide.accepts(OSRMRoute(distance: 12_000, duration: 800), comparedTo: direct))
+        // Mehr Wenden als direkt: verworfen.
+        #expect(!guide.accepts(OSRMRoute(distance: 10_000, duration: 700, uTurns: 1), comparedTo: direct))
+    }
+
+    @Test func vorgabeMitUmwegWegenSperrung() {
+        // Apple fährt selbst 30 % mehr (Sperrung): Die längere gelenkte Route gilt trotzdem.
+        let detour = TrafficGuide(path: [], distance: 13_000, travelTime: 1_100)
+        let direct = OSRMRoute(distance: 10_000, duration: 700)
+        #expect(detour.accepts(OSRMRoute(distance: 13_100, duration: 1_000), comparedTo: direct))
+        // Mit Sonderrechten nur bei deutlichem Umweg.
+        #expect(!detour.accepts(OSRMRoute(distance: 13_100, duration: 1_000), comparedTo: direct, specialRights: true))
+        let blocked = TrafficGuide(path: [], distance: 14_000, travelTime: 1_200)
+        #expect(blocked.accepts(OSRMRoute(distance: 14_100, duration: 1_100), comparedTo: direct, specialRights: true))
+    }
+
+    @Test func osrmAntwortAuswerten() throws {
+        let json = """
+        {"routes":[{"distance":1234.5,"duration":99,"geometry":{"type":"LineString","coordinates":[[10,53.5],[10.1,53.6]]},
+        "legs":[{"steps":[{"maneuver":{"type":"turn","modifier":"uturn"}},{"maneuver":{"type":"depart"}}]}]}]}
+        """
+        let route = try #require(OSRMRoute(Data(json.utf8)))
+        #expect(route.distance == 1234.5 && route.duration == 99)
+        #expect(route.coordinates.count == 2 && route.coordinates[1].latitude == 53.6)
+        #expect(route.uTurns == 1)
+        #expect(OSRMRoute(Data("{}".utf8)) == nil)
+    }
+
+    @Test func winkelAufKuerzestemWeg() {
+        #expect(abs(CameraMath.approachAngle(350, 10, a: 0.5) - 0) < 1e-9 || abs(CameraMath.approachAngle(350, 10, a: 0.5) - 360) < 1e-9)
+        #expect(abs(CameraMath.approachAngle(10, 350, a: 0.5) - 0) < 1e-9 || abs(CameraMath.approachAngle(10, 350, a: 0.5) - 360) < 1e-9)
+        #expect(abs(CameraMath.approachAngle(90, 180, a: 1) - 180) < 1e-9)
+        #expect(CameraMath.ease(0) == 0 && CameraMath.ease(1) == 1 && abs(CameraMath.ease(0.5) - 0.5) < 1e-9)
+    }
+
+    @Test func pfeilVersatzGleitetZumSollwert() {
+        var lift = PuckLift()
+        #expect(!lift.isActive)
+        lift.target = 40
+        for _ in 0..<120 { lift.advance(dt: 1.0 / 60) }
+        #expect(abs(lift.current - 40) < 1)
+        // Ohne Nachmessen verschiebt der Versatz die Mitte noch nicht.
+        let own = CLLocationCoordinate2D(latitude: 53.55, longitude: 10)
+        #expect(lift.cameraCenter(for: own).latitude == own.latitude)
+        lift.target = 0
+        for _ in 0..<300 { lift.advance(dt: 1.0 / 60) }
+        #expect(!lift.isActive && lift.shift == .zero)
     }
 }
 

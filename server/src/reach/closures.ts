@@ -1,19 +1,13 @@
 import { distanceMeters, type GeoPoint } from '../geo.js';
+import { liegtIn, MAX_AUTOBAHN, naechsteZuerst, umfeld, type Meiden } from './avoid.js';
+
+export type { Meiden } from './avoid.js';
 
 /**
  * Gesperrte Strecken für die Navigation. Valhalla rechnet auf OpenStreetMap und kennt nur Sperrungen, die dort
  * eingetragen sind. Aktuelle Vollsperrungen der Autobahnen (Fahrbahn- und Anschlussstellen-Sperrungen der Autobahn
  * GmbH, offene Daten ohne Schlüssel) kommen deshalb von hier dazu und werden als „nicht befahren“ an Valhalla gegeben.
  */
-
-/** Ein zu meidender Punkt im Valhalla-Format (`exclude_locations`): die Kante dort, in dieser Fahrtrichtung. */
-export interface Meiden {
-  lat: number;
-  lon: number;
-  heading?: number;
-  heading_tolerance?: number;
-  radius?: number;
-}
 
 export interface Sperrung {
   titel: string;
@@ -30,8 +24,6 @@ interface AutobahnClosure {
 
 const BASE = 'https://verkehr.autobahn.de/o/autobahn';
 const REFRESH_MS = 20 * 60_000;
-/** Valhalla nimmt höchstens 50 Meidepunkte je Anfrage; etwas Luft für den Parallel-Modus. */
-export const MAX_SPERRUNGEN_JE_ROUTE = 30;
 
 /** Fahrtrichtung von `a` nach `b` in Grad. */
 export function bearing(a: GeoPoint, b: GeoPoint): number {
@@ -137,17 +129,9 @@ export class ClosureService {
 
   /** Sperrungen im Umfeld einer Strecke (Rechteck um die Punkte plus Rand), nächste zur Strecke zuerst. */
   near(points: GeoPoint[], margin = 15_000): Meiden[] {
-    if (points.length === 0 || this.sperrungen.length === 0) return [];
-    const lats = points.map((p) => p.lat);
-    const lons = points.map((p) => p.lon);
-    const dLat = margin / 111_000;
-    const dLon = margin / (111_000 * Math.cos((lats[0]! * Math.PI) / 180));
-    const [s, n, w, e] = [Math.min(...lats) - dLat, Math.max(...lats) + dLat, Math.min(...lons) - dLon, Math.max(...lons) + dLon];
-    const centre = { lat: (s + n) / 2, lon: (w + e) / 2 };
-    return this.sperrungen
-      .filter(({ punkt }) => punkt.lat >= s && punkt.lat <= n && punkt.lon >= w && punkt.lon <= e)
-      .sort((a, b) => distanceMeters(a.punkt, centre) - distanceMeters(b.punkt, centre))
-      .slice(0, MAX_SPERRUNGEN_JE_ROUTE)
-      .map(({ punkt, kurs }) => ({ lat: punkt.lat, lon: punkt.lon, heading: Math.round(kurs) % 360, heading_tolerance: 45, radius: 15 }));
-  }
-}
+    const u = umfeld(points, margin);
+    if (!u || this.sperrungen.length === 0) return [];
+    const imUmfeld = this.sperrungen.filter(({ punkt }) => liegtIn(punkt, u)).map((s) => ({ ...s.punkt, kurs: s.kurs }));
+    return naechsteZuerst(imUmfeld, u.mitte, MAX_AUTOBAHN)
+      .map(({ lat, lon, kurs }) => ({ lat, lon, heading: Math.round(kurs) % 360, heading_tolerance: 45, radius: 15 }));
+  }}

@@ -23,7 +23,11 @@ struct SentinelApp: App {
                 .environment(model.lock)
                 .environment(model.alerts)
                 .environment(\.locale, Format.locale)
-                .onAppear(perform: Appearance.apply)
+                .onAppear {
+                    Appearance.apply()
+                    // Tipp-Protokoll für die Fehlersuche (nur mit eingeschalteten Messdaten aktiv).
+                    TapProbe.install()
+                }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { Appearance.apply() }
                     // Im Vordergrund bleibt das Display an; im Hintergrund gilt wieder die normale automatische Sperre.

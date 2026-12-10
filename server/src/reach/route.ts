@@ -1,5 +1,5 @@
 import type { GeoPoint } from '../geo.js';
-import type { Meiden } from './closures.js';
+import { mitMeiden, type Meiden } from './avoid.js';
 
 /**
  * Routenberechnung auf dem eigenen Wegenetz (Valhalla), wahlweise mit Sonderrechten.
@@ -115,8 +115,7 @@ export function entspannt(body: Record<string, unknown>): Record<string, unknown
   };
 }
 
-/** Höchstzahl der Meidepunkte je Anfrage (Valhalla: `service_limits.max_exclude_locations`, auf dem NAS angehoben). */
-export const MAX_MEIDEPUNKTE = 150;
+export { MAX_MEIDEPUNKTE } from './avoid.js';
 
 /** Fahrzeit der ersten Route einer Antwort in Sekunden (unbekannt: unendlich). */
 function dauer(ergebnis: { antwort: unknown } | null): number {
@@ -155,7 +154,7 @@ export class RouteService {
     parallel: Meiden[] = [],
   ): Promise<{ antwort: unknown; sonderrechte: boolean; gemieden: boolean } | null> {
     if (!this.available) return null;
-    const mit = (body: Record<string, unknown>, meiden: Meiden[]) => (meiden.length ? { ...body, exclude_locations: meiden.slice(0, MAX_MEIDEPUNKTE) } : body);
+    const mit = mitMeiden;
     const alle = [...parallel, ...sperrungen];
     const locker = lockererStart(anfrage);
     // Gleichzeitig: mit allen Meidepunkten, ganz ohne (Rückfall, falls ein Meidepunkt nicht einrastet oder es keinen

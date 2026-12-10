@@ -281,11 +281,14 @@ struct ClusterLayout {
         return mixedColor
     }
 
-    init(_ items: [(id: String, coordinate: CLLocationCoordinate2D)], metersPerPoint: Double, heading: Double = 0, kinds: [String: String] = [:]) {
+    /// `heading` wird nur gelesen, wenn wirklich Symbole auseinandergerückt werden: So hängt der Kartenbildschirm nur
+    /// dann von der Kartendrehung ab (sonst würde er beim Fahren in Blickrichtung bei jedem Grad neu aufgebaut).
+    init(_ items: [(id: String, coordinate: CLLocationCoordinate2D)], metersPerPoint: Double, heading: () -> Double = { 0 }, kinds: [String: String] = [:]) {
         guard metersPerPoint >= Self.clusterFromMetersPerPoint else {
             offsets = Declutter.offsets(items, metersPerPoint: metersPerPoint)
+            guard !offsets.isEmpty else { return }
             // Bildschirmversatz in Meter umrechnen, gedreht um die Kartenausrichtung (oben = Blickrichtung).
-            let h = heading * .pi / 180
+            let h = heading() * .pi / 180
             for item in items {
                 guard let offset = offsets[item.id] else { continue }
                 let east = Double(offset.width) * metersPerPoint, north = -Double(offset.height) * metersPerPoint

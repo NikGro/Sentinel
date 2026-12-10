@@ -3,8 +3,7 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { findCrossingStreets, findIntersections } from '../oepnv.js';
-import type { Meiden } from '../reach/closures.js';
-import { MAX_MEIDEPUNKTE } from '../reach/route.js';
+import { meidepunkteFuerNavigation } from '../reach/avoid.js';
 import { findCrossStreets } from '../reach/crossings.js';
 import { speedLimitAt } from '../reach/speedlimit.js';
 import { REACH_MODES } from '../reach/reach.js';
@@ -141,22 +140,11 @@ export function registerNavigationRoutes(app: FastifyInstance, services: Service
     guards.actor(request);
     requireRouting();
     const { sentinel, ...anfrage } = parse(naviBody, request.body, 'Ungültige Routenanfrage.');
-    const locations = anfrage.locations;
-    const parallel: Meiden[] = [];
-    if (sentinel?.parallel && services.streets.ready) {
-      const { lat, lon, kurs, meter } = sentinel.parallel;
-      const ahead = services.streets.pointsAhead({ lat, lon }, kurs, meter);
-      // Ohne Fahrtrichtung: Die Straße des Ziels gilt in beiden Richtungen als belegt.
-      for (const p of ahead?.punkte ?? []) parallel.push({ lat: p.lat, lon: p.lon, radius: 5 });
-    }
-    const sperrungen: Meiden[] = [];
-    if (anfrage.costing === 'auto') {
-      services.closures.refreshIfStale();
-      services.incidents.refreshIfStale();
-      const ends = [locations[0]!, locations[locations.length - 1]!];
-      // Sperrungen in der Stadt (TomTom) zuerst, dann Autobahnen; zusammen höchstens so viele, wie Valhalla annimmt.
-      sperrungen.push(...services.incidents.near(ends, MAX_MEIDEPUNKTE - 30), ...services.closures.near(ends));
-    }
+    // Sperrungen und Parallel-Modus als Meidepunkte (siehe `reach/avoid.ts`).
+    const { sperrungen, parallel } = meidepunkteFuerNavigation(
+      { stadt: services.incidents, autobahn: services.closures, strassen: services.streets },
+      { costing: anfrage.costing, locations: anfrage.locations, parallel: sentinel?.parallel },
+    );
     const result = await routes.navigation(anfrage, sentinel?.sonderrechte ?? false, sperrungen, parallel);
     if (!result) throw new HttpError(404, 'Keine Route gefunden.');
     reply.header('x-sentinel-sonderrechte', result.sonderrechte ? '1' : '0');

@@ -37,14 +37,12 @@ struct MapScreen: View {
     var pin: CameraPin? { engine.pin }
 
     @State var ownMarkerOptions = OwnMarkerOptions()
-    /// Tempolimit der Straße am eigenen Standort (OpenStreetMap), auch ohne Navigation.
-    @State var roadSpeedLimit: Int?
-    /// Rasterzelle (~100 m) des eigenen Standorts; ein Wechsel fragt das Tempolimit neu ab.
-    var speedLimitCell: String {
-        guard let c = location.current?.coordinate else { return "" }
-        return "\((c.latitude * 1000).rounded()),\((c.longitude * 600).rounded())"
-    }
     var followsMe: Bool { pin != nil }
+    /// Liegt eine eigene, mitlaufende Standortspur auf der Karte (dann wächst sie mit jedem GPS-Punkt)?
+    var hasOwnLiveTrack: Bool {
+        guard let me = lage.me else { return false }
+        return objects(.verlauf).contains { $0.data.isOwnTrack && $0.data.spuren?.contains(where: { $0.art == "member" && $0.id == me.id }) == true }
+    }
     /// Gerade verschobener Fahndungsraum, für die Rückfrage zum Sichtungszeitpunkt.
     @State var movedRoom: String?
     @State var bottomAreaHeight: CGFloat = 120
@@ -227,13 +225,9 @@ struct MapScreen: View {
                 await storedTracks.load(objects(.verlauf), client: model.client)
             }
         }
-        // Standortspur: eigene GPS-Punkte sofort anhängen (wächst fortlaufend hinter einem, nicht erst beim Laden).
-        .onChange(of: location.current?.timestamp) {
-            guard let me = lage.me, let current = location.current,
-                  objects(.verlauf).contains(where: { $0.data.isOwnTrack && $0.data.spuren?.contains(where: { $0.art == "member" && $0.id == me.id }) == true })
-            else { return }
-            storedTracks.liveSubjectKey = SpurSubject(art: .member, id: me.id).key
-            storedTracks.appendLive(current)
+        // Standortspur: eigene GPS-Punkte sofort anhängen (eigene kleine Ansicht, siehe `OwnTrailFeeder`).
+        .background {
+            OwnTrailFeeder(storedTracks: storedTracks, hasOwnTrack: hasOwnLiveTrack)
         }
         .onChange(of: model.historyIntervalRequest) { _, interval in
             guard let interval else { return }
@@ -448,23 +442,9 @@ struct MapScreen: View {
         }
         // Wächst das Fenster unten noch (Straßenansicht lädt), den Ort gleich nachrücken, solange er frisch ist.
         .onChange(of: bottomBarTop) { refocusSearchPin() }
+        // Tempo und Tempolimit: eigene Ansicht, die allein am GPS hängt (siehe `MapSpeedOverlay`).
         .overlay(alignment: .bottomLeading) {
-            // Tempo beim Anheften bzw. in der Navigation; das Tempolimit immer, sobald es für die Straße bekannt ist.
-            HStack(spacing: Theme.barSpacing) {
-                if followsMe || route.isActive, let speed = location.current?.speed, speed >= 0 {
-                    SpeedBadge(metersPerSecond: speed)
-                }
-                if let limit = route.speedLimit ?? roadSpeedLimit {
-                    SpeedLimitSign(kmh: limit)
-                }
-            }
-            .padding(.leading, Theme.barInset)
-            .padding(.bottom, bottomAreaHeight + Theme.barSpacing)
-        }
-        .task(id: speedLimitCell) {
-            // Je etwa 100 m neu nachfragen; der Server speichert zwischen.
-            guard !route.isActive, let point = location.current.map({ GeoPoint($0.coordinate) }), let client = model.client else { return }
-            if let limit = try? await client.speedLimit(at: point) { roadSpeedLimit = limit } else if !Task.isCancelled { roadSpeedLimit = nil }
+            MapSpeedOverlay(followsMe: followsMe, bottomPadding: bottomAreaHeight + Theme.barSpacing)
         }
         .overlay(alignment: .topTrailing) {
             if tapMode == .none, searchPin == nil {

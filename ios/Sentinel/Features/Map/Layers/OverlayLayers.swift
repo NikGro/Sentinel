@@ -129,28 +129,9 @@ struct LiveRouteLayer: MapContent {
         guard let here = anchor.coordinate else {
             return [RouteLine(polyline: MKPolyline(coordinates: coordinates, count: coordinates.count), specialRights: route.specialRights)]
         }
-        // Teilstück unter dem eigenen Ort, nahe am bisherigen Fortschritt (siehe `projection`).
-        let from = max(0, min(route.progressIndex, coordinates.count - 2) - 3)
-        let best = RouteProjection.project(coordinates, from: from, point: MKMapPoint(here), course: anchor.course)
-        guard let best else { return [] }
-        // Ein Stück in Fahrtrichtung weiter beginnen (unter der Pfeilspitze statt unter seiner Mitte).
-        var start = best.point
-        var index = best.index
-        var left = anchor.lead
-        while left > 0, index + 1 < coordinates.count {
-            let next = MKMapPoint(coordinates[index + 1])
-            let d = start.distance(to: next)
-            if d > left {
-                let f = left / d
-                start = MKMapPoint(x: start.x + (next.x - start.x) * f, y: start.y + (next.y - start.y) * f)
-                break
-            }
-            left -= d
-            start = next
-            index += 1
-        }
-        guard index + 1 < coordinates.count else { return [] }
-        let remaining = [start.coordinate] + coordinates[(index + 1)...]
+        // Ab dem eigenen Punkt (Lot und Vorlauf, siehe `RouteProjection.remaining`).
+        guard let remaining = RouteProjection.remaining(coordinates, progressIndex: route.progressIndex, here: here,
+                                                        course: anchor.course, lead: anchor.lead) else { return [] }
         return [RouteLine(polyline: MKPolyline(coordinates: remaining, count: remaining.count), specialRights: route.specialRights)]
     }
 }

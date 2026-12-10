@@ -79,7 +79,7 @@ struct HomeMoreScreen: View {
             } header: {
                 Text("Entwickler")
             } footer: {
-                Text("Kamerawerte: Abstand, Neigung, Richtung, Anheft-Modus und Gestenerkennung auf der Karte. Messdaten: Kamerawerte und Gesten alle zehn Sekunden an den eigenen Server, zur Fehlersuche; danach wieder ausschalten.")
+                Text("Kamerawerte: Abstand, Neigung, Richtung, Anheft-Modus und Gestenerkennung auf der Karte. Messdaten: Kamerawerte, Gesten und jedes Antippen (mit getroffenem Element und Verzögerung) alle zehn Sekunden an den eigenen Server, zur Fehlersuche; danach wieder ausschalten.")
             }
 
             Section {

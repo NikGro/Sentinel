@@ -63,7 +63,7 @@ extension MapScreen {
         for pin in vehiclePins { kinds[pin.id] = "kraft" }
         for pin in targetPins { kinds[pin.id] = "ziel" }
         for handle in handles { kinds[handle.id] = "marker:" + handle.object.farbe.uppercased() }
-        return ClusterLayout(items.map { (id: $0.0, coordinate: $0.1) }, metersPerPoint: cameraState.distance / 700, heading: cameraState.heading, kinds: kinds)
+        return ClusterLayout(items.map { (id: $0.0, coordinate: $0.1) }, metersPerPoint: cameraState.distance / 700, heading: { cameraState.declutterHeading }, kinds: kinds)
     }
 
     /// Cluster angetippt: so weit hineinzoomen, dass alle Punkte darin zu sehen sind.

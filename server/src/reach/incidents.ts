@@ -1,5 +1,6 @@
 import { distanceMeters, type GeoPoint } from '../geo.js';
-import { bearing, type Meiden } from './closures.js';
+import { liegtIn, naechsteZuerst, umfeld, type Meiden } from './avoid.js';
+import { bearing } from './closures.js';
 
 /**
  * Aktuelle Sperrungen von TomTom (Traffic Incidents API): Vollsperrungen und Baustellen mit Sperrung, auch innerorts
@@ -212,17 +213,8 @@ export class IncidentService {
    * zuerst, höchstens `max`.
    */
   near(points: GeoPoint[], max = 120, margin = 5_000): Meiden[] {
-    if (points.length === 0 || this.abschnitte.length === 0) return [];
-    const lats = points.map((p) => p.lat);
-    const lons = points.map((p) => p.lon);
-    const dLat = margin / 111_000;
-    const dLon = margin / (111_000 * Math.cos((lats[0]! * Math.PI) / 180));
-    const [s, n, w, e] = [Math.min(...lats) - dLat, Math.max(...lats) + dLat, Math.min(...lons) - dLon, Math.max(...lons) + dLon];
-    const centre = { lat: (s + n) / 2, lon: (w + e) / 2 };
-    return this.abschnitte
-      .filter((a) => a.punkte.some((p) => p.lat >= s && p.lat <= n && p.lon >= w && p.lon <= e))
-      .flatMap((a) => meidepunkte(a.punkte))
-      .sort((a, b) => distanceMeters(a, centre) - distanceMeters(b, centre))
-      .slice(0, max);
-  }
-}
+    const u = umfeld(points, margin);
+    if (!u || this.abschnitte.length === 0) return [];
+    const punkte = this.abschnitte.filter((a) => a.punkte.some((p) => liegtIn(p, u))).flatMap((a) => meidepunkte(a.punkte));
+    return naechsteZuerst(punkte, u.mitte, max);
+  }}

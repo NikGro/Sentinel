@@ -20,6 +20,9 @@ final class MapCameraState {
     /// Abgestufte Zoomstufe (Achtel-Oktaven des Abstands), beobachtet: ändert sich nur bei spürbarem Zoomen. Daran hängt
     /// die Aufteilung in Cluster und auseinandergerückte Symbole, die sonst erst beim nächsten GPS-Punkt nachzog.
     private(set) var zoomStep = 0
+    /// Drehung in 5°-Stufen, beobachtet: für auseinandergerückte Symbole genau genug, ohne bei jedem Grad neu zu bauen.
+    private(set) var headingStep = 0
+    var declutterHeading: Double { Double(headingStep) * 5 }
 
     func update(_ camera: MapCamera) {
         if camera.centerCoordinate.latitude != center.latitude || camera.centerCoordinate.longitude != center.longitude {
@@ -28,6 +31,8 @@ final class MapCameraState {
         distance = camera.distance
         let step = Int((log2(max(camera.distance, 1)) * 8).rounded())
         if step != zoomStep { zoomStep = step }
+        let turn = Int((camera.heading / 5).rounded()) % 72
+        if turn != headingStep { headingStep = turn }
         exactHeading = camera.heading
         exactPitch = camera.pitch
         // Nur merkliche Änderungen weitergeben, sonst würden Kompass und Kippknopf ständig neu gezeichnet.
