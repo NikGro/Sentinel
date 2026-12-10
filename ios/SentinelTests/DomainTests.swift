@@ -422,3 +422,43 @@ struct RouteProjectionTests {
         #expect(late.index >= 10)
     }
 }
+
+struct MobilityAdvisorTests {
+    private let start = Date(timeIntervalSince1970: 1_700_000_000)
+    private let origin = GeoPoint(lat: 53.55, lon: 10.0)
+
+    /// Bewegung nach Norden mit fester Geschwindigkeit, alle 15 Sekunden eine Position.
+    private func run(_ advisor: inout MobilityAdvisor, speed: Double, minutes: Double, mobility: Fortbewegung) -> [MobilityAdvisor.Suggestion] {
+        var result: [MobilityAdvisor.Suggestion] = []
+        for step in 0...Int(minutes * 4) {
+            let seconds = Double(step) * 15
+            let point = GeoPoint(lat: origin.lat + speed * seconds / 111_000, lon: origin.lon)
+            if let s = advisor.add(.init(date: start.addingTimeInterval(seconds), point: point, speed: speed), mobility: mobility) {
+                result.append(s)
+            }
+        }
+        return result
+    }
+
+    @Test func zuFussSchnellSchlaegtEinsteigenVor() {
+        var advisor = MobilityAdvisor()
+        #expect(run(&advisor, speed: 12, minutes: 4, mobility: .fuss).isEmpty)
+        var later = MobilityAdvisor()
+        #expect(run(&later, speed: 12, minutes: 7, mobility: .fuss) == [.board])
+    }
+
+    @Test func geparktesFahrzeugSchlaegtNichtsVor() {
+        var advisor = MobilityAdvisor()
+        #expect(run(&advisor, speed: 0, minutes: 10, mobility: .fahrzeug).isEmpty)
+    }
+
+    @Test func imFahrzeugGehendSchlaegtAussteigenVorNurEinmal() {
+        var advisor = MobilityAdvisor()
+        #expect(run(&advisor, speed: 1.3, minutes: 12, mobility: .oepnv) == [.alight])
+    }
+
+    @Test func zuFussGehendSchlaegtNichtsVor() {
+        var advisor = MobilityAdvisor()
+        #expect(run(&advisor, speed: 1.4, minutes: 10, mobility: .fuss).isEmpty)
+    }
+}

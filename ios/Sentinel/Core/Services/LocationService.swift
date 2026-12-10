@@ -19,7 +19,8 @@ final class LocationService {
     private var lastSent: CLLocation?
     private var lastSentAt = Date.distantPast
     private var activityRefreshedAt = Date.distantPast
-    private static let activityDetail = "Live an das Einsatzteam"
+    /// Inhalt der Live-Aktivität (Instanz, Funkkanal, A, Online-Zahl, Pause); kommt vom App-Modell.
+    var activityState: () -> SharingAttributes.ContentState = { .init(detail: "Live an das Einsatzteam") }
 
     private static let minimumInterval: TimeInterval = 2
     private static let minimumDistance: CLLocationDistance = 5
@@ -38,7 +39,7 @@ final class LocationService {
         // Hintergrund-Sitzung: Das System zeigt dabei die blaue Standortanzeige (Statusleiste bzw. Dynamic Island).
         backgroundSession = CLBackgroundActivitySession()
         // Dazu deutlich sichtbar auf Sperrbildschirm und Dynamic Island: „SENTINEL teilt deinen Standort“.
-        SharingActivity.start(detail: Self.activityDetail)
+        SharingActivity.start(activityState())
         activityRefreshedAt = .now
 
         updates = Task { [weak self] in
@@ -74,6 +75,11 @@ final class LocationService {
         SharingActivity.end()
     }
 
+    /// Aktuelle Position sofort melden (z. B. nach dem Fortsetzen einer Pause).
+    func sendNow() {
+        if let current { send(current, at: .now) }
+    }
+
     private func handle(_ location: CLLocation) {
         guard location.horizontalAccuracy >= 0 else { return }
         current = location
@@ -89,7 +95,7 @@ final class LocationService {
         // Live-Aktivität jede Minute verlängern; endet die Übertragung (App beendet), veraltet sie nach wenigen Minuten.
         if date.timeIntervalSince(activityRefreshedAt) > 60 {
             activityRefreshedAt = date
-            SharingActivity.refresh(detail: Self.activityDetail)
+            SharingActivity.refresh(activityState())
         }
         onPosition(
             Position(

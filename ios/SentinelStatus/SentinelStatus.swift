@@ -14,18 +14,24 @@ struct SentinelStatusBundle: WidgetBundle {
 struct SharingLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: SharingAttributes.self) { context in
-            // Sperrbildschirm und Mitteilungen.
-            HStack(spacing: 12) {
-                SentinelLogo(size: 22)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("SENTINEL teilt deinen Standort")
-                        .font(.headline)
-                    Text(context.state.detail)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+            // Sperrbildschirm und Mitteilungen: Kopf mit Instanz, darunter Funkkanal, A und Online-Zahl,
+            // rechts „Sitzung verlassen“.
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 12) {
+                    SentinelLogo(size: 22)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(headline(context.state))
+                            .font(.headline)
+                            .lineLimit(1)
+                        Text(context.state.detail)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                    LeaveButton()
                 }
-                Spacer(minLength: 0)
+                OperationLine(state: context.state)
             }
             .padding(16)
             .activityBackgroundTint(Color.black.opacity(0.55))
@@ -37,31 +43,98 @@ struct SharingLiveActivity: Widget {
                         .padding(.leading, 6)
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    Text("SENTINEL teilt deinen Standort")
-                        .font(.headline)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                    VStack(spacing: 2) {
+                        Text(headline(context.state))
+                            .font(.headline)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Text(context.state.detail)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Text(context.state.detail)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    HStack {
+                        OperationLine(state: context.state)
+                        Spacer(minLength: 8)
+                        LeaveButton()
+                    }
                 }
             } compactLeading: {
-                // Zugeklappt: links das SENTINEL-Schild in Rot, rechts „SENTINEL“.
+                // Zugeklappt: links das SENTINEL-Schild in Rot, rechts „SENTINEL“ (bei Pause ein durchgestrichener Standort).
                 SentinelLogo(size: 14)
                     .padding(.leading, 2)
             } compactTrailing: {
-                Text("SENTINEL")
-                    .font(.system(size: 12, weight: .heavy))
-                    .foregroundStyle(.red)
-                    .padding(.trailing, 2)
+                if context.state.isPaused {
+                    Image(systemName: "location.slash.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.orange)
+                        .padding(.trailing, 2)
+                } else {
+                    Text("SENTINEL")
+                        .font(.system(size: 12, weight: .heavy))
+                        .foregroundStyle(.red)
+                        .padding(.trailing, 2)
+                }
             } minimal: {
                 // Losgelöste kleine Blase (wenn noch etwas anderes läuft): das SENTINEL-Schild in Rot.
                 SentinelLogo(size: 14)
             }
             .keylineTint(.red)
         }
+    }
+
+    private func headline(_ state: SharingAttributes.ContentState) -> String {
+        state.isPaused ? "Standort pausiert" : "SENTINEL teilt deinen Standort"
+    }
+}
+
+/// Einsatzangaben in einer Zeile: Funkkanal, A-Position mit Fortbewegung, verbundene Kräfte.
+private struct OperationLine: View {
+    let state: SharingAttributes.ContentState
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Label(state.funkkanal ?? "–", systemImage: "antenna.radiowaves.left.and.right")
+            if let a = state.aName {
+                HStack(spacing: 4) {
+                    Text("A").fontWeight(.heavy).foregroundStyle(.red)
+                    Text(a).lineLimit(1)
+                    if let symbol = state.aSymbol {
+                        Image(systemName: symbol).foregroundStyle(.red)
+                    }
+                }
+            }
+            if let online = state.online {
+                Label("\(online)", systemImage: "person.2.fill")
+            }
+        }
+        .font(.caption.weight(.semibold).monospacedDigit())
+        .foregroundStyle(.white.opacity(0.9))
+        .labelStyle(CompactLabelStyle())
+    }
+}
+
+private struct CompactLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon
+            configuration.title
+        }
+    }
+}
+
+/// „Sitzung verlassen“: verlässt die geöffnete Instanz, ohne die App zu öffnen.
+private struct LeaveButton: View {
+    var body: some View {
+        Button(intent: LeaveSessionIntent()) {
+            Label("Verlassen", systemImage: "rectangle.portrait.and.arrow.right")
+                .font(.caption.weight(.semibold))
+        }
+        .buttonStyle(.bordered)
+        .tint(.red)
+        .accessibilityLabel("Sitzung verlassen")
     }
 }
 

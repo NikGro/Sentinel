@@ -171,6 +171,24 @@ struct MapScreen: View {
         .sheet(isPresented: $showsSituation) {
             SituationSheet()
         }
+        // Nach etwa fünf Minuten passender Bewegung: Fortbewegung umstellen? Abgelehnt kommt die Frage nicht wieder.
+        .alert(model.mobilitySuggestion == .board ? "Eingestiegen?" : "Ausgestiegen?", isPresented: Binding(
+            get: { model.mobilitySuggestion != nil },
+            set: { if !$0 { model.mobilitySuggestion = nil } }
+        )) {
+            if model.mobilitySuggestion == .board {
+                Button("Fahrzeug wählen") { mobilityChoice = .fahrzeug }
+                Button("ÖPNV wählen") { boardsTransit = true }
+                Button("Nein, zu Fuß", role: .cancel) {}
+            } else {
+                Button("Ja, zu Fuß") { lage.setMobility(.fuss) }
+                Button("Nein", role: .cancel) {}
+            }
+        } message: {
+            Text(model.mobilitySuggestion == .board
+                ? "Sie sind seit etwa fünf Minuten schnell unterwegs. Fortbewegung umstellen?"
+                : "Sie sind seit etwa fünf Minuten zu Fuß unterwegs. Auf „zu Fuß“ umstellen?")
+        }
     }
 
     /// Rückfragen zu Suchtreffern und ÖPNV-Fahrzeugen, getrennt vom Rest, damit der Compiler die Ansicht schafft.

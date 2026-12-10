@@ -20,6 +20,14 @@ struct RootView: View {
         .onChange(of: model.phase != .onboarding && insideInstance, initial: true) { _, onDuty in
             model.updateSharing(onDuty: onDuty)
         }
+        // Live-Aktivität aktuell halten (Funkkanal, A, Online-Zahl, Pause).
+        .onChange(of: model.liveStatus) { _, status in
+            if model.location.isRunning { SharingActivity.refresh(status) }
+        }
+        // Nach dem Fortsetzen der Pause gleich die aktuelle Position melden.
+        .onChange(of: model.locationPaused) { _, paused in
+            if !paused, model.location.isRunning { model.location.sendNow() }
+        }
         #if DEBUG
         // Messfühler für den Kamera-Test auf oberster Ebene: Innerhalb der Karte verbirgt MapKit Unterelemente vor UI-Tests.
         .overlay(alignment: .topLeading) { CameraProbeLabel() }

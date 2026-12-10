@@ -5,6 +5,7 @@ struct SituationBar: View {
     let onTap: () -> Void
 
     @Environment(LageStore.self) private var lage
+    @Environment(AppModel.self) private var model
 
     /// Name der Lage ist der Name der Instanz.
     private var barTitle: String { lage.currentInstance?.data.name ?? "" }
@@ -44,6 +45,14 @@ struct SituationBar: View {
                 }
 
                 Spacer(minLength: 4)
+
+                // Eigener Standort pausiert: Erinnerung nur für einen selbst, die anderen sehen nichts.
+                if model.locationPaused {
+                    Image(systemName: "location.slash.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.orange)
+                        .accessibilityLabel("Eigener Standort pausiert")
+                }
 
                 HStack(spacing: 4) {
                     Circle()
@@ -85,6 +94,7 @@ struct SituationBar: View {
         var parts = ["Funkkanal \(lage.operation.funkkanal ?? "nicht gesetzt")"]
         parts.append("A-Position \(lage.aHolder.map { "\(lage.label(of: $0.data)), \(lage.mobilityDescription(of: $0.data))" } ?? "frei")")
         if !barTitle.isEmpty { parts.append("Einsatz \(barTitle)") }
+        if model.locationPaused { parts.append("Eigener Standort pausiert") }
         parts.append(lage.connection == .verbunden ? "\(onlineCount) Kräfte verbunden" : lage.connection.title)
         return parts.joined(separator: ", ")
     }

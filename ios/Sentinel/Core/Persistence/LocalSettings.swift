@@ -10,6 +10,9 @@ final class LocalSettings {
     private let defaults: UserDefaults
 
     var sharesLocation: Bool { didSet { defaults.set(sharesLocation, forKey: "position.teilen") } }
+    /// Eigenen Standort still pausieren: Die Lagekarte bleibt nutzbar, es geht aber keine Position an den Server.
+    /// Gilt bis zum Fortsetzen oder bis man außer Dienst ist.
+    var pausesLocation: Bool { didSet { defaults.set(pausesLocation, forKey: "position.pausiert") } }
     var appLockEnabled: Bool { didSet { defaults.set(appLockEnabled, forKey: "app.sperre") } }
     /// Ausgeblendete Ebenen, um die Karte übersichtlich zu halten.
     var hiddenLayers: Set<String> { didSet { defaults.set(Array(hiddenLayers), forKey: "ebenen.ausgeblendet") } }
@@ -40,6 +43,7 @@ final class LocalSettings {
         self.defaults = defaults
         defaults.register(defaults: ["position.teilen": true, "bestreifung.anzeigen": false, "karte.verkehr": true, "karte.3d": true])
         sharesLocation = defaults.bool(forKey: "position.teilen")
+        pausesLocation = defaults.bool(forKey: "position.pausiert")
         appLockEnabled = defaults.bool(forKey: "app.sperre")
         hiddenLayers = Set(defaults.stringArray(forKey: "ebenen.ausgeblendet") ?? [])
         disabledReachModes = Set(defaults.stringArray(forKey: "wegzeit.aus") ?? [])

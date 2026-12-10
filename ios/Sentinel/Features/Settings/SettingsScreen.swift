@@ -15,6 +15,13 @@ struct SettingsScreen: View {
         return lage.isPackageArea ? "Paket: \(name)" : "Geöffnet: \(name)"
     }
 
+    private var pauseState: String {
+        guard settings.pausesLocation else { return "Standort wird geteilt" }
+        if model.holdsA { return "Mit der A wird trotzdem geteilt" }
+        if model.hasOwnSOS { return "Beim Notruf wird trotzdem geteilt" }
+        return "Pausiert, nichts wird übertragen"
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -39,6 +46,23 @@ struct SettingsScreen: View {
                         }
                         .tint(.primary)
 
+                        if me.data.aktiv {
+                            @Bindable var settings = settings
+                            Toggle(isOn: $settings.pausesLocation) {
+                                Label {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Standort pausieren")
+                                        Text(pauseState)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                } icon: {
+                                    Image(systemName: settings.pausesLocation ? "location.slash.fill" : "location.fill")
+                                        .foregroundStyle(settings.pausesLocation ? Color.orange : Color.accentColor)
+                                }
+                            }
+                        }
+
                         if location.isDenied {
                             Button("Standortzugriff in den Einstellungen erlauben", systemImage: "exclamationmark.triangle.fill") {
                                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
@@ -47,7 +71,7 @@ struct SettingsScreen: View {
                         }
                     } footer: {
                         Text(me.data.aktiv
-                            ? "Ihr Standort wird mit den eigenen Kräften geteilt, auch im Hintergrund, und nur an den eigenen Sentinel-Server übertragen."
+                            ? "Ihr Standort wird mit den eigenen Kräften geteilt, auch im Hintergrund, und nur an den eigenen Sentinel-Server übertragen. Pausiert bleibt die Lagekarte nutzbar, die anderen sehen nur Ihre letzte Position, ohne Hinweis. Mit der A oder bei eigenem Notruf wird trotzdem geteilt."
                             : "Außer Dienst: Es wird kein Standort geteilt und die A-Position ist nicht verfügbar. Mit dem Betreten einer Instanz ist man wieder im Dienst.")
                     }
                 }

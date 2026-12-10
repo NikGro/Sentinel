@@ -41,8 +41,9 @@ final class AppModel {
         location.onPosition = { [weak self] position in
             guard let self else { return }
             if let current = self.location.current { self.locationContext.update(with: current) }
-            // Im Ruhemodus verlässt der Standort das Gerät nicht.
-            guard self.lage.me?.data.aktiv != false else { return }
+            self.adviseMobility(position)
+            // Im Ruhemodus und bei still pausiertem Standort verlässt die Position das Gerät nicht.
+            guard self.lage.me?.data.aktiv != false, !self.locationPaused else { return }
             self.lage.sendPosition(position)
         }
         locationContext.crossingProvider = { [weak self] street, near in
@@ -72,6 +73,10 @@ final class AppModel {
             guard let self, case .parallel(let base) = target else { return nil }
             return self.leadPlanner.parallelHint(for: base, to: self.resolve(target)?.point)
         }
+        location.activityState = { [weak self] in
+            self?.liveStatus ?? .init(detail: "Live an das Einsatzteam")
+        }
+        SessionActions.leave = { [weak self] in self?.leaveCurrentSession() }
         lage.onEvent = { [weak self] event in self?.handle(event) }
         alerts.openInstance = { [weak self] id in self?.openInstance(id) }
         lage.onMemberPosition = { [weak self] memberId, position in
@@ -133,7 +138,66 @@ final class AppModel {
     /// Live-Aktivität. Wird bei jeder Änderung des Dienststatus aufgerufen.
     func updateSharing(onDuty: Bool) {
         guard credentials != nil else { return }
-        if onDuty { location.start() } else { location.stop() }
+        if onDuty {
+            location.start()
+        } else {
+            location.stop()
+            // Außer Dienst endet auch die Pause: Beim nächsten Dienst wird wieder geteilt.
+            settings.pausesLocation = false
+        }
+    }
+
+    // MARK: Ein- und Aussteigen vorschlagen
+
+    private var mobilityAdvisor = MobilityAdvisor()
+    /// Offener Vorschlag „Eingestiegen?“ bzw. „Ausgestiegen?“; die Karte fragt nach.
+    var mobilitySuggestion: MobilityAdvisor.Suggestion?
+
+    private func adviseMobility(_ position: Position) {
+        guard let me = lage.me?.data, me.aktiv else { return }
+        let sample = MobilityAdvisor.Sample(date: position.date, point: GeoPoint(lat: position.lat, lon: position.lon), speed: position.spd)
+        if let suggestion = mobilityAdvisor.add(sample, mobility: me.fortbewegung) {
+            mobilitySuggestion = suggestion
+            alerts.post(.info, suggestion == .board ? "Eingestiegen?" : "Ausgestiegen?",
+                        suggestion == .board ? "Sie sind seit einigen Minuten schnell unterwegs." : "Sie sind seit einigen Minuten zu Fuß unterwegs.")
+        }
+    }
+
+    // MARK: Standort pausieren
+
+    /// Standort gerade still pausiert. Mit der A oder bei eigenem Notruf wird trotzdem geteilt: Dann folgen andere
+    /// dem eigenen Standort, und eine veraltete Position wäre gefährlich.
+    var locationPaused: Bool {
+        settings.pausesLocation && !holdsA && !hasOwnSOS
+    }
+
+    var holdsA: Bool { lage.selfId != nil && lage.operation.a?.memberId == lage.selfId }
+    var hasOwnSOS: Bool { lage.selfId != nil && lage.operation.sos?.memberId == lage.selfId }
+
+    /// Inhalt der Live-Aktivität: Instanz, Funkkanal, A, verbundene Kräfte und ob der Standort pausiert ist.
+    var liveStatus: SharingAttributes.ContentState {
+        let online = lage.activeMembers.filter { lage.isOnline($0.id) }.count
+        let holder = lage.aHolder
+        return SharingAttributes.ContentState(
+            detail: lage.currentInstance?.data.name ?? "Im Dienst",
+            online: online,
+            funkkanal: lage.operation.funkkanal,
+            aName: holder.map { lage.label(of: $0.data) } ?? "frei",
+            aSymbol: holder?.data.fortbewegung.symbolName,
+            paused: locationPaused
+        )
+    }
+
+    /// „Sitzung verlassen“ aus der Live-Aktivität: aus einem Sonderbereich zurück, sonst die geöffnete Instanz
+    /// verlassen (der Server wechselt in eine verbleibende Instanz oder schaltet außer Dienst).
+    func leaveCurrentSession() {
+        if route.isActive { stopNavigation() }
+        if editsPermanentLayer || lage.isPackageArea {
+            leaveSpecialArea()
+        } else {
+            lage.leaveInstance(lage.instanz)
+            showsHome = true
+        }
     }
 
     // MARK: Lebenszyklus
