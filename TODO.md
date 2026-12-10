@@ -114,6 +114,11 @@ Kotlin-Kern) wird nicht weitergeführt. Sicherung des Neubau-Stands auf dem NAS:
     und die Gruppensortierung wie in der Zielliste, also Abschnitte nach Gruppe.
   - Suchbar nach Name, Kennzeichen und Funkrufname.
   - Über einen gemeinsamen Auswahl-Baustein lösen, damit sich alle diese Listen gleich verhalten.
+  - **Einheitliche Optik aller Auswahllisten:** Einsatzfahrzeuge, Zielpersonen, Zielfahrzeuge und Zielobjekte bzw.
+    Gebäude sollen überall gleich aussehen. Bisher öffnen sie mal als kleines Pop-up und mal als Vollbild.
+    - Beim Code-Review alle Stellen sammeln und eine Darstellung festlegen, zum Beispiel ein Blatt mit Suchfeld oben,
+      Abschnitten nach Gruppe und gleichen Zeilen (Symbol bzw. Bild, Name, Kennzeichen/Zusatz).
+    - Vor dem Umbau zur Abnahme als Simulator-Foto zeigen.
 - **ÖPNV-Karte:** Die halbtransparente Leiste oben hinter den Knöpfen entfernen. Die Knöpfe sollen direkt auf der
   Karte liegen, wie auf der Lagekarte, ohne zusätzlichen Hintergrundstreifen.
 - **Live-Aktivität auf dem Sperrbildschirm:**
