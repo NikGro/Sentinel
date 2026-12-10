@@ -155,12 +155,19 @@ final class AppModel {
     var mobilitySuggestion: MobilityAdvisor.Suggestion?
 
     private func adviseMobility(_ position: Position) {
-        guard let me = lage.me?.data, me.aktiv else { return }
+        guard let me = lage.me?.data, me.aktiv else {
+            mobilitySuggestion = nil
+            return
+        }
         let sample = MobilityAdvisor.Sample(date: position.date, point: GeoPoint(lat: position.lat, lon: position.lon), speed: position.spd)
         if let suggestion = mobilityAdvisor.add(sample, mobility: me.fortbewegung) {
             mobilitySuggestion = suggestion
             alerts.post(.info, suggestion == .board ? "Eingestiegen?" : "Ausgestiegen?",
                         suggestion == .board ? "Sie sind seit einigen Minuten schnell unterwegs." : "Sie sind seit einigen Minuten zu Fuß unterwegs.")
+        } else if let open = mobilitySuggestion,
+                  !mobilityAdvisor.stillHolds(open, mobility: me.fortbewegung, now: position.date) {
+            // Anlass entfallen, bevor geantwortet wurde: Frage schließt von allein.
+            mobilitySuggestion = nil
         }
     }
 

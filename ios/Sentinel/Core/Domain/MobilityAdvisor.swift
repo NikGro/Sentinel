@@ -44,6 +44,30 @@ struct MobilityAdvisor {
         return suggestion
     }
 
+    /// Ob eine offene Frage noch passt. Sie geht von allein zu, sobald ihr Anlass entfallen ist: Fortbewegung
+    /// inzwischen umgestellt, bei „Eingestiegen?“ seit drei Minuten nicht mehr schnell unterwegs, bei „Ausgestiegen?“
+    /// seit einer Minute wieder schnell unterwegs. Bewusst träger als der Auslöser, damit Ampel oder Stau die Frage
+    /// nicht schließen.
+    func stillHolds(_ suggestion: Suggestion, mobility current: Fortbewegung, now: Date) -> Bool {
+        switch (suggestion, current) {
+        case (.board, .fuss):
+            let speeds = speeds(within: Self.boardRetraction, now: now)
+            return speeds.count < 3 || speeds.contains { $0 >= Self.ridingSpeed }
+        case (.alight, .fahrzeug), (.alight, .oepnv):
+            let speeds = speeds(within: Self.alightRetraction, now: now)
+            return speeds.count < 3 || !speeds.allSatisfy { $0 >= Self.ridingSpeed }
+        default:
+            return false
+        }
+    }
+
+    static let boardRetraction: TimeInterval = 3 * 60
+    static let alightRetraction: TimeInterval = 60
+
+    private func speeds(within interval: TimeInterval, now: Date) -> [Double] {
+        samples.filter { now.timeIntervalSince($0.date) <= interval }.compactMap(\.speed)
+    }
+
     private func key(_ suggestion: Suggestion) -> String { suggestion == .board ? "board" : "alight" }
 
     /// Auswertung der letzten fünf Minuten.

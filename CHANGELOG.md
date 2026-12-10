@@ -3,6 +3,7 @@
 ## 0.44.0
 
 - Live-Aktivität: „Verlassen“ steht vertikal mittig neben Kopf- und Einsatzzeile.
+- „Eingestiegen?“/„Ausgestiegen?“ geht von allein zu, wenn der Anlass vor der Antwort entfällt (wieder zu Fuß bzw. wieder schnell unterwegs, Fortbewegung selbst umgestellt oder außer Dienst); Ampel und Stau schließen die Frage nicht.
 - Kurzübersicht (Kräfte, Fahrzeuge, Ziele, Markierungen): auch in halber Höhe reines Glas ohne grauen Hintergrund
   hinter der Kopfzeile; erst ganz aufgezogen bekommt sie ihren Hintergrund.
 - Navigation zu einem bewegten Ziel: Die Routenlinie bleibt am Ziel (endet an seiner Stelle auf der Route bzw. führt

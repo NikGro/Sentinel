@@ -543,6 +543,26 @@ struct MobilityAdvisorTests {
         #expect(run(&advisor, speed: 1.3, minutes: 12, mobility: .oepnv) == [.alight])
     }
 
+    @Test func frageSchliesstSichWennAnlassEntfaellt() {
+        var advisor = MobilityAdvisor()
+        #expect(run(&advisor, speed: 12, minutes: 7, mobility: .fuss) == [.board])
+        let end = start.addingTimeInterval(7 * 60)
+        #expect(advisor.stillHolds(.board, mobility: .fuss, now: end))
+        // Kurz an der Ampel: Frage bleibt.
+        let top = GeoPoint(lat: origin.lat + 12 * 420 / 111_000, lon: origin.lon)
+        for step in 1...4 {
+            _ = advisor.add(.init(date: end.addingTimeInterval(Double(step) * 15), point: top, speed: 0), mobility: .fuss)
+        }
+        #expect(advisor.stillHolds(.board, mobility: .fuss, now: end.addingTimeInterval(60)))
+        // Wieder zu Fuß unterwegs: nach drei Minuten ohne schnelle Bewegung geht die Frage zu.
+        for step in 5...14 {
+            _ = advisor.add(.init(date: end.addingTimeInterval(Double(step) * 15), point: top, speed: 1.2), mobility: .fuss)
+        }
+        #expect(!advisor.stillHolds(.board, mobility: .fuss, now: end.addingTimeInterval(14 * 15)))
+        // Inzwischen selbst umgestellt: Frage hat sich erledigt.
+        #expect(!advisor.stillHolds(.board, mobility: .fahrzeug, now: end))
+    }
+
     @Test func zuFussGehendSchlaegtNichtsVor() {
         var advisor = MobilityAdvisor()
         #expect(run(&advisor, speed: 1.4, minutes: 10, mobility: .fuss).isEmpty)
