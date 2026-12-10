@@ -11,6 +11,7 @@ import type { Config } from '../config.js';
 import type { Database } from '../db.js';
 import type { Hub } from '../hub.js';
 import type { Actor, Lage } from '../lage.js';
+import type { MapKitTokens } from '../mapkit.js';
 import type { OepnvStore, OverpassClient } from '../oepnv.js';
 import type { ReachService } from '../reach/reach.js';
 import type { RouteService } from '../reach/route.js';
@@ -27,11 +28,8 @@ import { registerSpurRoutes } from './spur.js';
 import { registerTrackerRoutes } from './trackers.js';
 import { registerTransitRoutes } from './transit.js';
 import { registerPublicRoutes } from './public.js';
-import { registerKartenRoutes } from '../karte/routen.js';
-import { registerSucheRoutes } from './suche.js';
 import type { ClosureService } from '../reach/closures.js';
 import type { IncidentService } from '../reach/incidents.js';
-import type { Verkehrsfuehrung } from '../reach/verkehrsfuehrung.js';
 
 export const SESSION_COOKIE = 'sentinel_sitzung';
 
@@ -47,6 +45,7 @@ export interface Services {
   releases: ReleaseStore;
   vault: Vault;
   paj: PajPoller;
+  mapkit: MapKitTokens;
   oepnv: OepnvStore;
   /** Deutschlandweiter ÖPNV mit Echtzeit (Transitous); `null`, wenn abgeschaltet. */
   transit: TransitousClient | null;
@@ -64,8 +63,6 @@ export interface Services {
   closures: ClosureService;
   /** Aktuelle Sperrungen von TomTom (auch innerorts), sofern ein Schlüssel hinterlegt ist. */
   incidents: IncidentService;
-  /** Routenwahl mit Verkehrslage (TomTom); ohne Angabe aus dem TomTom-Schlüssel der Sperrungen gebildet. */
-  verkehrsfuehrung?: Verkehrsfuehrung;
 }
 
 export class HttpError extends Error {
@@ -114,14 +111,15 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
 
   const publicOrigin = new URL(config.publicUrl).origin;
   const wsOrigin = publicOrigin.replace(/^http/, 'ws');
-  // Karte, Kacheln, Schriften und Verkehr kommen ausschließlich vom eigenen Server.
+  // Apple Maps wird nur freigegeben, wenn ein MapKit-Schlüssel hinterlegt ist.
+  const apple = services.mapkit.configured;
   const csp = [
     "default-src 'self'",
-    "script-src 'self'",
+    `script-src 'self'${apple ? ' https://cdn.apple-mapkit.com' : ''}`,
     "media-src 'self' blob:",
-    "img-src 'self' data: blob:",
+    `img-src 'self' data: blob: https://tile.openstreetmap.org${apple ? ' https://*.apple-mapkit.com' : ''}`,
     "style-src 'self' 'unsafe-inline'",
-    `connect-src 'self' ${wsOrigin}`,
+    `connect-src 'self' ${wsOrigin} https://tile.openstreetmap.org${apple ? ' https://*.apple-mapkit.com' : ''}`,
     "worker-src 'self' blob:",
     "object-src 'none'",
     "frame-ancestors 'none'",
@@ -199,8 +197,6 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   registerSpurRoutes(app, services, guards);
   registerProfileRoutes(app, services, guards);
   registerAdminRoutes(app, services, guards);
-  registerSucheRoutes(app, services, guards);
-  registerKartenRoutes(app, { dir: services.config.karteDir || null, publicUrl: services.config.publicUrl, verkehrSchluessel: () => services.incidents.schluessel() });
 
   if (existsSync(config.webDir)) {
     await app.register(fastifyStatic, { root: config.webDir, index: 'index.html', maxAge: '1h', immutable: false });

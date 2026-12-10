@@ -1,4 +1,3 @@
-import { kernEmpfangen } from './map/kern';
 import { computed, signal } from '@preact/signals';
 import type { AdminStatus, Entity, Kind, KindMap, MapObject, Member, Operation, Position, ReachArea, ReachMode, Shape, Vehicle } from './types';
 
@@ -89,8 +88,6 @@ export const tool = signal<Tool>({ kind: 'auswahl' });
 export const targetLayer = signal('lage');
 export const hiddenLayers = signal<Set<string>>(new Set());
 export const selectedObject = signal<string | null>(null);
-/** Stelle des letzten Klicks auf ein Objekt (für den Wert an der Stelle einer Linie). */
-export const lastObjectClick = signal<{ lat: number; lon: number } | null>(null);
 export const focusRequest = signal<{ lat: number; lon: number; at: number } | null>(null);
 
 const stored = (key: string, fallback: boolean) => {
@@ -160,11 +157,7 @@ export function connect(): void {
   if (socket) return;
   const ws = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/api/v1/ws`);
   socket = ws;
-  ws.onmessage = (event) => {
-    // Gleiche Nachricht an den gemeinsamen Kern (Kartenlage wie in den Apps) und an die Tabellen der Kommandozentrale.
-    kernEmpfangen(event.data as string);
-    receive(JSON.parse(event.data as string));
-  };
+  ws.onmessage = (event) => receive(JSON.parse(event.data as string));
   ws.onclose = (event) => {
     socket = null;
     connected.value = false;

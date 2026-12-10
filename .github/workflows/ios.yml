@@ -8,10 +8,11 @@ name: iOS-App
 #   Schnelle Spur: Steht „[schnell]“ in der Commit-Nachricht, laufen nur die Unit-Tests, nicht der UI-Rundgang.
 #   Zwischenspeicher: Swift-Pakete und Build-Zwischenstände werden zwischen Läufen aufgehoben.
 on:
-  # Alte App: nur noch auf Arbeitszweigen bauen. Releases und SideStore übernimmt release.yml (Neubau).
   push:
-    branches: ["claude/**"]
+    branches: [main, "claude/**"]
     paths: ["ios/**", ".github/workflows/ios.yml"]
+    # Ein Versions-Tag (z. B. v0.1.0) erzeugt zusätzlich ein GitHub-Release mit der IPA.
+    tags: ["v*"]
   pull_request:
     paths: ["ios/**", ".github/workflows/ios.yml"]
   workflow_dispatch:

@@ -1,19 +1,16 @@
 import { useSignal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
-import { createMap, dreiD, grundkarte, hiddenTargetGroups, hiddenTargetKinds, liveZuGross, oepnvLive, trafficVisible } from './map';
+import { createMap, mapProvider } from './map';
 import { ChatPanel } from './panels/ChatPanel';
 import { InstancesPanel } from './panels/InstancesPanel';
 import { LagePanel } from './panels/LagePanel';
 import { LayersPanel } from './panels/LayersPanel';
 import { MapToolbar, ObjectEditor } from './panels/MapTools';
-import { TransitRouteEditor } from './panels/TransitRoute';
-import { MapSearch } from './panels/MapSearch';
-import { HistoryBar } from './panels/History';
 import { SystemPanel } from './panels/SystemPanel';
 import { TargetsPanel } from './panels/TargetsPanel';
 import { TeamPanel } from './panels/TeamPanel';
 import { TrackersPanel } from './panels/TrackersPanel';
-import { api, attempt, authed, command, connect, connected, disconnect, focusRequest, hiddenLayers, loadCoverage, loadReach, memberLabel, messages, notice, online, operation, positions, reachModes, refreshStatus, membersHere, showCoverage, tables, instanz, currentInstance, openInstance, permanentUnlocked, targetLayer } from './store';
+import { adminStatus, api, attempt, authed, command, connect, connected, disconnect, focusRequest, hiddenLayers, loadCoverage, loadReach, memberLabel, messages, notice, online, operation, positions, reachModes, refreshStatus, membersHere, showCoverage, tables, instanz, currentInstance } from './store';
 import { FORTBEWEGUNG_TITEL } from './types';
 import { ago } from './ui';
 
@@ -83,6 +80,7 @@ function Console() {
   const section = useSignal<SectionId | null>('lage');
   const chatSeen = useSignal(Date.now());
   const mapRef = useRef<HTMLDivElement>(null);
+  const provider = adminStatus.value?.karte ?? 'osm';
 
   useEffect(() => {
     connect();
@@ -93,7 +91,7 @@ function Console() {
     };
   }, []);
 
-  useEffect(() => createMap(mapRef.current!), []);
+  useEffect(() => createMap(mapRef.current!, provider), [provider]);
 
   // Weg-Zeit-Flächen aktuell halten: sofort bei Änderungen, danach regelmäßig.
   const rooms = Object.values(tables.annotation.value).filter((a) => a.data.typ === 'fahndungsraum');
@@ -141,13 +139,9 @@ function Console() {
 
       <main class="map-area">
         <div ref={mapRef} class="map" />
-        <AreaBar />
-        <MapSearch />
-        <HistoryBar />
-        <MapLayers />
         <ObjectEditor />
-        <TransitRouteEditor />
         <MapToolbar />
+        {mapProvider.value === 'osm' && provider === 'apple' && <div class="map-note">Apple Maps nicht erreichbar, Anzeige über OpenStreetMap</div>}
         {notice.value && (
           <div class="notice" role="status">
             <span>{notice.value}</span>
@@ -283,82 +277,5 @@ function Roster() {
         })}
       </ul>
     </aside>
-  );
-}
-
-const ZIELARTEN: [string, string][] = [['person', 'Personen'], ['fahrzeug', 'Fahrzeuge'], ['objekt', 'Objekte']];
-
-const umschalten = (menge: Set<string>, wert: string): Set<string> => {
-  const neu = new Set(menge);
-  if (neu.has(wert)) neu.delete(wert);
-  else neu.add(wert);
-  return neu;
-};
-
-/** Kartenebenen wie in den Apps: Grundkarte, 3D, Verkehr, Zielarten und Zielgruppen ausblenden. */
-function MapLayers() {
-  const offen = useSignal(false);
-  const veraendert = trafficVisible.value || oepnvLive.value || grundkarte.value !== 'standard' || !dreiD.value || hiddenTargetKinds.value.size > 0 || hiddenTargetGroups.value.size > 0;
-  const gruppen = Object.values(tables.targetGroup.value).sort((a, b) => a.data.name.localeCompare(b.data.name, 'de'));
-  return (
-    <div class="map-layers">
-      <button class={`map-traffic${veraendert ? ' active' : ''}`} aria-expanded={offen.value} onClick={() => (offen.value = !offen.value)}>
-        Karte
-      </button>
-      {offen.value && (
-        <div class="map-layers-menu" role="group" aria-label="Kartenebenen">
-          <div class="segmented" role="radiogroup" aria-label="Grundkarte">
-            <button role="radio" aria-checked={grundkarte.value === 'standard'} class={grundkarte.value === 'standard' ? 'active' : ''} onClick={() => (grundkarte.value = 'standard')}>Karte</button>
-            <button role="radio" aria-checked={grundkarte.value === 'satellit'} class={grundkarte.value === 'satellit' ? 'active' : ''} onClick={() => (grundkarte.value = 'satellit')}>Satellit</button>
-          </div>
-          <label><input type="checkbox" checked={dreiD.value} onChange={() => (dreiD.value = !dreiD.value)} /> Gebäude in 3D</label>
-          <label><input type="checkbox" checked={trafficVisible.value} onChange={() => (trafficVisible.value = !trafficVisible.value)} /> Verkehr und Sperrungen</label>
-          <label><input type="checkbox" checked={oepnvLive.value} onChange={() => (oepnvLive.value = !oepnvLive.value)} /> ÖPNV live</label>
-          {oepnvLive.value && liveZuGross.value && <p class="hint">Für Fahrzeuge näher heranzoomen.</p>}
-          <p class="map-layers-title">Ziele auf der Karte</p>
-          {ZIELARTEN.map(([art, titel]) => (
-            <label key={art}><input type="checkbox" checked={!hiddenTargetKinds.value.has(art)} onChange={() => (hiddenTargetKinds.value = umschalten(hiddenTargetKinds.value, art))} /> {titel}</label>
-          ))}
-          {gruppen.map((g) => (
-            <label key={g.id}><input type="checkbox" checked={!hiddenTargetGroups.value.has(g.id)} onChange={() => (hiddenTargetGroups.value = umschalten(hiddenTargetGroups.value, g.id))} /> {g.data.name}</label>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Sonderbereich wie in den Apps: gelbe Leiste über der Karte mit „Fertig“. */
-function AreaBar() {
-  const inst = currentInstance.value;
-  const paketLayer = tables.layer.value[targetLayer.value];
-  let text: string | null = null;
-  let hint = '';
-  let done = () => {};
-  if (inst && inst.data.art === 'paket') {
-    text = `Paket „${inst.data.name}“ vorbereiten`;
-    hint = 'Kein Einsatzbetrieb. Die Kräfte sehen das Paket erst nach dem Laden.';
-    done = () => openInstance('haupt');
-  } else if (paketLayer && paketLayer.data.art === 'paket') {
-    text = `Paket „${paketLayer.data.name}“ vorbereiten`;
-    hint = 'Neue Marker landen im Paket. Die Kräfte sehen es erst nach dem Laden.';
-    done = () => (targetLayer.value = 'lage');
-  } else if (permanentUnlocked.value) {
-    text = 'Dauerhafte Orte bearbeiten';
-    hint = 'Die dauerhaften Orte sind entsperrt.';
-    done = () => {
-      permanentUnlocked.value = false;
-      if (targetLayer.value === 'dauerhaft') targetLayer.value = 'lage';
-    };
-  }
-  if (!text) return null;
-  return (
-    <div class="area-bar" role="status">
-      <div>
-        <strong>{text}</strong>
-        <span>{hint}</span>
-      </div>
-      <button onClick={done}>Fertig</button>
-    </div>
   );
 }

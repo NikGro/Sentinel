@@ -3,9 +3,9 @@ name: Server
 on:
   push:
     branches: [main, "claude/**"]
-    paths: ["server/**", "kern/**", "tools/kern-web.sh", ".github/workflows/server.yml"]
+    paths: ["server/**", ".github/workflows/server.yml"]
   pull_request:
-    paths: ["server/**", "kern/**", "tools/kern-web.sh", ".github/workflows/server.yml"]
+    paths: ["server/**", ".github/workflows/server.yml"]
 
 permissions:
   contents: read
@@ -33,17 +33,6 @@ jobs:
           cache-dependency-path: |
             server/package-lock.json
             server/web/package-lock.json
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v5
-      # Der Compiler ordnet manches je nach Rechner anders an; geprüft wird die Schnittstelle, gebaut mit der frischen Fassung.
-      - name: Gemeinsamer Kern für Sentinel Web (frisch gebaut, Schnittstelle unverändert)
-        working-directory: .
-        run: |
-          ./tools/kern-web.sh
-          git diff --exit-code -- server/web/src/kern/sentinel-kern.d.mts || { echo "Schnittstelle des Kerns geändert: tools/kern-web.sh ausführen und einchecken."; exit 1; }
       - run: npm ci
       - run: npm ci --prefix web
       - run: npm run typecheck

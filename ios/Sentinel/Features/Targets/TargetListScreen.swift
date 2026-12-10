@@ -79,7 +79,6 @@ struct TargetGroupScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var groupEditing: TargetGroupEditorContext?
     @State private var showsDissolve = false
-    @State private var editing: TargetEditorContext?
 
     var body: some View {
         if let group = lage.targetGroups[groupId] {
@@ -99,20 +98,6 @@ struct TargetGroupScreen: View {
             .navigationTitle(group.data.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                // Wie in der Hauptansicht: Plus legt ein Ziel an, hier gleich in dieser Gruppe.
-                ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        ForEach(TargetSections.order) { art in
-                            Button(art.title, systemImage: art.symbolName) {
-                                var target = Target(art: art)
-                                target.gruppeId = groupId
-                                editing = TargetEditorContext(id: LageStore.newId(), target: target, isNew: true)
-                            }
-                        }
-                    } label: {
-                        Label("Ziel anlegen", systemImage: "plus")
-                    }
-                }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Button("Gruppe bearbeiten", systemImage: "pencil") {
@@ -126,9 +111,6 @@ struct TargetGroupScreen: View {
             }
             .sheet(item: $groupEditing) { context in
                 TargetGroupEditor(context: context)
-            }
-            .sheet(item: $editing) { context in
-                TargetEditor(context: context)
             }
             .alert("Gruppe „\(group.data.name)“ auflösen?", isPresented: $showsDissolve) {
                 Button("Abbrechen", role: .cancel) {}
@@ -312,7 +294,7 @@ final class TargetSelection {
     }
 }
 
-/// Oben in der Liste: Anzahl ausgewählter Ziele, daneben „Optionen“ und „Fertig“ in derselben Form.
+/// Oben in der Liste: Anzahl ausgewählter Ziele, daneben „…“ (Optionen) und „Fertig“.
 private struct SelectionStatusRow: View {
     let selection: TargetSelection
     /// Ziele der aktuellen Ansicht (für „Alle auswählen“).
@@ -323,31 +305,20 @@ private struct SelectionStatusRow: View {
             Text(selection.ids.count == 1 ? "1 Ziel ausgewählt" : "\(selection.ids.count) Ziele ausgewählt")
                 .font(.subheadline.weight(.semibold))
             Spacer()
-            // Beide Knöpfe gleich: blau gefüllt, Kapsel, gleiche Größe. Die Form wird selbst gezeichnet, weil ein Menü
-            // in einer Liste die Knopfform sonst nicht übernimmt.
+            // Wie „Fertig“ (blau gefüllt, gleiche Höhe), nur rund.
             SelectionMenu(selection: selection, visible: visible)
-            Button { selection.end() } label: { SelectionPill(title: "Fertig") }
-                .buttonStyle(.plain)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.circle)
+                .controlSize(.small)
+            Button("Fertig") { selection.end() }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
         }
     }
 }
 
-/// Blau gefüllte Kapsel für „Optionen“ und „Fertig“ im Auswahlmodus.
-private struct SelectionPill: View {
-    let title: String
-
-    var body: some View {
-        Text(title)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 14)
-            .frame(height: 32)
-            .background(Color.accentColor, in: .capsule)
-            .contentShape(.capsule)
-    }
-}
-
-/// Knopf „Optionen“ im Auswahlmodus: alle auswählen, zur Gruppe hinzufügen, aus der Gruppe entfernen, fertig.
+/// Runder „…“-Knopf im Auswahlmodus: alle auswählen, zur Gruppe hinzufügen, aus der Gruppe entfernen, fertig.
 private struct SelectionMenu: View {
     let selection: TargetSelection
     /// Ziele der aktuellen Ansicht (für „Alle auswählen“).
@@ -379,9 +350,8 @@ private struct SelectionMenu: View {
             Divider()
             Button("Fertig", systemImage: "checkmark") { selection.end() }
         } label: {
-            SelectionPill(title: "Optionen")
+            Label("Auswahl", systemImage: "ellipsis")
         }
-        .buttonStyle(.plain)
         .sheet(item: $groupEditing) { context in
             TargetGroupEditor(context: context) { selection.end() }
         }

@@ -1,9 +1,6 @@
-import { lagekern } from '../map/kern';
 import { useSignal } from '@preact/signals';
 import { finishDrawing } from '../map';
-import { routeEditorOpen } from './TransitRoute';
-import { startHistory } from './History';
-import { canRedo, canUndo, deleteObject, isLocked, lastObjectClick, layers, nameOf, newId, put, redo, saveObject, selectedObject, tables, targetLayer, tool, undo, uploadFile } from '../store';
+import { canRedo, canUndo, deleteObject, isLocked, layers, nameOf, newId, put, redo, saveObject, selectedObject, tables, targetLayer, tool, undo, uploadFile } from '../store';
 import { PALETTE, SHAPE_TITEL, ZIEL_TITEL, type Attachment, type MapObject, type Shape, type Target, type ZielArt } from '../types';
 import { ago, dateTime, Field, TextInput } from '../ui';
 
@@ -54,9 +51,6 @@ export function MapToolbar() {
             {SHAPE_TITEL[shape]}
           </button>
         ))}
-        <button class={routeEditorOpen.value ? 'active' : ''} onClick={() => ((routeEditorOpen.value = !routeEditorOpen.value), (tool.value = { kind: 'auswahl' }))}>
-          ÖPNV-Strecke
-        </button>
         <span class="divider" />
         {(Object.keys(ZIEL_TITEL) as ZielArt[]).map((art) => (
           <button key={art} class={`ziel-${art}`} onClick={() => placeTarget(art)}>
@@ -141,7 +135,6 @@ function ObjectForm(props: { id: string; initial: MapObject; updatedBy: string; 
           Schließen
         </button>
       </header>
-      <TapValue id={id} />
       <Field label={object.typ === 'text' ? 'Text' : 'Bezeichnung'}>
         <TextInput value={object.titel} onInput={(titel) => change({ titel })} maxLength={80} />
       </Field>
@@ -220,7 +213,6 @@ function ObjectForm(props: { id: string; initial: MapObject; updatedBy: string; 
           Sichern
         </button>
         <button onClick={() => (tool.value = { kind: 'verschieben', id })}>Verschieben</button>
-        {object.trackerId && <button onClick={() => startHistory(`markierung:${id}`, object.titel || 'Tracker')}>Verlauf</button>}
         <button
           class="danger"
           onClick={() => {
@@ -302,11 +294,4 @@ function PhotoList(props: { value: Attachment[]; onChange: (value: Attachment[])
       </div>
     </div>
   );
-}
-
-/** Wert an der angeklickten Stelle einer Linie (Regel im Kern, wie die Kurzübersicht der Apps). */
-function TapValue({ id }: { id: string }) {
-  const p = lastObjectClick.value;
-  const wert = p ? lagekern.tippstelle(id, p.lat, p.lon) : '';
-  return wert ? <p class="hint">An der Stelle: {wert}</p> : null;
 }

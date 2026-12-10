@@ -24,22 +24,8 @@ extension MapScreen {
             if route.isActive {
                 NavigationBanner()
             } else if showsHistory, tapMode == .none {
-                // Verlauf: nur die Suchleiste (verschiebt die Karte); geschlossen wird im Fenster unten.
-                Button { historySearching = true } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "magnifyingglass")
-                        Text("Ort oder Straße suchen")
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                    }
-                    .font(.body)
-                    .padding(.horizontal, 18)
-                    .frame(height: Theme.roundButton)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: .capsule)
-                .accessibilityLabel("Ort oder Straße suchen")
+                // Verlauf: reduzierte Karte ohne Suche.
+                EmptyView()
             } else {
                 HStack(spacing: Theme.barSpacing) {
                     // Beim Setzen eines Orts sucht die Leiste den Ort für das Werkzeug.
@@ -137,7 +123,7 @@ extension MapScreen {
                 AddMenu(scope: model.editsPermanentLayer ? .places : (lage.isPackageArea ? .package : .all)) { action in
                     switch action {
                     case .transitMap:
-                        withAnimation(.snappy) { showsTransitMap = true }
+                        showsTransitMap = true
                     case .ownTrack:
                         createOwnTrack()
                     case .history:
@@ -238,7 +224,7 @@ extension MapScreen {
             } else if searchPin == nil {
                 HStack(spacing: Theme.barSpacing) {
                     MobilityControl { mode in
-                        if mode == .oepnv { withAnimation(.snappy) { boardsTransit = true } } else { mobilityChoice = mode }
+                        if mode == .oepnv { boardsTransit = true } else { mobilityChoice = mode }
                     }
                     APositionControl()
                     ToAButton()

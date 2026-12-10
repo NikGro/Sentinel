@@ -45,8 +45,6 @@ final class MapEngine {
     @ObservationIgnored fileprivate weak var anchor: UIView?
     @ObservationIgnored private(set) weak var map: MKMapView?
     @ObservationIgnored private var helper: EngineHelper?
-    /// Für Karten, die über einer anderen liegen (ÖPNV-Ansicht über der Lagekarte): die oberste Karte nehmen.
-    @ObservationIgnored var prefersTopmostMap = false
     /// Ereignisse für Messfühler und Bildschirm.
     @ObservationIgnored var onEvent: ((MapEngineEvent) -> Void)?
     /// Eigener Standort (für das Anheften).
@@ -205,11 +203,7 @@ final class MapEngine {
         var found: MKMapView?
         for _ in 0..<8 {
             guard let candidate = ancestor else { break }
-            // Normalerweise die erste Karte (wie immer). Eine Ansicht, die über der Lagekarte liegt (ÖPNV), nimmt die
-            // oberste: Sonst griff ihre Steuerung nach der Lagekarte darunter; die eigene Karte ließ sich nicht bewegen
-            // und die Lagekarte hatte danach zwei Steuerungen (Wischen viel zu schnell).
-            let maps = Self.allMaps(in: candidate)
-            if let hit = prefersTopmostMap ? maps.last : maps.first {
+            if let hit = Self.firstMap(in: candidate) {
                 found = hit
                 break
             }
@@ -681,10 +675,12 @@ final class MapEngine {
 
     // MARK: Hilfen
 
-    /// Alle Karten unterhalb einer Ansicht, in Reihenfolge der Ansichten.
-    private static func allMaps(in view: UIView) -> [MKMapView] {
-        if let map = view as? MKMapView { return [map] }
-        return view.subviews.flatMap { allMaps(in: $0) }
+    private static func firstMap(in view: UIView) -> MKMapView? {
+        if let map = view as? MKMapView { return map }
+        for sub in view.subviews {
+            if let map = firstMap(in: sub) { return map }
+        }
+        return nil
     }
 
     nonisolated private static func ease(_ t: Double) -> Double {

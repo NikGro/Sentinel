@@ -21,17 +21,14 @@ struct ForcePin: Identifiable, Equatable {
 
 struct ForcesLayer: MapContent {
     let pins: [ForcePin]
-    /// Bildschirmversatz auseinandergerückter Symbole (siehe `ClusterLayout`).
-    var offsets: [String: CGSize] = [:]
+    var placed: [String: CLLocationCoordinate2D] = [:]
     let onSelect: (MapSelection) -> Void
 
     var body: some MapContent {
         ForEach(pins) { pin in
-            Annotation(pin.label, coordinate: pin.coordinate, anchor: .center) {
-                Displaced(offset: offsets[pin.id] ?? .zero) {
-                    ForceMarker(pin: pin)
-                        .onTapGesture { onSelect(pin.target) }
-                }
+            Annotation(pin.label, coordinate: placed[pin.id] ?? pin.coordinate, anchor: .center) {
+                ForceMarker(pin: pin)
+                    .onTapGesture { onSelect(pin.target) }
             }
             .annotationTitles(.hidden)
         }
@@ -110,16 +107,14 @@ struct SymbolPin: Identifiable {
 
 struct SymbolLayer: MapContent {
     let pins: [SymbolPin]
-    var offsets: [String: CGSize] = [:]
+    var placed: [String: CLLocationCoordinate2D] = [:]
     let onSelect: (MapSelection) -> Void
 
     var body: some MapContent {
         ForEach(pins) { pin in
-            Annotation(pin.title, coordinate: pin.coordinate, anchor: .center) {
-                Displaced(offset: offsets[pin.id] ?? .zero) {
-                    MapSymbolMarker(symbol: pin.symbol, color: pin.color, label: pin.title)
-                        .onTapGesture { onSelect(pin.selection) }
-                }
+            Annotation(pin.title, coordinate: placed[pin.id] ?? pin.coordinate, anchor: .center) {
+                MapSymbolMarker(symbol: pin.symbol, color: pin.color, label: pin.title)
+                    .onTapGesture { onSelect(pin.selection) }
             }
             .annotationTitles(.hidden)
         }
@@ -127,28 +122,24 @@ struct SymbolLayer: MapContent {
 }
 
 /// Ein wegen Platzmangels verschobenes Symbol: am echten Ort ein kleiner Punkt, eine dünne Linie zum Symbol.
-/// Verankert bleibt es am echten Ort, verschoben wird nur auf dem Bildschirm (in Punkten): So bleibt es beim Zoomen
-/// ruhig. Ein Wechsel des Versatzes gleitet, statt zu springen.
-///
-/// Verschoben gezeichnet liegt das Symbol außerhalb seiner Kartenanzeige, die Karte gäbe ihm dort keine Tipps. Darum
-/// nimmt es selbst keine Tipps an; der Tipp auf die Karte prüft die gezeichnete Stelle (`MapScreen.displacedSymbol(at:)`).
-/// Eine vergrößerte Anzeige hätte stattdessen die Tipps der Nachbarsymbole abgefangen.
+/// Das Verschieben gleitet, statt zu springen, damit beim Zoomen klar bleibt, was wohin gehört.
 struct Displaced<Content: View>: View {
     let offset: CGSize
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        if offset == .zero {
-            content()
-        } else {
-            ZStack {
+        ZStack {
+            if offset != .zero {
                 LeaderLine(offset: offset)
-                content()
-                    .offset(offset)
             }
-            .allowsHitTesting(false)
-            .animation(.snappy, value: offset)
+            content()
+                .offset(offset)
         }
+        // Die Fläche der Kartenanzeige muss das verschobene Symbol ganz umfassen, sonst kommen Tipps am Rand nicht an
+        // (die Karte prüft Treffer nur innerhalb der Anzeige).
+        .padding(.horizontal, abs(offset.width))
+        .padding(.vertical, abs(offset.height))
+        .animation(.snappy, value: offset)
     }
 }
 

@@ -68,8 +68,6 @@ struct MapScreen: View {
     @State var pickingBySearch = false
     /// Deutschlandweite ÖPNV-Karte.
     @State var showsTransitMap = false
-    /// Suche im Verlauf (verschiebt nur die Karte); das Suchfenster liegt über dem Verlaufsfenster.
-    @State var historySearching = false
     /// Vorschau des neuen Orts: erst „Übernehmen“ setzt ihn endgültig; erneutes Tippen verschiebt die Vorschau.
     @State var pendingPoint: GeoPoint?
     /// Takt für die geschätzten ÖPNV-Fahrzeuge (alle 2 Sekunden, solange welche sichtbar sind).
@@ -91,21 +89,8 @@ struct MapScreen: View {
     /// Alle Fenster über der Karte.
     func sheets(_ content: some View) -> some View {
         content
-        // ÖPNV hinzufügen bzw. einsteigen: kein aufklappendes Fenster, sondern eine Ansicht über der Lagekarte, die weich
-        // einblendet und so aussieht wie das Setzen eines Orts (Suchleiste, gelbe Leiste mit X, SOS, Tableiste bleibt).
-        .overlay {
-            if showsTransitMap || boardsTransit {
-                TransitExplorer(start: GeoPoint(cameraState.center), board: boardsTransit ? { (trip: TripDetail) in
-                    lage.setMobility(.oepnv, transit: OepnvFahrt(linienId: trip.tripId, linie: trip.name, richtung: trip.headsign))
-                } : nil, camera: MapCamera(centerCoordinate: cameraState.center, distance: cameraState.distance, heading: cameraState.heading, pitch: 0),
-                onClose: {
-                    withAnimation(.snappy) {
-                        showsTransitMap = false
-                        boardsTransit = false
-                    }
-                })
-                .transition(.opacity)
-            }
+        .fullScreenCover(isPresented: $showsTransitMap) {
+            TransitExplorer(start: GeoPoint(cameraState.center))
         }
         .sheet(isPresented: $pickingBySearch) {
             SearchSheet(mode: .adresse, navigate: { _ in }, pick: { point, _ in
@@ -136,7 +121,7 @@ struct MapScreen: View {
             }, moveObject: { objectId in
                 self.selection = nil
                 tapMode = .moving(objectId: objectId)
-            }, trackPoint: selectedTrackPoint, isLarge: quickLookDetent == .large)
+            }, trackPoint: selectedTrackPoint, isLow: quickLookDetent == QuickLookHeight.low)
             .presentationDetents([QuickLookHeight.low, .medium, .large], selection: $quickLookDetent)
             .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         }
@@ -145,9 +130,7 @@ struct MapScreen: View {
             get: { showsHistory && selection == nil && editor == nil },
             set: { open in if !open, showsHistory, selection == nil, editor == nil { model.closeHistory() } }
         )) {
-            HistoryPanel(state: history, searching: $historySearching) { point in
-                engine.fly(to: MapCamera(centerCoordinate: point.coordinate, distance: 900, heading: 0, pitch: settings.prefers3D ? 55 : 0))
-            }
+            HistoryPanel(state: history)
                 .presentationDetents([QuickLookHeight.low, .medium, .large])
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         }
@@ -175,6 +158,11 @@ struct MapScreen: View {
             })
             // Knapp unter voller Höhe bleibt das Fenster im Glas-Stil wie die Detailfenster.
             .presentationDetents([.fraction(0.94)])
+        }
+        .fullScreenCover(isPresented: $boardsTransit) {
+            TransitExplorer(start: GeoPoint(cameraState.center)) { trip in
+                lage.setMobility(.oepnv, transit: OepnvFahrt(linienId: trip.tripId, linie: trip.name, richtung: trip.headsign))
+            }
         }
         .sheet(item: $mobilityChoice) { mode in
             MobilitySheet(initialMode: mode)
@@ -204,13 +192,11 @@ struct MapScreen: View {
         // Dauerhaft gelegte Standortverläufe: bei Änderung neu laden, mitlaufende jede Minute.
         .task(id: StoredTracks.key(objects(.verlauf))) {
             let stored = objects(.verlauf)
-            if let me = lage.me { storedTracks.liveSubjectKey = SpurSubject(art: .member, id: me.id).key }
             await storedTracks.load(stored, client: model.client)
             while stored.contains(where: { $0.data.zeitBis == nil }), !Task.isCancelled {
                 // Die eigene Spur wächst ohnehin lokal mit; vom Server alle 30 s (fremde Spuren), sonst jede Minute.
                 try? await Task.sleep(for: .seconds(stored.contains(where: \.data.isOwnTrack) ? 30 : 60))
                 guard !Task.isCancelled else { return }
-                if let me = lage.me { storedTracks.liveSubjectKey = SpurSubject(art: .member, id: me.id).key }
                 await storedTracks.load(objects(.verlauf), client: model.client)
             }
         }
@@ -277,7 +263,7 @@ struct MapScreen: View {
                 }
                 CoverageLayer(runs: CoverageRun.cached(coverageSegments))
                 ReachLayer(rings: reachRings)
-                MapObjectsLayer(lines: objects(.linie) + objects(.pfeil), areas: objects(.flaeche), circles: objects(.kreis) + objects(.haltestellen), geofences: objects(.geofence), handles: handles.filter { !layout.hidden.contains($0.id) }, offsets: layout.offsets) { id in
+                MapObjectsLayer(lines: objects(.linie) + objects(.pfeil), areas: objects(.flaeche), circles: objects(.kreis) + objects(.haltestellen), geofences: objects(.geofence), handles: handles.filter { !layout.hidden.contains($0.id) }, placed: layout.placed) { id in
                     openEditor(for: id)
                 }
                 TimedTransitLayer(clock: transitClock, sections: objects(.oepnvlinie), pins: { transitPins(at: $0) }, showsStopNames: cameraState.distance < 5000) { pin in
@@ -317,8 +303,9 @@ struct MapScreen: View {
                     HistoryLayer(state: history) { model.title(of: $0) }
                 }
                 StopsLayer(stops: highlightedStops, line: lage.aHolder?.data.oepnv.map { NearbyStop.Line(ref: $0.linie, typ: "", farbe: nil) })
-                SymbolLayer(pins: (vehiclePins + targetPins).filter { !layout.hidden.contains($0.id) }, offsets: layout.offsets) { tapMarker = nil; present($0, low: false) }
-                ForcesLayer(pins: forcePins.filter { !layout.hidden.contains($0.id) }, offsets: layout.offsets) { tapMarker = nil; present($0, low: false) }
+                LeaderLinesLayer(layout: layout)
+                SymbolLayer(pins: (vehiclePins + targetPins).filter { !layout.hidden.contains($0.id) }, placed: layout.placed) { tapMarker = nil; present($0, low: false) }
+                ForcesLayer(pins: forcePins.filter { !layout.hidden.contains($0.id) }, placed: layout.placed) { tapMarker = nil; present($0, low: false) }
                 ClusterLayer(clusters: layout.clusters) { zoom(into: $0) }
                 DraftLayer(points: draftPoints, outline: draftOutline)
             }
@@ -410,13 +397,6 @@ struct MapScreen: View {
                     }
                     return
                 }
-                // Auseinandergerückte Symbole nehmen ihre Tipps nicht selbst an (siehe `Displaced`): hier an der
-                // gezeichneten Stelle prüfen.
-                if tapMode == .none, let openSymbol = displacedSymbol(at: point, proxy: proxy) {
-                    tapMarker = nil
-                    openSymbol()
-                    return
-                }
                 if tapMode == .none {
                     // Tipp auf eine freie Stelle einer Form. Symbole darüber (Kräfte, Fahrzeuge, Ziele, Marker)
                     // fangen ihren Tipp selbst ab und kommen hier gar nicht erst an.
@@ -463,14 +443,10 @@ struct MapScreen: View {
             if tapMode == .none, searchPin == nil {
                 sideButtons
             } else {
-                // Reduzierte Ansicht (Ort setzen, Suchtreffer): SOS bleibt immer erreichbar, dazu nur der Kompassknopf,
-                // um zum eigenen Standort zu springen.
-                VStack(spacing: Theme.barSpacing) {
-                    if !reducedTools { SOSButton() }
-                    LocationCompassButton(state: cameraState, pin: pin) { pinCamera(pin == .heading ? .north : .heading) }
-                }
-                .padding(.trailing, Theme.barInset)
-                .padding(.top, topAreaHeight + Theme.barSpacing)
+                // Reduzierte Ansicht (Ort setzen, Suchtreffer): nur der Kompassknopf, um zum eigenen Standort zu springen.
+                LocationCompassButton(state: cameraState, pin: pin) { pinCamera(pin == .heading ? .north : .heading) }
+                    .padding(.trailing, Theme.barInset)
+                    .padding(.top, topAreaHeight + Theme.barSpacing)
             }
         }
         .overlay(alignment: .topLeading) {

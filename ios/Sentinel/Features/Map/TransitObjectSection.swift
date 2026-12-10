@@ -212,8 +212,7 @@ struct TransitObjectSection: View {
                         line = nil
                         hits = []
                     }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
+                    .buttonStyle(.borderless)
                 }
             }
         }
