@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.43.0
+
+Neustart auf dem bewährten Stand 0.41 (nur iOS). Der Neubau 0.50/0.51 ist im Zweig `archiv/neubau-0.51` gesichert.
+
+- Gruppenseite: Plus legt ein Ziel direkt in dieser Gruppe an
+- Dynamic Island und Live-Aktivität zeigen das SENTINEL-Schild
+- Veröffentlichung in SideStore nur noch manuell oder per Tag; Build-Nummer kommt aus der IPA
+- Rückkehr-Skript `tools/rueckkehr.sh` für die NAS
+
 ## 0.51.2
 
 Weiterer Abgleich mit der früheren App.

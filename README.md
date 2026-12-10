@@ -41,7 +41,15 @@ dauerhafte Orte, Kommandozentrale im Browser. Alle Einstellungen sind auch in de
 2. SENTINEL installieren, Serveradresse und Zugangscode eingeben, Profil anlegen.
 
 Die Build-Pipeline erzeugt bei jedem Stand eine unsignierte IPA; SideStore signiert sie mit der eigenen Apple-ID.
-Einzelheiten in [docs/BETRIEB.md](docs/BETRIEB.md).
+In die SideStore-Quelle kommt eine IPA nur bei manuellem Start des Workflows „iOS-App“ oder bei einem Tag `v*`,
+nie automatisch. Version und Build-Nummer der Quelle werden aus der IPA gelesen.
+
+**Zurück auf eine frühere Version:** Vor jedem Server-Update entsteht auf der NAS eine Sicherung unter `backup/`.
+`tools/rueckkehr.sh backup/vor-<version>.tar [--mit-daten]` spielt Server, Compose-Datei und SideStore-Quelle daraus
+zurück und sichert vorher den aktuellen Stand. Einzelheiten in [docs/BETRIEB.md](docs/BETRIEB.md).
+
+Das Projekt ist bewusst nur iOS. Der Neubau mit Android und gemeinsamem Kern liegt archiviert im Zweig
+`archiv/neubau-0.51`.
 
 ## Entwicklung
 

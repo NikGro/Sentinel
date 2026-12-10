@@ -4,7 +4,7 @@ name: iOS-App
 #   Arbeitszweig: „Testen“ und „Archiv“ laufen parallel auf zwei Maschinen. Das Archiv (IPA) wird als Artefakt
 #                 aufgehoben.
 #   main:         Ist derselbe Stand (gleicher Commit) auf einem Arbeitszweig schon grün gebaut, übernimmt main
-#                 dessen IPA und veröffentlicht sie nur noch in SideStore (wenige Minuten). Sonst wie oben.
+#                 dessen IPA. Veröffentlicht (SideStore, GitHub-Release) wird nur bei manuellem Start oder Tag.
 #   Schnelle Spur: Steht „[schnell]“ in der Commit-Nachricht, laufen nur die Unit-Tests, nicht der UI-Rundgang.
 #   Zwischenspeicher: Swift-Pakete und Build-Zwischenstände werden zwischen Läufen aufgehoben.
 on:
@@ -208,6 +208,7 @@ jobs:
       actions: read
     outputs:
       version: ${{ steps.meta.outputs.version }}
+      build: ${{ steps.meta.outputs.build }}
     steps:
       - uses: actions/download-artifact@v5
         with:
@@ -218,14 +219,21 @@ jobs:
 
       - name: Version
         id: meta
+        # Version und Build direkt aus der gebauten App (Info.plist in der IPA), damit die SideStore-Quelle immer
+        # genau das ankündigt, was in der Datei steckt.
         run: |
-          echo "version=$(cat ipa/version.txt)" >> "$GITHUB_OUTPUT"
-          echo "build=$(cat ipa/build.txt)" >> "$GITHUB_OUTPUT"
-          echo "IPA $(cat ipa/version.txt) (Build $(cat ipa/build.txt))"
+          mkdir -p plist && unzip -q -o ipa/Sentinel.ipa 'Payload/*.app/Info.plist' -d plist
+          INFO=$(ls plist/Payload/*.app/Info.plist | head -1)
+          VERSION=$(python3 -c "import plistlib,sys;print(plistlib.load(open(sys.argv[1],'rb'))['CFBundleShortVersionString'])" "$INFO")
+          BUILD=$(python3 -c "import plistlib,sys;print(plistlib.load(open(sys.argv[1],'rb'))['CFBundleVersion'])" "$INFO")
+          [ -n "$VERSION" ] && [ -n "$BUILD" ] || { echo "::error::Version oder Build fehlt in der IPA."; exit 1; }
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          echo "IPA $VERSION (Build $BUILD)"
 
       # Für das Release unter festem Namen.
       - uses: actions/upload-artifact@v5
-        if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != '' || github.ref == 'refs/heads/main'
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         with:
           name: release-ipa
           path: ipa/Sentinel.ipa
@@ -235,7 +243,7 @@ jobs:
       # Veröffentlicht die IPA in der SideStore-Quelle des eigenen Servers.
       # Läuft auf main, bei einem Versions-Tag oder manuellem Start, und nur, wenn das Deploy-Token hinterlegt ist.
       - name: In SideStore-Quelle veröffentlichen
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         env:
           SENTINEL_DEPLOY_TOKEN: ${{ secrets.SENTINEL_DEPLOY_TOKEN }}
           SENTINEL_URL: ${{ vars.SENTINEL_URL || 'https://sentinel.ng-lab.de' }}
@@ -253,13 +261,12 @@ jobs:
             --data-binary @ipa/Sentinel.ipa
 
   # Eigener Job mit Schreibrecht nur für das Release; die übrigen Jobs dürfen das Repository nur lesen.
-  # Ein Release entsteht auf drei Wegen:
-  #   1. automatisch auf main, sobald die Versionsnummer in ios/project.yml noch kein Release hat,
-  #   2. durch ein gepushtes Versions-Tag (v0.1.0),
-  #   3. durch manuellen Start mit Angabe eines Tags.
+  # Ein Release entsteht nur auf zwei Wegen (nie automatisch durch einen Push auf main):
+  #   1. durch manuellen Start (ohne Tag: v<Version aus der IPA>),
+  #   2. durch ein gepushtes Versions-Tag (v0.1.0).
   release:
     name: GitHub-Release
-    if: always() && needs.publish.result == 'success' && (startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != '' || github.ref == 'refs/heads/main')
+    if: always() && needs.publish.result == 'success' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
     needs: publish
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -291,7 +298,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.tag.outputs.tag }}
-          BUILD: ${{ github.run_number }}
+          BUILD: ${{ needs.publish.outputs.build }}
         run: |
           mv Sentinel.ipa "Sentinel-${TAG#v}-${BUILD}.ipa"
           gh release create "$TAG" "Sentinel-${TAG#v}-${BUILD}.ipa" \
