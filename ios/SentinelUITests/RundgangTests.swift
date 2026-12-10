@@ -8,9 +8,9 @@ final class RundgangTests: XCTestCase {
         continueAfterFailure = true
     }
 
-    private func launch() -> XCUIApplication {
+    private func launch(_ extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo"]
+        app.launchArguments = ["-demo"] + extra
         app.launch()
         // Systemabfragen (Standortfreigabe) dürfen den Rundgang nicht aufhalten.
         addUIInterruptionMonitor(withDescription: "Systemabfrage") { alert in
@@ -33,6 +33,18 @@ final class RundgangTests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    /// Vorher/Nachher zur Abnahme: Fortbewegungs-Schalter neben „A übernehmen“ in heutiger und vorgeschlagener Größe.
+    func testGroesseFortbewegungsSchalter() {
+        for (name, extra) in [("90-schalter-vorher", [String]()), ("91-schalter-nachher", ["-schalterVorschlag"])] {
+            let app = launch(extra)
+            XCTAssertTrue(app.tabBars.buttons["Lage"].waitForExistence(timeout: 20), "Hauptansicht erscheint")
+            settle(app)
+            sleep(3)
+            capture(name)
+            app.terminate()
+        }
     }
 
     func testKarteUndAlleBereiche() {

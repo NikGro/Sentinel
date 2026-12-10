@@ -173,6 +173,15 @@ private struct CompassRose: View {
 
 /// Auswahl im Stil der Tab-Leiste: Glas-Kapsel, die gewählte Option als hellere Kapsel darin.
 struct GlassSegmentedControl<Value: Hashable>: View {
+    /// Größe auf der Karte. Vorschlag zur Abnahme (noch nicht aktiv): `.large`, damit der Schalter nicht höher wird als
+    /// „A übernehmen“; im Rundgang mit `-schalterVorschlag` als Bildschirmfoto zum Vergleich.
+    static var mapSize: ControlSize {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-schalterVorschlag") { return .large }
+        #endif
+        return .extraLarge
+    }
+
     let items: [(value: Value, symbol: String, title: String)]
     let selection: Value
     /// Flacher, für zwei Schalter nebeneinander in der Navi-Leiste.
@@ -189,7 +198,7 @@ struct GlassSegmentedControl<Value: Hashable>: View {
             }
         }
         .pickerStyle(.segmented)
-        .controlSize(compact ? .large : .extraLarge)
+        .controlSize(compact ? .large : Self.mapSize)
         // Schmal: flacher, der Schiebeknopf breiter als hoch (wie der Verkehrsmittel-Schalter auf der Karte); zwei
         // Schalter teilen sich die Zeile.
         .frame(maxWidth: .infinity)
