@@ -108,6 +108,14 @@ Kotlin-Kern) wird nicht weitergeführt. Sicherung des Neubau-Stands auf dem NAS:
     einheitlich das Kennzeichen als Erkennungsmerkmal verwenden.
   - Ohne Kennzeichen die Bezeichnung als Ersatz.
   - Beim Code-Review alle Stellen suchen und über eine gemeinsame Funktion lösen, nicht einzeln.
+- **Suche in Auswahllisten:**
+  - **Fahnder steigt in ein Einsatzfahrzeug:** Die Fahrzeugauswahl bekommt eine Suchfunktion.
+  - **Zielperson in ein Fahrzeug oder Gebäude setzen:** Die Auswahl über Auto bzw. Gebäude bekommt eine Suchfunktion
+    und die Gruppensortierung wie in der Zielliste, also Abschnitte nach Gruppe.
+  - Suchbar nach Name, Kennzeichen und Funkrufname.
+  - Über einen gemeinsamen Auswahl-Baustein lösen, damit sich alle diese Listen gleich verhalten.
+- **ÖPNV-Karte:** Die halbtransparente Leiste oben hinter den Knöpfen entfernen. Die Knöpfe sollen direkt auf der
+  Karte liegen, wie auf der Lagekarte, ohne zusätzlichen Hintergrundstreifen.
 - **Live-Aktivität auf dem Sperrbildschirm:**
   - Einsatzinformationen wie in der Lageleiste anzeigen: wie viele online, Funkkanal, Modus bzw. A-Position.
   - Einen Knopf „Sitzung verlassen“, der die Instanz direkt verlässt. Danach endet die Live-Aktivität.
