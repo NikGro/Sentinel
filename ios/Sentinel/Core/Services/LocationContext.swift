@@ -34,8 +34,22 @@ final class LocationContext: NSObject, CLLocationManagerDelegate {
         super.init()
         compass.delegate = self
         compass.headingFilter = 4
-        if CLLocationManager.headingAvailable() { compass.startUpdatingHeading() }
     }
+
+    /// Kompass nur im Dienst und im Vordergrund. Lief er dauerhaft (schon ab dem Start), zeigte iOS die Standortnutzung
+    /// auch außer Dienst an.
+    func setCompass(active: Bool) {
+        guard CLLocationManager.headingAvailable(), active != compassRunning else { return }
+        compassRunning = active
+        if active {
+            compass.startUpdatingHeading()
+        } else {
+            compass.stopUpdatingHeading()
+            compassDegrees = nil
+        }
+    }
+
+    @ObservationIgnored private var compassRunning = false
 
     /// Wird mit jeder neuen eigenen Position aufgerufen; fragt die Straße nur in sinnvollen Abständen nach.
     func update(with location: CLLocation) {

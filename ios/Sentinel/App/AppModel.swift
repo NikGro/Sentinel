@@ -138,6 +138,7 @@ final class AppModel {
     /// Live-Aktivität. Wird bei jeder Änderung des Dienststatus aufgerufen.
     func updateSharing(onDuty: Bool) {
         guard credentials != nil else { return }
+        locationContext.setCompass(active: onDuty)
         if onDuty {
             location.start()
         } else {
@@ -202,11 +203,22 @@ final class AppModel {
 
     // MARK: Lebenszyklus
 
+    /// Im Dienst: in einer Instanz bzw. einem Sonderbereich (wie `RootView.insideInstance`).
+    var isOnDuty: Bool {
+        credentials != nil && ((lage.me?.data.aktiv ?? true) || editsPermanentLayer || lage.isPackageArea)
+    }
+
     func didEnterBackground() {
         if settings.appLockEnabled, credentials != nil { lock.lock() }
+        locationContext.setCompass(active: false)
+        // Außer Dienst darf im Hintergrund nichts mehr den Standort abfragen (sonst startet iOS die App nach dem
+        // Hochwischen wieder): Abfrage, Hintergrund-Sitzung und Live-Aktivität sicher beenden.
+        if lage.hasSnapshot, !isOnDuty { location.stop() }
     }
 
     func didBecomeActive() async {
+        locationContext.setCompass(active: isOnDuty)
+        alerts.cancelAllSOSReminders()
         await lock.unlock()
     }
 
@@ -233,10 +245,14 @@ final class AppModel {
                 alerts.post(.critical, "Notruf ausgelöst", "Alle Kräfte werden mit Sonderrechten zu Ihnen geführt.")
             } else {
                 alerts.post(.critical, "SOS: \(name(id))", "Navigation mit Sonderrechten wurde gestartet.")
+                if UIApplication.shared.applicationState != .active {
+                    alerts.scheduleSOSReminders(for: id, title: "SOS: \(name(id))", message: "Notruf läuft noch.")
+                }
                 navigate(to: .member(id))
                 route.specialRights = true
             }
         case .sosEnded(let id):
+            alerts.cancelSOSReminders(for: id)
             alerts.post(.info, "Notruf beendet", id == lage.selfId ? "Ihr Notruf ist beendet." : "Notruf von \(name(id)) ist beendet.")
         case .message(let message):
             guard Features.chat, !alerts.chatIsVisible else { return }

@@ -122,6 +122,34 @@ final class AlertCenter {
         }
     }
 
+    /// Notruf: zusätzlich zwei Erinnerungen nach 30 und 60 Sekunden als „Dringend“, auch wenn die App inzwischen
+    /// ruht (iOS stellt sie selbst zu). Mit dem Ende des Notrufs fallen sie weg (`cancelSOSReminders`).
+    /// Ein kritischer Hinweis, der auch den Stummschalter durchbricht, braucht eine Berechtigung von Apple.
+    func scheduleSOSReminders(for memberId: String, title: String, message: String) {
+        for (index, delay) in [30.0, 60.0].enumerated() {
+            let content = UNMutableNotificationContent()
+            content.title = title
+            content.body = message
+            content.sound = .defaultCritical
+            content.interruptionLevel = .timeSensitive
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "sos-\(memberId)-\(index)", content: content, trigger: trigger))
+        }
+    }
+
+    func cancelSOSReminders(for memberId: String) {
+        let ids = (0..<2).map { "sos-\(memberId)-\($0)" }
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
+    }
+
+    /// Wer die App öffnet, sieht den Notruf ohnehin: ausstehende Erinnerungen entfallen.
+    func cancelAllSOSReminders() {
+        let center = UNUserNotificationCenter.current()
+        center.getPendingNotificationRequests { requests in
+            center.removePendingNotificationRequests(withIdentifiers: requests.map(\.identifier).filter { $0.hasPrefix("sos-") })
+        }
+    }
+
     private func notify(_ alert: Alert) {
         let content = UNMutableNotificationContent()
         content.title = alert.title
