@@ -60,6 +60,18 @@ statt jede Änderung sofort einzubauen. Erledigtes wandert mit Version ins CHANG
 
 ### Offen
 
+- **Geofence: Zielauswahl wie in den übrigen Auswahlen** (gewünscht 10.12.). Heute steht im Bearbeiten-Formular eine
+  lange Liste aller Ziele zum Abhaken, ohne Suche und ohne Gruppen. Vorschlag (kombiniert):
+  - **Im Formular:** Abschnitt „Überwachte Ziele“ zeigt nur die gewählten Ziele als Zeilen (Symbol, Name, Gruppe),
+    Entfernen per Wischen. Darunter „Ziele hinzufügen“ (Plus). Keine Pillen: Bei mehreren Zielen werden die im
+    Formular zu breit und schlecht lesbar; Pillen bleiben für kurze, feste Mengen (Ebenen, Verkehrsmittel).
+  - **„Ziele hinzufügen“** öffnet dieselbe Auswahl wie beim Einsteigen: Suchfeld, Gruppen als Zeilen mit Untermenü,
+    darunter die Ziele ohne Gruppe, aber mit Mehrfachauswahl (Häkchen) und „Fertig“. In der Gruppenzeile zusätzlich
+    „Alle wählen“, da ein Geofence oft für eine ganze Gruppe gilt.
+  - Später denkbar: ganze Gruppe überwachen, auch für künftig hinzukommende Mitglieder (braucht Server-Änderung,
+    Gruppen-ID im Geofence statt einzelner Ziele).
+  - Technisch: die Einsteigen-Auswahl (`BoardingSheet`) zu einer gemeinsamen Zielauswahl mit Einzel- und
+    Mehrfachmodus verallgemeinern, damit beide Stellen gleich aussehen und gleich funktionieren.
 - **Einsteigen-Vorschlag mit Fahrzeugabgleich:** Das passende Fahrzeug erkennen (Tracker oder Insasse eines aktiven
   Fahrzeugs bzw. ÖPNV-Fahrzeug in der Nähe, das sich mitbewegt) und direkt vorschlagen.
 - **Bedienelemente reagieren manchmal erst beim zweiten oder dritten Antippen** (gemeldet 10.12., öfter, Umstände noch
