@@ -26,6 +26,15 @@ enum NavigationTarget: Equatable, Hashable, Sendable {
     /// wird gemieden, damit man nicht hinter ihm herfährt (der Server sucht die Straße und meidet sie).
     indirect case parallel(NavigationTarget)
 
+    /// Ist das Ziel selbst ein Symbol auf der Karte (Kraft, Fahrzeug, Ziel, Markierung)? Dann braucht es kein
+    /// Zielfähnchen darüber (es verdeckte das Symbol).
+    var isMapSymbol: Bool {
+        switch self {
+        case .aPosition, .member, .vehicle, .target, .object: true
+        default: false
+        }
+    }
+
     /// Das eigentliche Ziel, ohne „Halte voraus“ bzw. Vorlauf.
     var base: NavigationTarget {
         if case .ahead(let base, _) = self { return base.base }
@@ -199,9 +208,9 @@ final class RouteFollower {
     @ObservationIgnored private var needsRoute = true
 
     /// Bewegt sich das Ziel um mehr als so viele Meter, wird neu berechnet …
-    private static let destinationThreshold: CLLocationDistance = 40
-    /// … aber höchstens so oft.
-    private static let minimumRerouteInterval: TimeInterval = 8
+    private static let destinationThreshold: CLLocationDistance = 25
+    /// … aber höchstens so oft. Dazwischen führt die Linie das letzte Stück direkt zum Ziel.
+    private static let minimumRerouteInterval: TimeInterval = 4
 
     var isActive: Bool { target != nil }
 
@@ -276,7 +285,8 @@ final class RouteFollower {
         loop = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.tick()
-                try? await Task.sleep(for: .seconds(2))
+                // Jede Sekunde: Die Linie hängt am Ziel (siehe `RouteProjection.reaching`), auch zwischen zwei Routen.
+                try? await Task.sleep(for: .seconds(1))
             }
         }
     }

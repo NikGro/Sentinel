@@ -62,4 +62,32 @@ enum RouteProjection {
         guard index + 1 < coordinates.count else { return nil }
         return [start.coordinate] + coordinates[(index + 1)...]
     }
+
+    /// Routenlinie bis zum Ziel, wie es jetzt steht (nicht wie bei der letzten Berechnung): Liegt das Ziel nahe an der
+    /// Route (Ziel kommt entgegen oder fährt auf ihr voraus), endet die Linie an seiner Stelle auf der Route; sonst
+    /// führt das letzte Stück direkt zu ihm, bis die nächste Route da ist. So bleibt die Linie am bewegten Ziel statt
+    /// alle paar Sekunden ein Stück nachzuspringen.
+    static func reaching(_ line: [CLLocationCoordinate2D], destination: CLLocationCoordinate2D?) -> [CLLocationCoordinate2D] {
+        guard let destination, line.count > 1, let last = line.last else { return line }
+        let target = MKMapPoint(destination)
+        if MKMapPoint(last).distance(to: target) < 1 { return line }
+        // Nächste Stelle auf der Linie, vom Ende her (das Ziel bewegt sich meist nahe am Routenende).
+        var best: (index: Int, point: MKMapPoint, d: Double)?
+        for i in stride(from: line.count - 2, through: 0, by: -1) {
+            let a = MKMapPoint(line[i]), b = MKMapPoint(line[i + 1])
+            let dx = b.x - a.x, dy = b.y - a.y
+            let l2 = dx * dx + dy * dy
+            let t = l2 > 0 ? min(max(((target.x - a.x) * dx + (target.y - a.y) * dy) / l2, 0), 1) : 0
+            let q = MKMapPoint(x: a.x + dx * t, y: a.y + dy * t)
+            let d = q.distance(to: target)
+            if best == nil || d < best!.d { best = (i, q, d) }
+        }
+        guard let best else { return line + [destination] }
+        // Auf der Route (bis 20 m daneben): dort enden; am Routenende vorbei: Stück direkt zum Ziel anhängen.
+        if best.d < 20, best.index < line.count - 2 || best.point.distance(to: MKMapPoint(last)) > 1 {
+            return Array(line[...best.index]) + [best.point.coordinate]
+        }
+        return line + [destination]
+    }
 }
+

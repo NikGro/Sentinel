@@ -433,6 +433,22 @@ struct RouteProjectionTests {
         // Am Ende der Route bleibt nichts übrig.
         #expect(RouteProjection.remaining(route, progressIndex: 9, here: route[10], course: 0, lead: 20) == nil)
     }
+
+    @Test func linieBleibtAmBewegtenZiel() {
+        // Route 100 m nach Norden, berechnet zum alten Zielort am Ende.
+        let route = (0...10).map { CLLocationCoordinate2D(latitude: 53.55 + Double($0) * 0.00009, longitude: 10.0) }
+        // Ziel kommt auf der Route entgegen (bei 50 m): Linie endet dort.
+        let coming = CLLocationCoordinate2D(latitude: 53.55 + 0.00045, longitude: 10.00001)
+        let shorter = RouteProjection.reaching(route, destination: coming)
+        #expect(shorter.count == 7)
+        #expect(MKMapPoint(shorter.last!).distance(to: MKMapPoint(coming)) < 2)
+        // Ziel ist über das Routenende hinaus weitergefahren: letztes Stück direkt hin.
+        let beyond = CLLocationCoordinate2D(latitude: 53.5512, longitude: 10.0003)
+        let longer = RouteProjection.reaching(route, destination: beyond)
+        #expect(longer.count == route.count + 1 && longer.last?.latitude == beyond.latitude)
+        // Ziel unverändert: Linie unverändert.
+        #expect(RouteProjection.reaching(route, destination: route.last).count == route.count)
+    }
 }
 
 /// Bewusste Umwege rund um Apple Karten (`docs/ARCHITEKTUR.md`): Prüfregel der Verkehrsvorgabe, Kamera-Rechnung.

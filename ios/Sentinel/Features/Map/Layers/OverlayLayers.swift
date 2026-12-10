@@ -126,12 +126,15 @@ struct LiveRouteLayer: MapContent {
     private var lines: [RouteLine] {
         guard let current = route.route, current.coordinates.count > 1 else { return [] }
         let coordinates = current.coordinates
+        let destination = route.destination?.coordinate
         guard let here = anchor.coordinate else {
-            return [RouteLine(polyline: MKPolyline(coordinates: coordinates, count: coordinates.count), specialRights: route.specialRights)]
+            let line = RouteProjection.reaching(coordinates, destination: destination)
+            return [RouteLine(polyline: MKPolyline(coordinates: line, count: line.count), specialRights: route.specialRights)]
         }
-        // Ab dem eigenen Punkt (Lot und Vorlauf, siehe `RouteProjection.remaining`).
-        guard let remaining = RouteProjection.remaining(coordinates, progressIndex: route.progressIndex, here: here,
-                                                        course: anchor.course, lead: anchor.lead) else { return [] }
+        // Ab dem eigenen Punkt (Lot und Vorlauf, siehe `RouteProjection.remaining`) bis zum Ziel, wie es jetzt steht.
+        guard let rest = RouteProjection.remaining(coordinates, progressIndex: route.progressIndex, here: here,
+                                                   course: anchor.course, lead: anchor.lead) else { return [] }
+        let remaining = RouteProjection.reaching(rest, destination: destination)
         return [RouteLine(polyline: MKPolyline(coordinates: remaining, count: remaining.count), specialRights: route.specialRights)]
     }
 }

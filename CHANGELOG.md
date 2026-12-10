@@ -4,6 +4,11 @@
 
 - Kurzübersicht (Kräfte, Fahrzeuge, Ziele, Markierungen): auch in halber Höhe reines Glas ohne grauen Hintergrund
   hinter der Kopfzeile; erst ganz aufgezogen bekommt sie ihren Hintergrund.
+- Navigation zu einem bewegten Ziel: Die Routenlinie bleibt am Ziel (endet an seiner Stelle auf der Route bzw. führt
+  das letzte Stück direkt zu ihm), statt alle paar Sekunden ein Stück nachzuspringen; neue Route schon ab 25 m
+  Bewegung (höchstens alle 4 Sekunden).
+- Kein Zielfähnchen mehr über Kräften, Fahrzeugen, Zielen und Markierungen; es kommt nur noch bei Orten ohne eigenes
+  Symbol (Adresse, Kreuzung, Haltestelle).
 - Fahrzeugwahl der Kräfte und Einsteigen der Zielpersonen: Suchfeld immer da, nicht erst ab vier Einträgen.
 - Einsteigen einer Zielperson: Gruppen wie im Ziele-Tab (Gruppe antippen öffnet ihre Fahrzeuge bzw. Gebäude), ohne
   Gruppe direkt darunter; ein Haken zeigt, in welcher Gruppe das gewählte steckt. Die Suche findet über alle Gruppen.

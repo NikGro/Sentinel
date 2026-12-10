@@ -300,7 +300,8 @@ struct MapScreen: View {
                     LiveRouteLayer(route: route, anchor: routeAnchor)
                 }
                 // Ziel der Navigation bleibt markiert, bis sie endet (Haltestellen-Ziele hebt `StopsLayer` hervor).
-                if route.isActive, let destination = route.destination, highlightedStops.isEmpty {
+                // Nicht über einem Symbol (Kraft, Fahrzeug, Ziel, Markierung): Das Symbol selbst ist das Ziel.
+                if route.isActive, let destination = route.destination, highlightedStops.isEmpty, !(route.target?.isMapSymbol ?? false) {
                     Marker(route.title, systemImage: "flag.checkered", coordinate: destination.coordinate)
                         .tint(.red)
                 }
