@@ -135,7 +135,7 @@ struct RelationEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var relation: Relation
     @State private var otherId: String
-    @State private var query = ""
+    @State private var choosing = false
     @State private var creating: TargetEditorContext?
     @State private var showsDelete = false
 
@@ -157,7 +157,7 @@ struct RelationEditor: View {
                             Label(other.data.displayName, systemImage: other.data.art.symbolName)
                             Spacer()
                             if context.isNew {
-                                Button("Ändern") { otherId = "" }
+                                Button("Ändern") { choosing = true }
                                     .font(.subheadline)
                             }
                         }
@@ -193,15 +193,14 @@ struct RelationEditor: View {
             .sheet(item: $creating) { creation in
                 TargetEditor(context: creation) { id in otherId = id }
             }
+            .sheet(isPresented: $choosing) { choiceSheet }
         }
     }
 
-    /// Anderes Ziel wählen: vorhandene nach Art, gefiltert über die Suche, oder ein neues anlegen.
+    /// Anderes Ziel wählen: vorhandenes über die gemeinsame Auswahlliste (Suche, Gruppen) oder ein neues anlegen.
     @ViewBuilder private var picker: some View {
-        Section {
-            TextField("Suchen: Name, Kennzeichen, Anschrift", text: $query)
-                .autocorrectionDisabled()
-                .clearable($query)
+        Section("Verbunden mit") {
+            Button("Vorhandenes Ziel wählen …", systemImage: "person.crop.rectangle.stack") { choosing = true }
         }
         Section("Neu anlegen und verbinden") {
             ForEach(ZielArt.allCases) { art in
@@ -210,39 +209,16 @@ struct RelationEditor: View {
                 }
             }
         }
-        ForEach(ZielArt.allCases) { art in
-            let candidates = candidates(art)
-            if !candidates.isEmpty {
-                Section(art.plural) {
-                    ForEach(candidates) { target in
-                        Button {
-                            otherId = target.id
-                        } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(target.data.displayName)
-                                    .foregroundStyle(.primary)
-                                if let secondary = target.data.secondaryName {
-                                    Text(secondary)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 
-    private func candidates(_ art: ZielArt) -> [Versioned<Target>] {
-        let needle = query.trimmingCharacters(in: .whitespaces)
-        return lage.targets.values
-            .filter { $0.id != ownId && $0.data.art == art }
-            .filter { target in
-                needle.isEmpty || [target.data.displayName, target.data.kennzeichen, target.data.anschrift, target.data.bezeichnung]
-                    .contains { $0.localizedStandardContains(needle) }
-            }
-            .sorted { $0.data.displayName.localizedStandardCompare($1.data.displayName) == .orderedAscending }
+    private var choiceSheet: some View {
+        ChoiceSheet(
+            title: "Ziel wählen",
+            sections: [ChoiceSection(id: "target", title: "Ziele", symbol: "person.crop.rectangle.stack", items: lage.targetChoices(excluding: [ownId]), inline: true, unit: ("Ziel", "Ziele"))],
+            mode: .single(selected: otherId.isEmpty ? nil : otherId, pick: { otherId = $0 }),
+            searchPrompt: "Name, Kennzeichen, Anschrift",
+            emptyText: "Noch keine weiteren Ziele angelegt."
+        )
     }
 
     /// Nur die Art der Beziehung als Freitext.

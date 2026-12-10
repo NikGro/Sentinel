@@ -19,6 +19,8 @@ struct TargetEditor: View {
     @State private var isGeocoding = false
     @State private var locationFailure: String?
     @State private var relationEditing: RelationEditorContext?
+    @State private var choosingTracker = false
+    @State private var groupEditing: TargetGroupEditorContext?
 
     init(context: TargetEditorContext, onSave: ((String) -> Void)? = nil) {
         self.context = context
@@ -88,13 +90,32 @@ struct TargetEditor: View {
 
                 legacySection
 
-                if !lage.targetGroups.isEmpty {
-                    Section {
-                        Picker("Gruppe", selection: $target.gruppeId) {
-                            Text("Keine").tag(String?.none)
-                            ForEach(lage.sortedTargetGroups) { group in
-                                Text(group.data.name).tag(Optional(group.id))
+                // Wie „Zur Gruppe hinzufügen“ in der Zielliste: vorhandene Gruppe wählen oder gleich eine neue anlegen.
+                Section {
+                    Menu {
+                        if target.gruppeId == nil {
+                            Button("Keine", systemImage: "checkmark") {}
+                        } else {
+                            Button("Keine") { target.gruppeId = nil }
+                        }
+                        ForEach(lage.sortedTargetGroups) { group in
+                            Button(group.data.name, systemImage: target.gruppeId == group.id ? "checkmark" : group.data.symbol) {
+                                target.gruppeId = group.id
                             }
+                        }
+                        Divider()
+                        Button("Neue Gruppe …", systemImage: "folder.badge.plus") {
+                            groupEditing = TargetGroupEditorContext(id: LageStore.newId(), group: TargetGroup(name: ""), isNew: true)
+                        }
+                    } label: {
+                        HStack {
+                            Text("Gruppe").foregroundStyle(.primary)
+                            Spacer()
+                            Text(target.gruppeId.flatMap { lage.targetGroups[$0]?.data.name } ?? "Keine")
+                                .foregroundStyle(.secondary)
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -146,6 +167,15 @@ struct TargetEditor: View {
                 }
             }
             .relationEditor($relationEditing, ownId: context.id)
+            .sheet(item: $groupEditing) { group in
+                TargetGroupEditor(context: group) { target.gruppeId = group.id }
+            }
+            .sheet(isPresented: $choosingTracker) {
+                TrackerChoiceSheet(selected: target.trackerId) { id in
+                    target.trackerId = id
+                    target.quelle = id == nil ? .hand : .tracker
+                }
+            }
             .sheet(isPresented: $showsPicker) {
                 LocationPickerSheet(title: "Standort wählen", initial: target.standort?.point ?? lage.targets[context.id].flatMap { lage.position(ofTarget: $0)?.point }) { point in
                     target.standort = TimedPoint(point)
@@ -244,21 +274,10 @@ struct TargetEditor: View {
                     }
                 }
                 if target.supportsDynamicSource {
-                Picker(selection: Binding(
-                    get: { target.trackerId },
-                    set: { id in
-                        target.trackerId = id
-                        target.quelle = id == nil ? .hand : .tracker
+                    // Dieselbe Tracker-Auswahl wie unter „Unterwegs“ und im Fahrzeug-Editor (mit letzter Position).
+                    Button(trackerName.map { "GPS-Tracker: \($0) …" } ?? "GPS-Tracker wählen …", systemImage: "antenna.radiowaves.left.and.right") {
+                        choosingTracker = true
                     }
-                )) {
-                    Text("Kein Tracker").tag(String?.none)
-                    ForEach(lage.trackers.values.sorted { $0.data.name < $1.data.name }) { tracker in
-                        Text("\(tracker.data.name) (\(tracker.data.providerTitle))").tag(String?.some(tracker.id))
-                    }
-                } label: {
-                    Label("GPS-Tracker", systemImage: "antenna.radiowaves.left.and.right")
-                }
-                .pickerStyle(.menu)
                 }
                 if target.standort != nil {
                     Divider()

@@ -342,6 +342,7 @@ private struct GeofenceSection: View {
     @Binding var object: MapObject
     @Binding var radiusText: String
     @Environment(LageStore.self) private var lage
+    @State private var choosing = false
 
     private var selected: Set<String> { Set(object.ziele ?? []) }
 
@@ -372,30 +373,35 @@ private struct GeofenceSection: View {
                  : "Verlässt eines der Ziele den Bereich, bekommen alle in der Instanz einen Alarm.")
         }
         Section {
-            if lage.sortedTargets.isEmpty {
-                Text("Noch keine Ziele angelegt.").foregroundStyle(.secondary)
-            }
-            ForEach(lage.sortedTargets) { target in
-                Button {
-                    var next = selected
-                    if next.contains(target.id) { next.remove(target.id) } else { next.insert(target.id) }
-                    object.ziele = lage.sortedTargets.map(\.id).filter(next.contains)
-                } label: {
-                    HStack {
-                        Label(target.data.displayName, systemImage: target.data.art.symbolName)
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        if selected.contains(target.id) {
-                            Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
-                        }
-                    }
-                }
-                .accessibilityAddTraits(selected.contains(target.id) ? .isSelected : [])
+            // Wie im Standortverlauf: Gewähltes als Pillen, das Plus öffnet die gemeinsame Auswahlliste. Im Formular
+            // umbrechend, damit auch viele Ziele sichtbar bleiben.
+            ChoicePills(
+                pills: (object.ziele ?? []).compactMap { id in
+                    lage.targets[id].map { ChoicePills.Pill(id: id, title: $0.data.displayName, symbol: $0.data.art.symbolName) }
+                },
+                wraps: true,
+                addLabel: "Ziele hinzufügen",
+                remove: { id in object.ziele = (object.ziele ?? []).filter { $0 != id } },
+                add: { choosing = true }
+            )
+            .padding(.vertical, 4)
+            .sheet(isPresented: $choosing) {
+                ChoiceSheet(
+                    title: "Überwachte Ziele",
+                    sections: [ChoiceSection(id: "target", title: "Ziele", symbol: "person.crop.rectangle.stack", items: lage.targetChoices(), inline: true, unit: ("Ziel", "Ziele"))],
+                    mode: .multiple(initial: selected, commit: { ids in
+                        object.ziele = lage.sortedTargets.map(\.id).filter(ids.contains)
+                    }),
+                    searchPrompt: "Name, Kennzeichen, Anschrift",
+                    emptyText: "Noch keine Ziele angelegt."
+                )
             }
         } header: {
             Text("Überwachte Ziele")
         } footer: {
-            Text("Ausgewertet auf dem Server, der Alarm erreicht alle Verbundenen in der Instanz.")
+            Text((object.ziele ?? []).isEmpty
+                 ? "Mit + Ziele wählen. Ausgewertet auf dem Server, der Alarm erreicht alle Verbundenen in der Instanz."
+                 : "Ausgewertet auf dem Server, der Alarm erreicht alle Verbundenen in der Instanz.")
         }
         .onAppear { if object.ausloeser == nil { object.ausloeser = "verlassen" } }
     }

@@ -460,6 +460,7 @@ struct HistoryPanel: View {
     @Environment(AppModel.self) private var model
     @Environment(LageStore.self) private var lage
     @Environment(LocalSettings.self) private var settings
+    @State private var choosing = false
 
     var body: some View {
         // Fenster von unten wie die Kurzübersicht: links Schließen, rechts Hinzufügen (auf die Karte legen).
@@ -484,6 +485,7 @@ struct HistoryPanel: View {
                 .padding(.horizontal, 18)
                 .padding(.vertical, 8)
             }
+            .sheet(isPresented: $choosing) { choiceSheet }
             .navigationTitle("Standortverlauf")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -527,7 +529,7 @@ struct HistoryPanel: View {
                         .glassEffect(.regular, in: .capsule)
                     }
                     // Spuren kommen über das Plus dazu, direkt neben den gewählten.
-                    addMenu
+                    ChoicePlusButton(label: "Weitere Spur anzeigen") { choosing = true }
                     if model.historySubjects.isEmpty {
                         Text("Spuren mit + hinzufügen")
                             .font(.subheadline)
@@ -556,37 +558,28 @@ struct HistoryPanel: View {
         model.closeHistory()
     }
 
-    /// Weitere Spur hinzunehmen, z. B. eigene Kräfte und Zielperson im selben Zeitraum.
-    private var addMenu: some View {
-        Menu {
-            Section("Fahnder") {
-                ForEach(lage.sortedMembers) { member in
-                    Button(lage.label(of: member.data)) { model.showHistory(SpurSubject(art: .member, id: member.id)) }
+    /// Weitere Spur hinzunehmen, z. B. eigene Kräfte und Zielperson im selben Zeitraum: die gemeinsame Auswahlliste
+    /// (Ziele mit Gruppen, dazu Fahnder, Einsatzfahrzeuge und Tracker), mehrfach.
+    private var choiceSheet: some View {
+        ChoiceSheet(
+            title: "Spuren wählen",
+            sections: [
+                ChoiceSection(id: "target", title: "Ziele", symbol: "person.crop.rectangle.stack", items: lage.targetChoices(prefix: "target:"), inline: true, unit: ("Ziel", "Ziele")),
+                ChoiceSection(id: "member", title: "Fahnder", symbol: "person.2.fill", items: lage.memberChoices(prefix: "member:"), unit: ("Fahnder", "Fahnder")),
+                ChoiceSection(id: "vehicle", title: "Einsatzfahrzeuge", symbol: Fortbewegung.fahrzeug.symbolName, items: lage.vehicleChoices(prefix: "vehicle:"), unit: ("Fahrzeug", "Fahrzeuge")),
+                ChoiceSection(id: "tracker", title: "Tracker", symbol: "antenna.radiowaves.left.and.right", items: lage.trackerChoices(prefix: "tracker:"), unit: ("Tracker", "Tracker")),
+            ],
+            mode: .multiple(initial: Set(model.historySubjects.map(\.key)), commit: { keys in
+                model.historySubjects.removeAll { !keys.contains($0.key) }
+                for key in keys.sorted() {
+                    let parts = key.split(separator: ":", maxSplits: 1).map(String.init)
+                    guard parts.count == 2, let art = SpurSubject.Art(rawValue: parts[0]) else { continue }
+                    model.showHistory(SpurSubject(art: art, id: parts[1]))
                 }
-            }
-            Section("Ziele") {
-                ForEach(lage.sortedTargets) { target in
-                    Button(target.data.displayName) { model.showHistory(SpurSubject(art: .target, id: target.id)) }
-                }
-            }
-            Section("Fahrzeuge") {
-                ForEach(lage.vehicles.values.sorted { $0.data.funkrufname < $1.data.funkrufname }) { vehicle in
-                    Button(vehicle.data.funkrufname) { model.showHistory(SpurSubject(art: .vehicle, id: vehicle.id)) }
-                }
-            }
-            Section("Tracker") {
-                ForEach(lage.trackers.values.sorted { $0.data.name < $1.data.name }) { tracker in
-                    Button(tracker.data.name) { model.showHistory(SpurSubject(art: .tracker, id: tracker.id)) }
-                }
-            }
-        } label: {
-            Image(systemName: "plus")
-                .font(.subheadline.weight(.bold))
-                .frame(width: 32, height: 32)
-                .contentShape(.circle)
-        }
-        .glassEffect(.regular.interactive(), in: .circle)
-        .accessibilityLabel("Weitere Spur anzeigen")
+            }),
+            searchPrompt: "Name, Funkrufname, Kennzeichen",
+            emptyText: "Noch nichts angelegt."
+        )
     }
 
     /// Von und Bis immer sichtbar; die Vorgaben füllen nur beide Felder. Eigene Eingaben machen daraus einen festen

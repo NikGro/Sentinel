@@ -58,6 +58,7 @@ struct MobilitySheet: View {
                 }
             }
             .onAppear { mode = initialMode ?? lage.me?.data.fortbewegung ?? .fuss }
+            .environment(\.closeChoice, { dismiss() })
             .task(id: "\(mode.rawValue)|\(query)") {
                 guard mode == .oepnv else { return }
                 try? await Task.sleep(for: .milliseconds(250))
@@ -84,52 +85,23 @@ struct MobilitySheet: View {
                     .foregroundStyle(.secondary)
             }
             ForEach(vehicles) { vehicle in
-                Button {
+                let crew = lage.occupants(of: vehicle.id).map(\.data.spitzname)
+                // Zeilen wie in der gemeinsamen Auswahlliste.
+                ChoiceRow(title: vehicle.data.funkrufname,
+                          subtitle: [vehicle.data.kennzeichen, crew.isEmpty ? "Frei" : "Besetzt: \(crew.joined(separator: ", "))"].filter { !$0.isEmpty }.joined(separator: " · "),
+                          symbol: Fortbewegung.fahrzeug.symbolName,
+                          isSelected: lage.me?.data.fahrzeugId == vehicle.id && lage.me?.data.fortbewegung == .fahrzeug) {
                     lage.setMobility(.fahrzeug, vehicleId: vehicle.id)
-                    dismiss()
-                } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(vehicle.data.funkrufname)
-                                .font(.headline)
-                            let crew = lage.occupants(of: vehicle.id).map(\.data.spitzname)
-                            Text([vehicle.data.kennzeichen, crew.isEmpty ? "Frei" : "Besetzt: \(crew.joined(separator: ", "))"].filter { !$0.isEmpty }.joined(separator: " · "))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        if lage.me?.data.fahrzeugId == vehicle.id, lage.me?.data.fortbewegung == .fahrzeug {
-                            Image(systemName: "checkmark")
-                                .foregroundStyle(.tint)
-                        }
-                    }
                 }
-                .tint(.primary)
             }
         } header: {
             Text("Fahrzeuge im Einsatz")
         }
         Section {
-            Button {
+            ChoiceRow(title: "Anderes Fahrzeug", subtitle: "Nicht in der Liste, z. B. Privat- oder Mietwagen",
+                      isSelected: lage.me?.data.fahrzeugId == nil && lage.me?.data.fortbewegung == .fahrzeug) {
                 lage.setMobility(.fahrzeug)
-                dismiss()
-            } label: {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Anderes Fahrzeug")
-                            .font(.headline)
-                        Text("Nicht in der Liste, z. B. Privat- oder Mietwagen")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    if lage.me?.data.fahrzeugId == nil, lage.me?.data.fortbewegung == .fahrzeug {
-                        Image(systemName: "checkmark")
-                            .foregroundStyle(.tint)
-                    }
-                }
             }
-            .tint(.primary)
         } header: {
             Text("Sonstiges")
         }

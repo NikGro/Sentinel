@@ -60,36 +60,11 @@ statt jede Änderung sofort einzubauen. Erledigtes wandert mit Version ins CHANG
 
 ### Offen
 
-- **Auswahl vereinheitlichen: eine gemeinsame Auswahlliste** (gewünscht 10.12., Bestandsaufnahme 10.12.)
-  - **Ziel:** Wo dieselben Dinge (Ziele, Fahnder, Fahrzeuge, Tracker, Gruppen) zur Auswahl stehen, sieht die Auswahl
-    gleich aus und funktioniert gleich. Abweichungen nur, wo der Zusammenhang es verlangt (z. B. Einfach- statt
-    Mehrfachauswahl).
-  - **Gemeinsame Auswahlliste** (Weiterentwicklung der Einsteigen-Auswahl `BoardingSheet`):
-    - Suchfeld oben, darunter Ziele-Gruppen als Zeilen mit Untermenü wie im Ziele-Tab, dann Ziele ohne Gruppe.
-    - Je nach Verwendung weitere Abschnitte als eigene Zeilen mit Untermenü: „Fahnder“, „Einsatzfahrzeuge“,
-      „Tracker“.
-    - Einfachauswahl (Antippen wählt und schließt) oder Mehrfachauswahl (Häkchen, „Fertig“, in Gruppen
-      „Alle wählen“).
-    - Treffer der Suche über alle Abschnitte, mit Abschnitt als Untertitel.
-  - **Einstieg überall gleich:** Gewähltes als Glaspillen mit „x“ und daneben das runde Plus, wie heute im Verlauf und
-    in der ÖPNV-Karte. Das Plus öffnet aber kein Aufklappmenü mehr, sondern die gemeinsame Auswahlliste. Im
-    Bearbeiten-Formular (Geofence) dürfen die Pillen umbrechen statt seitlich zu scrollen, damit bei vielen Zielen
-    alles sichtbar bleibt.
-
-  **Bestandsaufnahme: gleiche Auswahl, unterschiedlich umgesetzt**
-
-  | Stelle | Was gewählt wird | Heute | Künftig |
-  |---|---|---|---|
-  | Standortverlauf, Plus (`HistoryMode.addMenu`) | Fahnder, Ziele, Fahrzeuge, Tracker | Aufklappmenü mit vier Abschnitten, ohne Suche, ohne Gruppen; bei vielen Einträgen sehr lang | Pillen + Plus → Auswahlliste (mehrfach) mit allen vier Abschnitten |
-  | Geofence, überwachte Ziele (`GeofenceSection`) | nur Ziele | lange Liste zum Abhaken im Formular, ohne Suche und Gruppen | Pillen + Plus → Auswahlliste (mehrfach). Fahnder, Fahrzeuge und Tracker erst, wenn der Server sie prüft (`checkGeofences` wertet nur Ziele aus) |
-  | Einsteigen (`BoardingSheet`) | Zielfahrzeug, Objekt, ÖPNV-Fahrzeug | Liste mit Suche und Gruppen (Vorbild) | Auswahlliste (einfach) |
-  | Beziehungen (`RelationsSection.picker`) | anderes Ziel | Suche, Abschnitte nach Art, ohne Gruppen; dazu „Neu anlegen“ | Auswahlliste (einfach), „Neu anlegen“ als eigener Abschnitt behalten |
-  | Tracker für ein Ziel | Tracker | **drei Varianten:** eigenes Blatt mit letzter Position (`TrackerChoiceSheet`), Aufklappwahl im Ziel-Editor unter „Standort“ (`TargetEditor`), Aufklappwahl im Fahrzeug-Editor (`ForcesScreens`) | eine Variante: das Blatt mit letzter Position (zeigt, ob der Tracker lebt), überall |
-  | Gruppe eines Ziels | Ziele-Gruppe | Aufklappwahl im Ziel-Editor ohne „Neue Gruppe“; in der Mehrfachauswahl Menü mit „Neue Gruppe …“ | beide mit „Neue Gruppe …“ |
-  | Eigenes Fahrzeug (`MobilitySheet`) | Einsatzfahrzeug | Liste mit Suche | bleibt; Zeilen optisch wie in der Auswahlliste |
-
-  Bewusst verschieden und so lassen: Ebenen-Auswahl (kurze feste Liste), Zeitraum im Verlauf, Pillen für feste kleine
-  Mengen (Verkehrsmittel, ÖPNV-Ebenen).
+- **Geofence für Fahnder, Einsatzfahrzeuge und Tracker:** Die gemeinsame Auswahlliste ist umgesetzt (siehe CHANGELOG,
+  „Noch nicht veröffentlicht“); der Geofence bietet aber nur Ziele an, weil der Server (`checkGeofences`) nur Ziele
+  auswertet. Server erweitern (Einträge wie `SpurRef` mit Art und ID), dann in der Auswahl die Abschnitte Fahnder,
+  Einsatzfahrzeuge und Tracker freischalten.
+- **Später denkbar:** ganze Ziele-Gruppe überwachen, auch für künftige Mitglieder (Gruppen-ID im Geofence).
 - **Einsteigen-Vorschlag mit Fahrzeugabgleich:** Das passende Fahrzeug erkennen (Tracker oder Insasse eines aktiven
   Fahrzeugs bzw. ÖPNV-Fahrzeug in der Nähe, das sich mitbewegt) und direkt vorschlagen.
 - **Bedienelemente reagieren manchmal erst beim zweiten oder dritten Antippen** (gemeldet 10.12., öfter, Umstände noch

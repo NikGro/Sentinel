@@ -1,5 +1,18 @@
 # Änderungen
 
+## Noch nicht veröffentlicht
+
+- Gemeinsame Auswahlliste überall, wo Ziele, Fahnder, Fahrzeuge oder Tracker gewählt werden: Suchfeld, Ziele-Gruppen als
+  Zeilen mit Untermenü wie im Ziele-Tab, weitere Bereiche (Fahnder, Einsatzfahrzeuge, Tracker) als eigene Zeilen;
+  einfach (Antippen wählt) oder mehrfach (Häkchen, „Alle wählen“, „Fertig“).
+- Standortverlauf: Das Plus öffnet die Auswahlliste statt eines langen Aufklappmenüs.
+- Geofence: überwachte Ziele als Pillen mit Plus (umbrechend) statt langer Abhakliste.
+- Beziehungen: vorhandenes Ziel über die Auswahlliste (mit Gruppen) wählen, „Neu anlegen“ bleibt.
+- Tracker wählen überall gleich (Ziel unter „Unterwegs“, Ziel-Editor, Fahrzeug-Editor): mit letzter Position.
+- Ziel-Editor: Gruppe mit „Neue Gruppe …“ wie in der Zielliste.
+- Fahrzeugwahl der Kräfte mit denselben Zeilen wie die Auswahlliste.
+- „Verlassen“ (Gebäude) bzw. „Aussteigen“: nur Text, rote Kapsel, kräftig roter Text (kein blaues Symbol mehr).
+
 ## 0.44.0
 
 - Live-Aktivität: „Verlassen“ steht vertikal mittig neben Kopf- und Einsatzzeile.

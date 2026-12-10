@@ -97,7 +97,7 @@ struct TargetMovementSection: View {
                 }
                 // Eingestiegen: gut sichtbarer Knopf zum Aussteigen (wie bei den Insassen des Fahrzeugs bzw. Gebäudes).
                 if let art = target.bindung?.art, art != .fuss {
-                    Button(art == .objekt ? "Gebäude verlassen" : "Aussteigen", systemImage: "figure.walk.departure") {
+                    Button(art == .objekt ? "Verlassen" : "Aussteigen") {
                         mobility.wrappedValue = .fuss
                     }
                     .modifier(GetOutButtonStyle())
@@ -122,7 +122,7 @@ struct TargetMovementSection: View {
                         Spacer()
                         // Hinführen geht zum Fahrzeug selbst; hier stattdessen aussteigen lassen (auf der Karte ist die
                         // Person im Fahrzeug nicht einzeln antippbar).
-                        Button(target.art == .objekt ? "Verlassen" : "Aussteigen", systemImage: "figure.walk.departure") {
+                        Button(target.art == .objekt ? "Verlassen" : "Aussteigen") {
                             getOut(passenger)
                         }
                         .modifier(GetOutButtonStyle())
@@ -233,70 +233,16 @@ private struct SourceButton: View {
     }
 }
 
-/// Tracker für ein Ziel wählen.
-private struct TrackerChoiceSheet: View {
-    let selected: String?
-    let pick: (String?) -> Void
-
-    @Environment(LageStore.self) private var lage
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    if lage.trackers.isEmpty {
-                        Text("Noch kein Tracker angelegt. Tracker werden unter Mehr, GPS-Tracker angelegt.")
-                            .foregroundStyle(.secondary)
-                    }
-                    ForEach(lage.trackers.values.sorted { $0.data.name < $1.data.name }) { tracker in
-                        Button {
-                            pick(tracker.id)
-                            dismiss()
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(tracker.data.name).font(.headline)
-                                    Text(lage.trackerPositions[tracker.id].map { "Letzte Position \(Format.ago($0.date))" } ?? "Noch keine Position")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                if selected == tracker.id {
-                                    Image(systemName: "checkmark").foregroundStyle(.tint)
-                                }
-                            }
-                        }
-                        .tint(.primary)
-                    }
-                }
-                if selected != nil {
-                    Section {
-                        Button("Tracker lösen", role: .destructive) {
-                            pick(nil)
-                            dismiss()
-                        }
-                    }
-                }
-            }
-            .navigationTitle("Tracker wählen")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark", role: .close) { dismiss() } }
-            }
-        }
-        .presentationDetents([.medium, .large])
-    }
-}
-
-
-/// „Aussteigen“ überall gleich: rote, umrandete Kapsel mit Symbol und Text.
+/// „Aussteigen“ bzw. „Verlassen“ überall gleich: rote Kapsel, nur Text.
 struct GetOutButtonStyle: ViewModifier {
     func body(content: Content) -> some View {
+        // Nur Text, ohne Symbol: In Listen färbte das System das Symbol blau. Rote Fläche, Text in kräftigem Rot.
         content
             .font(.subheadline.weight(.semibold))
+            .labelStyle(.titleOnly)
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
             .tint(.red)
+            .foregroundStyle(.red)
     }
 }

@@ -265,6 +265,7 @@ struct VehicleEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var vehicle: Vehicle
     @State private var showsDelete = false
+    @State private var choosingTracker = false
     /// Im Einsatz dieser Instanz (je Instanz, nicht am Fahrzeug gespeichert).
     @State private var inUse = true
 
@@ -301,10 +302,18 @@ struct VehicleEditor: View {
 
                 Section {
                     Toggle("Im heutigen Einsatz", isOn: $inUse)
-                    Picker("GPS-Tracker", selection: $vehicle.trackerId) {
-                        Text("Keiner").tag(String?.none)
-                        ForEach(lage.trackers.values.sorted { $0.data.name < $1.data.name }) { tracker in
-                            Text("\(tracker.data.name) (\(tracker.data.providerTitle))").tag(String?.some(tracker.id))
+                    // Dieselbe Tracker-Auswahl wie bei den Zielen (mit letzter Position).
+                    Button {
+                        choosingTracker = true
+                    } label: {
+                        HStack {
+                            Text("GPS-Tracker").foregroundStyle(.primary)
+                            Spacer()
+                            Text(vehicle.trackerId.flatMap { lage.trackers[$0]?.data.name } ?? "Keiner")
+                                .foregroundStyle(.secondary)
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.tertiary)
                         }
                     }
                 } footer: {
@@ -330,6 +339,9 @@ struct VehicleEditor: View {
                     Button("Sichern", systemImage: "checkmark", role: .confirm, action: save)
                         .disabled(!callsignValid)
                 }
+            }
+            .sheet(isPresented: $choosingTracker) {
+                TrackerChoiceSheet(selected: vehicle.trackerId) { vehicle.trackerId = $0 }
             }
             .alert("Fahrzeug für alle löschen?", isPresented: $showsDelete) {
                 Button("Abbrechen", role: .cancel) {}
