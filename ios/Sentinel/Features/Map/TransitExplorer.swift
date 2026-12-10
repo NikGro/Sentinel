@@ -118,18 +118,16 @@ struct TransitExplorer: View {
                     .padding(.trailing, Theme.barInset)
                     .padding(.top, Theme.barSpacing)
                 }
-            .safeAreaInset(edge: .top, spacing: 0) { searchBar }
-            .safeAreaInset(edge: .bottom, spacing: 0) { bottomCard }
-            .navigationTitle(isBoarding ? "Fahrzeug wählen" : "ÖPNV-Karte")
-            .navigationBarTitleDisplayMode(.inline)
-            // Keine halbdurchsichtige Leiste hinter den Knöpfen oben: Die Karte reicht bis an den Rand.
-            .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
-            .scrollEdgeEffectHidden(true, for: .top)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Schließen", systemImage: "xmark") { dismiss() }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                VStack(spacing: 0) {
+                    header
+                    searchBar
                 }
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) { bottomCard }
+            // Ohne Navigationsleiste: Deren Milchglas-Streifen ließ sich über der Karte nicht abschalten. Kopf mit
+            // Schließen und Titel stattdessen frei als Glas über der Karte, die bis an den Rand reicht.
+            .toolbar(.hidden, for: .navigationBar)
             // Fahrzeuge alle 20 Sekunden neu laden (Echtzeit), Positionen fünfmal je Sekunde weiterrechnen.
             .task(id: region.map { "\($0.center.latitude.rounded(to: 3))|\($0.center.longitude.rounded(to: 3))|\($0.span.latitudeDelta.rounded(to: 3))" }) {
                 while !Task.isCancelled {
@@ -251,6 +249,30 @@ struct TransitExplorer: View {
     }
 
     // MARK: Suche
+
+    /// Kopf wie eine Navigationsleiste, aber ohne Hintergrund: Schließen links, Titel mittig auf Glas.
+    private var header: some View {
+        ZStack {
+            Text(isBoarding ? "Fahrzeug wählen" : "ÖPNV-Karte")
+                .font(.headline)
+                .lineLimit(1)
+                .padding(.horizontal, 16)
+                .frame(height: 36)
+                .glassEffect(.regular, in: .capsule)
+                .accessibilityAddTraits(.isHeader)
+            HStack {
+                Button("Schließen", systemImage: "xmark") { dismiss() }
+                    .labelStyle(.iconOnly)
+                    .font(.system(size: 17, weight: .semibold))
+                    .buttonStyle(.plain)
+                    .frame(width: Theme.roundButton, height: Theme.roundButton)
+                    .glassEffect(.regular.interactive(), in: .circle)
+                Spacer()
+            }
+        }
+        .padding(.horizontal, Theme.barInset)
+        .padding(.top, 4)
+    }
 
     private var searchBar: some View {
         VStack(spacing: 6) {
