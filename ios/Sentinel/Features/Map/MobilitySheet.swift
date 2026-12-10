@@ -72,7 +72,7 @@ struct MobilitySheet: View {
     }
 
     @ViewBuilder private var vehicleSection: some View {
-        if lage.activeVehicles.count > 3 {
+        if !lage.activeVehicles.isEmpty {
             ChoiceSearchField(prompt: "Funkrufname oder Kennzeichen suchen", text: $vehicleQuery)
         }
         Section {

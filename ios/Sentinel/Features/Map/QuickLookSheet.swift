@@ -9,8 +9,9 @@ struct QuickLookSheet: View {
     let moveObject: (String) -> Void
     /// Angetippte Stelle eines Standortverlaufs (Werte dort).
     var trackPoint: TrackPoint?
-    /// Niedrige Stufe (schwebende Glaskarte): Kopfzeile ohne eigenen Hintergrund, reines Glas.
-    var isLow = false
+    /// Niedrige und halbe Stufe (schwebende Glaskarte): Kopfzeile ohne eigenen Hintergrund, reines Glas. Erst ganz
+    /// aufgezogen bekommt die Kopfzeile ihren Hintergrund.
+    var isFloating = false
 
     @Environment(AppModel.self) private var model
     @Environment(LageStore.self) private var lage
@@ -34,9 +35,9 @@ struct QuickLookSheet: View {
             .environment(\.quickLookActions, actions)
             // Kein großer Leerraum zwischen Kopfzeile und Inhalt.
             .contentMargins(.top, 6, for: .scrollContent)
-            // In der niedrigen Stufe reines Liquid Glass: auch die dunkle Kante des Systems (Scroll-Rand) weglassen;
+            // Unterhalb der vollen Höhe reines Liquid Glass: auch die dunkle Kante des Systems (Scroll-Rand) weglassen;
             // sie erscheint erst, wenn das Fenster hochgezogen ist und Inhalt unter der Kopfzeile durchläuft.
-            .scrollEdgeEffectHidden(isLow, for: .top)
+            .scrollEdgeEffectHidden(isFloating, for: .top)
             // Variante 2: Kopfzeile mit kleinen runden Knöpfen statt Navigationsleiste; so bleibt die Karte in der
             // niedrigen Höhe fast frei und die wichtigsten Angaben stehen trotzdem oben.
             .toolbar(.hidden, for: .navigationBar)
@@ -48,7 +49,7 @@ struct QuickLookSheet: View {
                     subtitle: header.subtitle,
                     navigate: navigation.map { target in { model.navigate(to: target); dismiss() } },
                     actions: actions,
-                    showsBackground: !isLow,
+                    showsBackground: !isFloating,
                     close: { dismiss() }
                 )
             }

@@ -130,7 +130,7 @@ struct MapScreen: View {
             }, moveObject: { objectId in
                 self.selection = nil
                 tapMode = .moving(objectId: objectId)
-            }, trackPoint: selectedTrackPoint, isLow: quickLookDetent == QuickLookHeight.low)
+            }, trackPoint: selectedTrackPoint, isFloating: quickLookDetent != .large)
             .presentationDetents([QuickLookHeight.low, .medium, .large], selection: $quickLookDetent)
             .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         }

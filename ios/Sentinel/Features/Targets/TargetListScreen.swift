@@ -263,26 +263,36 @@ private struct TargetGroupRow: View {
         let count = lage.targets.values.filter { $0.data.gruppeId == group.id }.count
         HStack(spacing: 12) {
             NavigationLink(value: TargetGroupRoute(id: group.id)) {
-                HStack(spacing: 12) {
-                    Image(systemName: group.data.symbol)
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
-                        .background(Color(hex: group.data.farbe), in: .rect(cornerRadius: 10))
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(group.data.name)
-                            .font(.headline)
-                        Text(count == 1 ? "1 Ziel" : "\(count) Ziele")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
+                TargetGroupLabel(group: group.data, subtitle: count == 1 ? "1 Ziel" : "\(count) Ziele")
             }
             Toggle("Gruppe auf der Karte", isOn: Binding(get: { lage.isGroupShown(group.id) }, set: { lage.setGroupShown(group.id, $0) }))
                 .labelsHidden()
                 .accessibilityLabel("Gruppe \(group.data.name) auf der Karte")
         }
         .opacity(lage.isGroupShown(group.id) ? 1 : 0.6)
+    }
+}
+
+/// Gruppe als Zeile: Symbol in ihrer Farbe, Name, darunter Anzahl. Im Ziele-Tab und in der Einsteigen-Auswahl gleich.
+struct TargetGroupLabel: View {
+    let group: TargetGroup
+    let subtitle: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: group.symbol)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(width: 44, height: 44)
+                .background(Color(hex: group.farbe), in: .rect(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(group.name)
+                    .font(.headline)
+                Text(subtitle)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 }
 

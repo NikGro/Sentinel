@@ -8,8 +8,8 @@ struct BoardingCandidate: Identifiable {
     /// ÖPNV: Linienschild statt Text.
     var badge: NearbyStop.Line?
     var distance: Double?
-    /// Gruppe des Ziels (Abschnitt in der Liste); `nil` ohne Gruppe.
-    var group: String?
+    /// Gruppe des Ziels (eigene Unterliste wie im Ziele-Tab); `nil` ohne Gruppe.
+    var groupId: String?
     /// Weitere Suchbegriffe (Kennzeichen, Bezeichnung, Anschrift).
     var searchTerms: [String] = []
 
@@ -37,6 +37,11 @@ struct ChoiceSearchField: View {
     }
 }
 
+/// Unterliste einer Gruppe in der Einsteigen-Auswahl.
+private struct BoardingGroupRoute: Hashable {
+    let id: String
+}
+
 /// Einsteigen einer Zielperson: aufgebaut wie die Fahrzeugwahl der Kräfte (Fortbewegung), damit beides gleich aussieht.
 struct BoardingSheet: View {
     let art: TargetBinding.Art
@@ -49,19 +54,26 @@ struct BoardingSheet: View {
     var createNew: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(LageStore.self) private var lage
     @State private var query = ""
 
     private var filtered: [BoardingCandidate] { candidates.filter { $0.matches(query) } }
 
-    /// Abschnitte nach Gruppen (ohne Gruppe zuletzt); ÖPNV und Treffer einer Suche ohne Gruppen.
-    private var sections: [(title: String, items: [BoardingCandidate])] {
-        let items = filtered
-        guard art != .oepnv, query.isEmpty, items.contains(where: { $0.group != nil }) else { return [(listTitle, items)] }
-        let names = Array(Set(items.compactMap(\.group))).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-        var result = names.map { name in (title: name, items: items.filter { $0.group == name }) }
-        let loose = items.filter { $0.group == nil }
-        if !loose.isEmpty { result.append((title: "Ohne Gruppe", items: loose)) }
-        return result
+    /// Gruppen wie im Ziele-Tab: erst nur die Gruppen, Antippen öffnet ihre Mitglieder. Nicht beim ÖPNV und nicht
+    /// während einer Suche (dann alle Treffer flach).
+    private var showsGroups: Bool {
+        art != .oepnv && query.isEmpty && candidates.contains { $0.groupId != nil }
+    }
+
+    /// Gruppen mit mindestens einem Kandidaten, in der Reihenfolge des Ziele-Tabs.
+    private var groups: [Versioned<TargetGroup>] {
+        let ids = Set(candidates.compactMap(\.groupId))
+        return lage.sortedTargetGroups.filter { ids.contains($0.id) }
+    }
+
+    /// Ohne (noch vorhandene) Gruppe: direkt in der Liste.
+    private var ungrouped: [BoardingCandidate] {
+        candidates.filter { candidate in candidate.groupId.map { lage.targetGroups[$0] == nil } ?? true }
     }
 
     private var title: String {
@@ -91,7 +103,7 @@ struct BoardingSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                if candidates.count > 3 {
+                if !candidates.isEmpty {
                     ChoiceSearchField(prompt: art == .oepnv ? "Linie oder Richtung suchen" : "Name, Kennzeichen, Anschrift suchen", text: $query)
                 }
                 if candidates.isEmpty || filtered.isEmpty {
@@ -100,16 +112,29 @@ struct BoardingSheet: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                ForEach(sections, id: \.title) { section in
-                    if !section.items.isEmpty {
-                        Section(section.title) {
-                            ForEach(section.items) { candidate in
-                                choice(candidate.title, subtitle: candidate.subtitle, badge: candidate.badge, distance: candidate.distance, isSelected: selected == candidate.id) {
-                                    pick(candidate.id)
+                if showsGroups {
+                    Section {
+                        ForEach(groups) { group in
+                            let members = candidates.filter { $0.groupId == group.id }
+                            NavigationLink(value: BoardingGroupRoute(id: group.id)) {
+                                HStack {
+                                    TargetGroupLabel(group: group.data, subtitle: countText(members.count))
+                                    Spacer()
+                                    if members.contains(where: { $0.id == selected }) {
+                                        Image(systemName: "checkmark")
+                                            .foregroundStyle(.tint)
+                                    }
                                 }
                             }
                         }
+                    } header: {
+                        Label("Gruppen", systemImage: "folder")
                     }
+                    if !ungrouped.isEmpty {
+                        Section(listTitle) { rows(ungrouped) }
+                    }
+                } else if !filtered.isEmpty {
+                    Section(listTitle) { rows(filtered) }
                 }
                 if art == .fahrzeug || createNew != nil {
                     Section {
@@ -135,8 +160,30 @@ struct BoardingSheet: View {
                     Button("Schließen", systemImage: "xmark", role: .close) { dismiss() }
                 }
             }
+            .navigationDestination(for: BoardingGroupRoute.self) { route in
+                List {
+                    Section { rows(candidates.filter { $0.groupId == route.id }) }
+                }
+                .navigationTitle(lage.targetGroups[route.id]?.data.name ?? "Gruppe")
+                .navigationBarTitleDisplayMode(.inline)
+            }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    private func rows(_ items: [BoardingCandidate]) -> some View {
+        ForEach(items) { candidate in
+            choice(candidate.title, subtitle: candidate.subtitle, badge: candidate.badge, distance: candidate.distance, isSelected: selected == candidate.id) {
+                pick(candidate.id)
+            }
+        }
+    }
+
+    private func countText(_ count: Int) -> String {
+        switch art {
+        case .objekt: count == 1 ? "1 Gebäude" : "\(count) Gebäude"
+        default: count == 1 ? "1 Fahrzeug" : "\(count) Fahrzeuge"
+        }
     }
 
     /// Eine Zeile wie in der Fahrzeugwahl der Kräfte: Name groß, darunter Zusatz, rechts Entfernung und Haken.
@@ -199,7 +246,7 @@ extension LageStore {
                     title: other.data.displayName,
                     subtitle: inside.isEmpty ? (other.data.kennzeichen.isEmpty ? other.data.art.title : other.data.kennzeichen) : "Darin: \(inside.joined(separator: ", "))",
                     badge: nil,
-                    group: other.data.gruppeId.flatMap { targetGroups[$0]?.data.name },
+                    groupId: other.data.gruppeId,
                     searchTerms: [other.data.kennzeichen, other.data.bezeichnung, other.data.anschrift]
                 ), position(ofTarget: other)?.point)
             }
