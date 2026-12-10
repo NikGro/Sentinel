@@ -12,6 +12,11 @@
 
 ## Grundsätze
 
+- **Nur iOS, Apple Karten.** Entschieden am 10.12.: Android wird nicht weiterverfolgt (der Neubau samt Android liegt
+  nur im Zweig `archiv/neubau-0.51`). Die Karte bleibt Apple Karten (MapKit). Wo MapKit etwas nicht direkt kann, ist
+  die Behelfslösung gewollt. Ziel ist, diese Lösungen so sauber wie möglich zu bauen: gekapselt, getestet und
+  dokumentiert. Ein Wechsel auf eine andere Kartenbibliothek ist kein Ziel (siehe „Bewusste Umwege“).
+
 - **Der Server ist die einzige Quelle der Wahrheit.** Clients schicken Änderungswünsche, der Server prüft sie gegen
   das Schema (`server/src/schemas.ts`), speichert und verteilt das Ergebnis an alle. Auch der Absender übernimmt
   erst die Antwort des Servers.

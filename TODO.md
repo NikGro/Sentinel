@@ -58,6 +58,13 @@ statt jede Änderung sofort einzubauen. Erledigtes wandert mit Version ins CHANG
   `@ScaledMetric`) wie geplant.
 - **Einsteigen-Vorschlag mit Fahrzeugabgleich:** Das passende Fahrzeug erkennen (Tracker oder Insasse eines aktiven
   Fahrzeugs bzw. ÖPNV-Fahrzeug in der Nähe, das sich mitbewegt) und direkt vorschlagen.
+- **Behelfslösungen rund um Apple Karten sauber aufbauen** (Entscheidung 10.12.: bei Apple Karten bleiben, kein
+  Android). Je Umweg aus „Bewusste Umwege“ (`docs/ARCHITEKTUR.md`) eine klar abgegrenzte Einheit mit eigener
+  Schnittstelle und Tests, statt verstreut in Ansichten:
+  - `MapEngine` in Kamera, Gesten und Pfeil-Versatz teilen,
+  - Apple-Route-als-Vorgabe (`TrafficGuide`, `isPlausible`) als eigenes, getestetes Modul,
+  - Routenlinie aus Lot und Vorlauf zusammen mit `RouteProjection`,
+  - Meidepunkte (Sperrungen, Parallel) im Server an einer Stelle.
 - **Code-Review, zweiter Teil:**
   - große Dateien aufteilen (`MapEngine`, `HistoryMode`, `AdminScreens`, `LageStore`),
   - Regeln nach `Core/Domain`,
