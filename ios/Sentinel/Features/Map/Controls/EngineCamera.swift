@@ -124,6 +124,8 @@ struct PuckLift {
 
     /// Kameramitte für den eigenen Punkt `own`.
     func cameraCenter(for own: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
+        // Ohne Verschiebung genau der eigene Punkt (die Umrechnung über MKMapPoint ist nicht verlustfrei).
+        guard shift != .zero else { return own }
         let p = MKMapPoint(own)
         return MKMapPoint(x: p.x + shift.x, y: p.y + shift.y).coordinate
     }
