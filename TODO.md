@@ -65,6 +65,24 @@ statt jede Änderung sofort einzubauen. Erledigtes wandert mit Version ins CHANG
   - Apple-Route-als-Vorgabe (`TrafficGuide`, `isPlausible`) als eigenes, getestetes Modul,
   - Routenlinie aus Lot und Vorlauf zusammen mit `RouteProjection`,
   - Meidepunkte (Sperrungen, Parallel) im Server an einer Stelle.
+- **Bedienelemente reagieren manchmal erst beim zweiten oder dritten Antippen** (gemeldet 10.12., öfter, Umstände noch
+  unklar):
+  - **Beim nächsten Auftreten notieren:** welche Ansicht und welches Element; ob gerade navigiert wurde, ÖPNV-Fahrzeuge
+    sichtbar waren oder die Karte sich bewegte; ob das Element gar nicht reagiert oder nur verzögert.
+  - **Verdächtige im Code:**
+    1. Ausgelastete Hauptschleife: Die Karte baut bei jeder Standort- und Kameraänderung viel neu, und die
+       ÖPNV-Fahrzeuge laufen mit 30 Hz. Ein Tipp kommt dann verspätet an oder geht verloren. Deckt sich mit dem
+       Performance-Punkt.
+    2. Eigene Gesten der `MapEngine` auf der Karte (Schwenken, Zoomen, Schnellzoom per Doppeltipp-Halten,
+       Zwei-Finger-Tipp) konkurrieren mit Tipps auf Symbolen und Knöpfen direkt über der Karte.
+    3. Gläserne Knöpfe mit `.glassEffect(.interactive())` über einem `Button`: Glas und Knopf nehmen den Tipp beide
+       an.
+    4. Gewollt, aber verwechselbar: „A übernehmen“ braucht absichtlich zwei Drücke.
+  - **Vorgehen:**
+    - Entwickler-Schalter, der Tipps mit Ziel und Zeitpunkt in die vorhandene Messdatei schreibt.
+    - Im Rundgang-Test gezielt schnell hintereinander tippen, während die Karte sich bewegt.
+    - Hängt es an Verdacht 1, hilft die Performance-Arbeit; bei 2 und 3 die Gesten bzw. Knöpfe vereinheitlichen (ein
+      gemeinsamer Kartenknopf-Baustein).
 - **Code-Review, zweiter Teil:**
   - große Dateien aufteilen (`MapEngine`, `HistoryMode`, `AdminScreens`, `LageStore`),
   - Regeln nach `Core/Domain`,
