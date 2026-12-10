@@ -1,5 +1,23 @@
 # Änderungen
 
+## 0.44.0
+
+- Kurzübersicht (Kräfte, Fahrzeuge, Ziele, Markierungen): auch in halber Höhe reines Glas ohne grauen Hintergrund
+  hinter der Kopfzeile; erst ganz aufgezogen bekommt sie ihren Hintergrund.
+- Fahrzeugwahl der Kräfte und Einsteigen der Zielpersonen: Suchfeld immer da, nicht erst ab vier Einträgen.
+- Einsteigen einer Zielperson: Gruppen wie im Ziele-Tab (Gruppe antippen öffnet ihre Fahrzeuge bzw. Gebäude), ohne
+  Gruppe direkt darunter; ein Haken zeigt, in welcher Gruppe das gewählte steckt. Die Suche findet über alle Gruppen.
+- Architektur (bei Apple Karten bleiben, Umwege sauber kapseln): Kartensteuerung in Kern, Gesten, UIKit-Anbindung,
+  Kamera-Rechnung und Pfeil-Versatz geteilt; Apples Verkehrsvorgabe mit eigener Prüfregel, Routen-Auswertung und Lage
+  auf der Route als eigene, getestete Einheiten (`Core/Navigation`); Meidepunkte im Server an einer Stelle
+  (`reach/avoid.ts`). Übersicht in `docs/ARCHITEKTUR.md`, „Bewusste Umwege“.
+- Performance: Tempo, Tempolimit und die eigene Spur hängen nicht mehr am ganzen Kartenbildschirm, der dadurch nicht
+  mehr bei jedem GPS-Punkt neu aufgebaut wird; auseinandergerückte Symbole lesen die Kartendrehung nur noch bei Bedarf
+  und in 5°-Stufen (vorher Neuaufbau bei jedem Grad beim Fahren in Blickrichtung).
+- Fehlersuche „Knöpfe reagieren erst beim zweiten Tippen“: Mit „Kamera-Messdaten senden“ (Mehr › Entwickler) schreibt
+  die App jedes Antippen mit getroffenem Element, Verzögerung und abgebrochenen Berührungen mit, dazu jedes Hängen der
+  Hauptschleife über 150 ms.
+
 ## 0.43.0
 
 Neustart auf dem bewährten Stand 0.41 (nur iOS). Der Neubau 0.50/0.51 ist im Zweig `archiv/neubau-0.51` gesichert.

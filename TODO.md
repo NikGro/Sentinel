@@ -5,6 +5,14 @@ statt jede Änderung sofort einzubauen. Erledigtes wandert mit Version ins CHANG
 
 ## Geplant
 
+### 0.44: erledigt
+
+- Glas-Kopfzeile der Kurzübersicht auch in halber Höhe, Suchfeld in allen Fahrzeugwahlen, Gruppen beim Einsteigen wie im
+  Ziele-Tab.
+- Behelfslösungen rund um Apple Karten gekapselt und getestet (Kartensteuerung geteilt, `PuckLift`, `TrafficGuide.accepts`,
+  `OSRMRoute`, `RouteProjection.remaining`, Server `reach/avoid.ts`), siehe `docs/ARCHITEKTUR.md`.
+- Performance: Kartenbildschirm hängt nicht mehr an jedem GPS-Punkt und jedem Grad Drehung; Tipp-Protokoll.
+
 ### 0.43 (Neustart auf 0.41, nur iOS): erledigt
 
 - Repository auf 0.41 zurückgesetzt. Der Neubau liegt im Zweig `archiv/neubau-0.51`. Die Pipeline veröffentlicht nur
@@ -58,13 +66,6 @@ statt jede Änderung sofort einzubauen. Erledigtes wandert mit Version ins CHANG
   `@ScaledMetric`) wie geplant.
 - **Einsteigen-Vorschlag mit Fahrzeugabgleich:** Das passende Fahrzeug erkennen (Tracker oder Insasse eines aktiven
   Fahrzeugs bzw. ÖPNV-Fahrzeug in der Nähe, das sich mitbewegt) und direkt vorschlagen.
-- **Behelfslösungen rund um Apple Karten sauber aufbauen** (Entscheidung 10.12.: bei Apple Karten bleiben, kein
-  Android). Je Umweg aus „Bewusste Umwege“ (`docs/ARCHITEKTUR.md`) eine klar abgegrenzte Einheit mit eigener
-  Schnittstelle und Tests, statt verstreut in Ansichten:
-  - `MapEngine` in Kamera, Gesten und Pfeil-Versatz teilen,
-  - Apple-Route-als-Vorgabe (`TrafficGuide`, `isPlausible`) als eigenes, getestetes Modul,
-  - Routenlinie aus Lot und Vorlauf zusammen mit `RouteProjection`,
-  - Meidepunkte (Sperrungen, Parallel) im Server an einer Stelle.
 - **Bedienelemente reagieren manchmal erst beim zweiten oder dritten Antippen** (gemeldet 10.12., öfter, Umstände noch
   unklar):
   - **Beim nächsten Auftreten notieren:** welche Ansicht und welches Element; ob gerade navigiert wurde, ÖPNV-Fahrzeuge
@@ -79,12 +80,16 @@ statt jede Änderung sofort einzubauen. Erledigtes wandert mit Version ins CHANG
        an.
     4. Gewollt, aber verwechselbar: „A übernehmen“ braucht absichtlich zwei Drücke.
   - **Vorgehen:**
-    - Entwickler-Schalter, der Tipps mit Ziel und Zeitpunkt in die vorhandene Messdatei schreibt.
+    - Erledigt (0.44): Mit „Kamera-Messdaten senden“ schreibt die App jedes Antippen mit getroffenem Element,
+      Verzug und abgebrochenen Berührungen mit, dazu Hänger der Hauptschleife über 150 ms
+      (`diagnose/kamera-<Gerät>.jsonl` auf dem Server). Nächster Schritt: Schalter einschalten, beim nächsten
+      Auftreten die Uhrzeit merken, Protokoll auswerten.
+    - Erledigt (0.44): Der Kartenbildschirm baut nicht mehr bei jedem GPS-Punkt und jedem Grad Drehung neu (Verdacht 1).
     - Im Rundgang-Test gezielt schnell hintereinander tippen, während die Karte sich bewegt.
     - Hängt es an Verdacht 1, hilft die Performance-Arbeit; bei 2 und 3 die Gesten bzw. Knöpfe vereinheitlichen (ein
       gemeinsamer Kartenknopf-Baustein).
 - **Code-Review, zweiter Teil:**
-  - große Dateien aufteilen (`MapEngine`, `HistoryMode`, `AdminScreens`, `LageStore`),
+  - große Dateien aufteilen (`HistoryMode`, `AdminScreens`, `LageStore`; `MapEngine` erledigt in 0.44),
   - Regeln nach `Core/Domain`,
   - Texte zentral,
   - gemeinsame Beispieldaten für Server- und App-Tests.

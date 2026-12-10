@@ -54,25 +54,29 @@ Server → Client: `snapshot`, `put`, `del`, `operation`, `pos`, `tpos`, `online
 | `Core/Domain` | Datenmodell, Funkrufname, Rückgängig-Verlauf (reine Logik, getestet) |
 | `Core/Networking` | HTTP-Zugriff, WebSocket mit Wiederaufbau, Protokoll |
 | `Core/Persistence` | Schlüsselbund, Geräteeinstellungen |
-| `Core/Services` | Lage (`LageStore`), Standort, Fotos, Routenführung, Fahndungsdaten, App-Sperre |
+| `Core/Navigation` | Routenführung (`RouteFollower`), Netzwerkschicht des Navigationskerns, Apples Verkehrsvorgabe, Lage auf der Route |
+| `Core/Services` | Lage (`LageStore`), Standort, Fotos, Fahndungsdaten, App-Sperre |
 | `Features/` | Ansichten je Bereich: Karte, Ziele, Team, Chat, Lageübersicht, Einstellungen |
 | `Shared/` | Wiederverwendete Bausteine und Gestaltung |
 
 Die Ansichten lesen ausschließlich aus beobachtbaren Diensten (`@Observable`) und rufen deren Methoden auf.
 Navigation: fünf Tabs (Lage, Ziele, Team, Chat, Mehr), darüber die Lageleiste als Tab-Zubehör.
 
-## Bewusste Umwege (Prüfung 0.43)
+## Bewusste Umwege (Prüfung 0.43, gekapselt 0.44)
 
 Stellen, an denen SENTINEL nicht den direkten Weg geht, mit Entscheidung. „Behalten“ heißt: Es gibt heute keinen
-direkten Weg, der dasselbe leistet.
+direkten Weg, der dasselbe leistet. Seit 0.44 steckt jeder Umweg in einer eigenen Einheit mit klarer Schnittstelle;
+die reine Rechnung darin ist ohne Karte und Netz getestet (`MapWorkaroundTests`, `RouteProjectionTests`,
+`server/test/avoid.test.ts`).
 
-| Stelle | Entscheidung | Begründung |
-| --- | --- | --- |
-| Apples Route als Durchfahrtspunkte für Valhalla (Staus ohne Sonderrechte) | Behalten | MapKit liefert Verkehr nur als Route, nicht je Abschnitt. Die Prüfung `isPlausible` verwirft schlechte Ergebnisse. Seit 0.43 zeigt die Karte Staus zusätzlich aus TomTom an. |
-| Eigene Kartensteuerung (`MapEngine`) mit eigenen Gesten, versetzte Kameramitte | Behalten | Sie trägt die weiche Fahrt und den hohen Pfeil. Die MapKit-Bedienung kann beides nicht. Aufteilen der Datei folgt im Code-Review. |
-| Routenlinie aus Lot und Vorlauf statt aus dem Fortschritt des Navigationskerns | Behalten | Der Kern meldet den Fortschritt zu selten für eine Linie, die unter dem Pfeil beginnt. |
-| Sperrungen als Meidepunkte statt Flächen | Behalten | Valhalla nimmt Flächen nur begrenzt an. Die Punkte liegen alle 80 m mit Fahrtrichtung. |
-| Parallel-Modus über Meidepunkte, Rückfall bei großem Umweg | Behalten | Es ist der einzige Weg, Valhalla eine Straße meiden zu lassen. |
-| Wenden-Variante als zusätzliche Route | Behalten | Sie ist nötig, solange Valhalla die Startrichtung hart gewichtet. |
-| Straße am eigenen Punkt: Server-Verzeichnis, Apples Umkehrsuche als Rückfall | Behalten | Die Umkehrsuche lag an Ecken daneben. Der Rückfall greift nur ohne Verzeichnis. |
-| Vorlauf/Kreuzungen: Apples Umkehrsuche für die Straße des Ziels | Behalten | Sie wird nur genutzt, wenn das Ziel keine Straße im Verzeichnis trifft. |
+| Stelle | Wo | Entscheidung | Begründung |
+| --- | --- | --- | --- |
+| Apples Route als Durchfahrtspunkte für Valhalla (Staus ohne Sonderrechte) | `Core/Navigation/TrafficGuide.swift` (`make`, `vias`, Prüfregel `accepts`), Antwort-Auswertung `OSRMRoute.swift`; Ablauf in `NaviRequestLoader` | Behalten | MapKit liefert Verkehr nur als Route, nicht je Abschnitt. `accepts` verwirft Schleifen und unnötige Umwege. Seit 0.43 zeigt die Karte Staus zusätzlich aus TomTom an. |
+| Eigene Kartensteuerung mit eigenen Gesten | `Features/Map/Controls/MapEngine.swift` (Befehle, Nachführen), `MapEngine+Gestures.swift`, `MapEngineHelper.swift` (UIKit), `EngineCamera.swift` (`CameraMath`) | Behalten | Sie trägt die weiche Fahrt beim Anheften. Mit SwiftUIs Kameraposition steuerten zwei Stellen dieselbe Kamera. |
+| Versetzte Kameramitte (Pfeil höher) | `PuckLift` in `EngineCamera.swift` | Behalten | MapKit kennt keinen Versatz der Kameramitte; der Versatz wird je Bild aus der Karte nachgemessen. |
+| Routenlinie aus Lot und Vorlauf statt aus dem Fortschritt des Navigationskerns | `RouteProjection.remaining` in `Core/Navigation/RouteProjection.swift`; gezeichnet von `LiveRouteLayer` | Behalten | Der Kern meldet den Fortschritt zu selten für eine Linie, die unter dem Pfeil beginnt. |
+| Sperrungen als Meidepunkte statt Flächen | `server/src/reach/avoid.ts` (Zusammenführen, Höchstzahl), Punkte je Quelle in `incidents.ts` und `closures.ts` | Behalten | Valhalla nimmt Flächen nur begrenzt an. Die Punkte liegen alle 80 m mit Fahrtrichtung. |
+| Parallel-Modus über Meidepunkte, Rückfall bei großem Umweg | `meidepunkteFuerNavigation` in `avoid.ts`, Rückfall in `RouteService.navigation` | Behalten | Es ist der einzige Weg, Valhalla eine Straße meiden zu lassen. |
+| Wenden-Variante als zusätzliche Route | `lockererStart` in `server/src/reach/route.ts` | Behalten | Sie ist nötig, solange Valhalla die Startrichtung hart gewichtet. |
+| Straße am eigenen Punkt: Server-Verzeichnis, Apples Umkehrsuche als Rückfall | `Core/Services/LocationContext.swift` | Behalten | Die Umkehrsuche lag an Ecken daneben. Der Rückfall greift nur ohne Verzeichnis. |
+| Vorlauf/Kreuzungen: Apples Umkehrsuche für die Straße des Ziels | `Core/Services/LeadPlanner.swift` | Behalten | Sie wird nur genutzt, wenn das Ziel keine Straße im Verzeichnis trifft. |
