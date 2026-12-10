@@ -35,18 +35,6 @@ final class RundgangTests: XCTestCase {
         add(attachment)
     }
 
-    /// Vorher/Nachher zur Abnahme: Fortbewegungs-Schalter neben „A übernehmen“ in heutiger und vorgeschlagener Größe.
-    func testGroesseFortbewegungsSchalter() {
-        for (name, extra) in [("90-schalter-vorher", [String]()), ("91-schalter-nachher", ["-schalterVorschlag"])] {
-            let app = launch(extra)
-            XCTAssertTrue(app.tabBars.buttons["Lage"].waitForExistence(timeout: 20), "Hauptansicht erscheint")
-            settle(app)
-            sleep(3)
-            capture(name)
-            app.terminate()
-        }
-    }
-
     func testKarteUndAlleBereiche() {
         let app = launch()
         XCTAssertTrue(app.tabBars.buttons["Lage"].waitForExistence(timeout: 20), "Hauptansicht erscheint")
@@ -176,4 +164,14 @@ final class RundgangTests: XCTestCase {
         capture("09-fortbewegung")
     }
 
+    /// Nachher zur Abnahme: Fortbewegungs-Schalter in vorgeschlagener Größe („Vorher“ ist `01-karte` des Rundgangs).
+    /// Läuft als letzter Test und mit nur einem Start: Mehrere Starts hintereinander ließen den Rundgang im Simulator
+    /// nicht mehr hochkommen.
+    func testZZSchalterVorschlag() {
+        let app = launch(["-schalterVorschlag"])
+        XCTAssertTrue(app.tabBars.buttons["Lage"].waitForExistence(timeout: 20), "Hauptansicht erscheint")
+        settle(app)
+        sleep(3)
+        capture("91-schalter-nachher")
+    }
 }
