@@ -55,3 +55,19 @@ Server → Client: `snapshot`, `put`, `del`, `operation`, `pos`, `tpos`, `online
 
 Die Ansichten lesen ausschließlich aus beobachtbaren Diensten (`@Observable`) und rufen deren Methoden auf.
 Navigation: fünf Tabs (Lage, Ziele, Team, Chat, Mehr), darüber die Lageleiste als Tab-Zubehör.
+
+## Bewusste Umwege (Prüfung 0.43)
+
+Stellen, an denen SENTINEL nicht den direkten Weg geht, mit Entscheidung. „Behalten“ heißt: Es gibt heute keinen
+direkten Weg, der dasselbe leistet.
+
+| Stelle | Entscheidung | Begründung |
+| --- | --- | --- |
+| Apples Route als Durchfahrtspunkte für Valhalla (Staus ohne Sonderrechte) | Behalten | MapKit liefert Verkehr nur als Route, nicht je Abschnitt. Die Prüfung `isPlausible` verwirft schlechte Ergebnisse. Seit 0.43 zeigt die Karte Staus zusätzlich aus TomTom an. |
+| Eigene Kartensteuerung (`MapEngine`) mit eigenen Gesten, versetzte Kameramitte | Behalten | Sie trägt die weiche Fahrt und den hohen Pfeil. Die MapKit-Bedienung kann beides nicht. Aufteilen der Datei folgt im Code-Review. |
+| Routenlinie aus Lot und Vorlauf statt aus dem Fortschritt des Navigationskerns | Behalten | Der Kern meldet den Fortschritt zu selten für eine Linie, die unter dem Pfeil beginnt. |
+| Sperrungen als Meidepunkte statt Flächen | Behalten | Valhalla nimmt Flächen nur begrenzt an. Die Punkte liegen alle 80 m mit Fahrtrichtung. |
+| Parallel-Modus über Meidepunkte, Rückfall bei großem Umweg | Behalten | Es ist der einzige Weg, Valhalla eine Straße meiden zu lassen. |
+| Wenden-Variante als zusätzliche Route | Behalten | Sie ist nötig, solange Valhalla die Startrichtung hart gewichtet. |
+| Straße am eigenen Punkt: Server-Verzeichnis, Apples Umkehrsuche als Rückfall | Behalten | Die Umkehrsuche lag an Ecken daneben. Der Rückfall greift nur ohne Verzeichnis. |
+| Vorlauf/Kreuzungen: Apples Umkehrsuche für die Straße des Ziels | Behalten | Sie wird nur genutzt, wenn das Ziel keine Straße im Verzeichnis trifft. |

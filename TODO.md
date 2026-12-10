@@ -5,125 +5,67 @@ statt jede Änderung sofort einzubauen. Erledigtes wandert mit Version ins CHANG
 
 ## Geplant
 
-### Neustart auf 0.41 (nur iOS), beschlossen am 5.12.
+### 0.43 (Neustart auf 0.41, nur iOS): erledigt
 
-Stand: Server und SideStore laufen wieder mit 0.41.0 (App Build 204, Server 0.41.0). Der Neubau (iOS neu, Android,
-Kotlin-Kern) wird nicht weitergeführt. Sicherung des Neubau-Stands auf dem NAS: `backup/vor-rueckkehr-0.41-dez.tar`.
+- Repository auf 0.41 zurückgesetzt. Der Neubau liegt im Zweig `archiv/neubau-0.51`. Die Pipeline veröffentlicht nur
+  bei manuellem Start oder bei einem Tag und liest Version und Build aus der IPA. Neu sind das Rückkehr-Skript
+  `tools/rueckkehr.sh` und ein README nur für iOS.
+- Übernommen aus 0.42: Plus auf der Gruppenseite, SENTINEL-Schild in der Dynamic Island und der Live-Aktivität.
+- **Standort still pausieren** (Mehr, innerhalb einer Instanz):
+  - Die Lagekarte bleibt nutzbar, es wird keine Position übertragen.
+  - Die anderen sehen nur die letzte Position und bekommen keinen Hinweis.
+  - Mit der A oder bei eigenem Notruf wird trotzdem geteilt.
+  - Für einen selbst gibt es ein Symbol in der Lageleiste und in der Live-Aktivität.
+  - Endet automatisch, sobald man außer Dienst ist.
+- **Live-Aktivität:**
+  - zeigt Funkkanal, A-Position mit Fortbewegung und die Zahl der verbundenen Kräfte,
+  - hat einen Knopf „Verlassen“ (verlässt die geöffnete Instanz),
+  - zeigt bei Pause „Standort pausiert“.
+- **Ein-/Aussteigen vorschlagen:** Nach 5 Minuten passender Bewegung, nur im Dienst, je Fortbewegung höchstens einmal.
+  - Zu Fuß, aber überwiegend schneller als 18 km/h und mehr als 1 km weit: „Eingestiegen?“ mit Fahrzeug- oder ÖPNV-Wahl.
+  - Im Fahrzeug oder ÖPNV, aber durchgehend in Gehgeschwindigkeit mindestens 150 m gegangen: „Ausgestiegen?“.
+  - Wer im geparkten Auto observiert, bekommt keine Frage.
+  - Erkannt wird bisher über die Geschwindigkeit. Welches Fahrzeug passt, ermittelt die App noch nicht (siehe offen).
+- **Oberfläche:**
+  - Symbole statt Textknöpfen: X für Schließen/Abbrechen, Haken für Sichern/Fertig, Stift für Bearbeiten.
+  - „…“ und „Fertig“ in der Mehrfachauswahl als gleich große runde Knöpfe.
+  - Kurzübersicht in der niedrigen Stufe ohne dunkle Kante.
+  - „Auf der Karte zeigen“ in der Zielansicht.
+  - „Aussteigen“ als echter Knopf bei der Person und beim Fahrzeug bzw. Gebäude.
+  - Suchfeld in den Auswahllisten (Einsatzfahrzeug, Zielfahrzeug/Gebäude, ÖPNV), Zielfahrzeuge und Gebäude nach Gruppen.
+  - Beziehungen im Editor per Wischen löschen, mit Rückfrage.
+  - ÖPNV-Karte ohne Leiste hinter den Knöpfen.
+  - SinoTrack ohne „Alarm scharf/unscharf“.
+- **Weg-Zeit-Berechnung** (vorher Fahndungsraum) in App und Web umbenannt. Die Flächen werden in der Kurzübersicht
+  über Pillen gewählt, nicht mehr im Ebenen-Menü.
+- **Kennzeichen als Kennung von Zielfahrzeugen**, auch in Geofence-Meldungen vom Server (gemeinsame Namensregel wie in
+  App und Web).
+- **Standort außer Dienst:** Der Kompass läuft nur im Dienst und im Vordergrund. Außer Dienst endet beim Wechsel in den
+  Hintergrund jede Standortabfrage samt Hintergrund-Sitzung.
+- **SOS:** Erinnerungen nach 30 und 60 Sekunden als „Dringend“, auch wenn die App ruht. Sie entfallen mit dem Ende des
+  Notrufs oder beim Öffnen der App.
+- **Staus auf der Route:** gelb (stockend) bzw. orange (stark), aus demselben TomTom-Abruf wie die Sperrungen, alle
+  zwei Minuten neu. Auch mit Sonderrechten sichtbar (die Route rechnet dann ohne Verkehrslage).
+- **Toter Code entfernt:** Verlaufsübersicht, Querstraßen-Blasen, verschobene Symbole, alter Navi-Pfeil.
+- **Auseinandergerückte Symbole mit VoiceOver:** Der Punkt betraf 0.42. In 0.41 nehmen die Symbole Tipps selbst an
+  und sind als Knopf beschriftet.
 
-**Grundlagen (zuerst):**
+### Offen
 
-- **Repository aufräumen:**
-  - Den Neubau (`apple/`, `android/`, `kern/`, die zugehörigen Workflows, `docs/ABGLEICH-NEUBAU.md`,
-    `docs/REVIEW-NEUBAU.md`, `docs/paritaet/`) in einen Archiv-Zweig verschieben.
-  - `main` enthält dann wieder nur die iOS-App, den Server und Web.
-  - Den Server im Repository auf den laufenden Stand 0.41 bringen. Im Repository liegt derzeit 0.51, auf dem NAS läuft 0.41.
-  - Die Release-Pipeline zurück auf die alte App stellen. Kein automatisches Release des Neubaus mehr bei einem Push auf `main`.
-  - Release-Angaben (Version, Build) automatisch aus der gebauten IPA erzeugen. Am 5.12. stand in der Quelle Build 205,
-    die IPA hatte aber Build 204.
-  - Ein Skript für die Rückkehr auf eine ältere Version mit Sicherung anlegen.
-  - Das README aktualisieren: nur iOS, aktueller Stand, Installation über SideStore.
-- **Großes Code-Review von 0.41:**
-  - Klären, welche Verbesserungen aus 0.42.x geprüft einzeln übernommen werden.
-  - Nach Lösungen suchen, die durch die vielen Überarbeitungen übereinandergestapelt wurden und in eine allgemeine
-    Lösung gehören. Ebenso nach doppelter Logik und ineffizienten Umsetzungen suchen.
-  - Toten Code entfernen.
-  - Große Dateien aufteilen: `MapEngine` 937 Zeilen, `HistoryMode` 734, `AdminScreens` 665, `LageStore` 636.
-  - Regeln aus den Ansichten in testbares Swift unter `Core/Domain` verschieben.
-  - Die Kartensteuerung eindeutig je Karte vergeben (Ursache der 0.42-Fehler).
-  - Texte an einer Stelle sammeln.
-  - Gemeinsame Beispieldaten für die Server-Tests und die App-Tests anlegen, damit Formatbrüche auffallen.
-  - Absicherung: Jede Änderung wird mit dem Bildschirmfoto-Rundgang der alten App geprüft. Die weiche Fahrt, das
-    Fahrzeugsymbol über dem eigenen Symbol und das Kartenbild nicht verschlechtern.
-- **Größen nach Rollen vereinheitlichen (Apple-Empfehlung: Systemelemente über Größenstufen, nicht über feste Höhen):**
-  - Eine Bestandsliste aller Knöpfe anlegen: Rolle, System oder selbst gezeichnet, aktuelle Höhe.
-  - **Rollen, zentral im `Theme`:**
-    - Hauptbedienung auf der Karte (A-Knopf, Fortbewegungs-Schalter, SOS, Plus, runde Kartenknöpfe): eine gemeinsame
-      Stufe, auf dem Gerät gemessen.
-    - Blätter und Leisten: eine Stufe kleiner.
-    - Listen und Zeilen: normal oder klein.
-  - Suchleiste: Systemsuche, wo möglich. Wo sie neben Kartenknöpfen steht, an der konkreten Stelle ausrichten.
-  - Feste Maße nur bei selbst gezeichneten Bausteinen, dann mit Skalierung nach Textgröße (`@ScaledMetric`).
-    Mindestens 44 × 44 pt Trefferfläche.
-  - Enthält den Anlass: Der Fortbewegungs-Schalter neben „A übernehmen“ ist höher als der A-Knopf.
-    - `GlassSegmentedControl` in `MapCameraControls.swift` nutzt `.controlSize(.extraLarge)`. Das System zeichnet das
-      in fester Höhe, das umgebende `.frame(height: 44)` verkleinert es nicht.
-    - Ohne Stilwechsel: dieselbe Stufe eine kleiner, oder den A-Knopf über dieselbe Stufe steuern.
-  - **Keine Umstellung ohne Abnahme:**
-    - Zuerst die Bildschirmfotos aus dem Simulator vorher und nachher nebeneinander zeigen, ohne Release.
-    - Die Fotos kommen aus dem vorhandenen Rundgang in der CI. Ein Build ist dafür nötig, aber nur einer für beide
-      Stände.
-    - Was abgenommen ist, wird übernommen. Alles andere bleibt wie gehabt.
-  - Zeitpunkt: wenn Lust und Zeit sind, nicht dringend.
+- **Größe des Fortbewegungs-Schalters:** Der Vorschlag (`.large` statt `.extraLarge`) liegt nur hinter dem
+  Startargument `-schalterVorschlag`. Der Rundgang liefert die Bildschirmfotos `90-schalter-vorher` und
+  `91-schalter-nachher`. Übernommen wird erst nach Abnahme. Danach die übrigen Rollen (Bestandsliste, Theme-Stufen,
+  `@ScaledMetric`) wie geplant.
+- **Einsteigen-Vorschlag mit Fahrzeugabgleich:** Das passende Fahrzeug erkennen (Tracker oder Insasse eines aktiven
+  Fahrzeugs bzw. ÖPNV-Fahrzeug in der Nähe, das sich mitbewegt) und direkt vorschlagen.
+- **Code-Review, zweiter Teil:**
+  - große Dateien aufteilen (`MapEngine`, `HistoryMode`, `AdminScreens`, `LageStore`),
+  - Regeln nach `Core/Domain`,
+  - Texte zentral,
+  - gemeinsame Beispieldaten für Server- und App-Tests.
 
-**Wünsche:**
-
-- **Einsteigen und Aussteigen vorschlagen:**
-  - **Einsteigen:** Bewegt sich der eigene Standort etwa 5 Minuten lang zusammen mit einem aktiven Fahrzeug,
-    erscheint die Frage, ob man einsteigen möchte. Das Fahrzeug liefert seine Position zum Beispiel über einen Tracker
-    oder einen anderen Insassen.
-  - **Aussteigen:** Hat man sich etwa 5 Minuten lang vom eigenen Fahrzeug entfernt, erscheint die Frage „Zu Fuß
-    unterwegs?“. 5 Minuten, damit kurze Pausen nicht auslösen.
-  - **ÖPNV, wenn möglich:** Fährt man etwa 5 Minuten mit einem ÖPNV-Fahrzeug mit, erscheint die Frage „Im ÖPNV
-    unterwegs?“. Die Fahrzeuge sind im Hintergrund ohnehin geladen. Mit Ja geht man in das Fahrzeug hinein. Entfernt es
-    sich etwa 5 Minuten lang, schlägt die App vor, wieder auf „Zu Fuß“ zu wechseln.
-  - Vorschläge nur im Dienst. Ein abgelehnter Vorschlag wird nicht sofort wiederholt.
-- **Symbole statt Textknöpfe, wo sinnvoll, einheitlich in der ganzen App:**
-  - Zurück → Pfeil
-  - Sichern → Haken
-  - Schließen/Abbrechen → X
-  - Bearbeiten → Stift
-- **Kurzübersicht (Blatt nach dem Antippen eines Objekts):** Der dunkle, nach unten auslaufende Rand hinter den
-  Knöpfen oben soll nur im hochgezogenen Blatt erscheinen, damit darunter scrollender Inhalt sauber verschwindet. In
-  der kleinen Anfangsgröße ist er derzeit sichtbar. Dort soll normales Liquid Glass bleiben.
-- **Gruppenseite der Ziele:** Plus-Knopf in der Gruppe. Das neue Ziel wird angelegt und die Gruppe ist schon
-  vorausgewählt. Nach 0.41 gibt es das im Repository bereits (Commit `f3632d9`, `TargetListScreen`), nur übernehmen.
-- **Mehrfachauswahl:** Der blaue Knopf mit den drei Punkten wirkt unstimmig. Entweder ist der Knopf zu klein oder das
-  Symbol zu groß. Größe und Symbol an die anderen runden Knöpfe angleichen.
-- **Beziehungen beim Bearbeiten eines Ziels:** Einträge durch seitliches Wischen löschen, wie in den anderen Listen.
-  Gegebenenfalls mit Rückfrage.
-- **Dynamic Island und Live-Aktivität:** Die dauerhafte Anzeige bleibt genau wie sie ist. Nur die Symbole werden durch
-  das rote SENTINEL-Schild ersetzt:
-  - in der Dynamic Island der rote Navigationspfeil, zugeklappt und in der kleinen Blase,
-  - in der Live-Aktivität auf dem Sperrbildschirm der rote Aufnahmepunkt (`LiveDot`).
-
-  Nach 0.41 gibt es das bereits (Commit `6198bc8`, `SentinelStatus.swift`), nur übernehmen.
-- **Fahndungsraum wird „Weg-Zeit-Berechnung“:** überall umbenennen, in Plus-Menü, Editor, Kurzübersicht und Texten.
-  Die Flächen Zu Fuß, ÖPNV und Kfz nicht mehr über Schalter im Ebenen-Menü ein- und ausschalten. Stattdessen dieselbe
-  Pillen-Auswahl wie bei der Standortspur und bei ÖPNV (Fahrzeug, Haltestelle, Linie): mit Plus eine Pille
-  hinzufügen, mit dem kleinen X an der Pille wieder entfernen. Baustein: `Shared/PillPicker.swift`. Die bisherigen
-  Schalter im Ebenen-Menü entfallen dann.
-- **GPS-Tracker, SinoTrack:** Die Knöpfe „Alarm scharf“ und „Alarm unscharf“ (Geofence- bzw. Bewegungsalarm des
-  Geräts) aus dem Tracker-Menü entfernen. Die Funktion wird nicht genutzt.
-- **Zielansicht aus der Zielliste: „Auf der Karte zeigen“:** Neben dem Bearbeiten-Knopf (künftig Stift) oder an der
-  passendsten Stelle einen Knopf, der direkt zur Karte wechselt und das Ziel dort zentriert.
-- **Aussteigen-Knopf bei eingestiegenen Zielen:**
-  - Gilt für Personen in einem Fahrzeug bzw. einem Gebäude.
-  - Bisher ist es nur ein eingefärbtes Symbol und nicht als Knopf zu erkennen. Es soll wie ein richtiger Knopf
-    aussehen, im Stil der anderen Knöpfe.
-  - Der Knopf erscheint bei beiden Objekten: bei der Person und beim Fahrzeug bzw. Gebäude, in dem sie ist.
-- **Kennzeichen als Erkennungsmerkmal von Fahrzeugen:**
-  - In Mitteilungen zu Fahrzeugen das Kennzeichen statt der Bezeichnung zeigen, zum Beispiel „hat den Geofence
-    verlassen“.
-  - Grundsätzlich überall dort, wo ein Fahrzeug benannt wird (Mitteilungen, Banner, Alarme, Listen, Suche),
-    einheitlich das Kennzeichen als Erkennungsmerkmal verwenden.
-  - Ohne Kennzeichen die Bezeichnung als Ersatz.
-  - Beim Code-Review alle Stellen suchen und über eine gemeinsame Funktion lösen, nicht einzeln.
-- **Suche in Auswahllisten:**
-  - **Fahnder steigt in ein Einsatzfahrzeug:** Die Fahrzeugauswahl bekommt eine Suchfunktion.
-  - **Zielperson in ein Fahrzeug oder Gebäude setzen:** Die Auswahl über Auto bzw. Gebäude bekommt eine Suchfunktion
-    und die Gruppensortierung wie in der Zielliste, also Abschnitte nach Gruppe.
-  - Suchbar nach Name, Kennzeichen und Funkrufname.
-  - Über einen gemeinsamen Auswahl-Baustein lösen, damit sich alle diese Listen gleich verhalten.
-  - **Einheitliche Optik aller Auswahllisten:** Einsatzfahrzeuge, Zielpersonen, Zielfahrzeuge und Zielobjekte bzw.
-    Gebäude sollen überall gleich aussehen. Bisher öffnen sie mal als kleines Pop-up und mal als Vollbild.
-    - Beim Code-Review alle Stellen sammeln und eine Darstellung festlegen, zum Beispiel ein Blatt mit Suchfeld oben,
-      Abschnitten nach Gruppe und gleichen Zeilen (Symbol bzw. Bild, Name, Kennzeichen/Zusatz).
-    - Vor dem Umbau zur Abnahme als Simulator-Foto zeigen.
-- **ÖPNV-Karte:** Die halbtransparente Leiste oben hinter den Knöpfen entfernen. Die Knöpfe sollen direkt auf der
-  Karte liegen, wie auf der Lagekarte, ohne zusätzlichen Hintergrundstreifen.
-- **Live-Aktivität auf dem Sperrbildschirm:**
-  - Einsatzinformationen wie in der Lageleiste anzeigen: wie viele online, Funkkanal, Modus bzw. A-Position.
-  - Einen Knopf „Sitzung verlassen“, der die Instanz direkt verlässt. Danach endet die Live-Aktivität.
+  Bewusst getrennt von Funktionsänderungen, mit Rundgang-Vergleich.
+- **Performance:** Messung mit Instruments am Gerät steht aus (Kandidaten siehe unten).
 
 ### Getrennt von der App: eigene Tracker-Firmware (SinoTrack)
 
@@ -146,30 +88,11 @@ Zusammen am Laptop mit dem Tracker, nicht nebenbei beim App-Programmieren.
 
 ### Nach 0.42 offen
 
-- **Standort außer Dienst und Schließen der App:** Nach dem Verlassen aller Instanzen fragt SENTINEL im Hintergrund
-  weiter den Standort ab, und die App lässt sich durch Hochwischen nicht vollständig schließen (sie kommt wieder).
-  - Vermutete Ursachen (Code prüfen): `LocationService` nutzt `CLLocationUpdate.liveUpdates` mit
-    `CLBackgroundActivitySession`; iOS startet Apps mit solchen Sitzungen nach dem Beenden im Hintergrund neu und setzt die
-    Abfrage fort, bis die App sie beendet. Beim Neustart im Hintergrund entsteht keine Szene, also läuft
-    `updateSharing(onDuty:)` (aus `RootView`) nicht und nichts beendet die Abfrage. Außerdem: Kompass in
-    `LocationContext` läuft dauerhaft (`startUpdatingHeading` schon beim Start), Kartenebenen mit eigenem Standort.
-  - Behebung: Dienststatus beim Start ohne Szene prüfen (im `AppModel`, nicht erst in der Ansicht) und außer Dienst
-    sofort alles beenden; beim Verlassen der letzten Instanz Abfrage, Hintergrund-Sitzung und Kompass stoppen. Nach dem
-    Hochwischen darf iOS die App nur neu starten, wenn man im Dienst ist. Mit einem Test absichern (Instanz verlassen,
-    danach keine Standortabfrage mehr).
-
 - **Performance prüfen (0.40: nur gezielt, Messung steht aus):** Kartenbildschirm messen (Instruments: Time Profiler, SwiftUI-Updates, Hitches). Kandidaten:
   `MapScreen` baut bei jeder Standort- und Kameraänderung viel neu; Ebenen auf eigene beobachtbare Objekte aufteilen
   (wie Routenlinie/Spurende); teure Berechnungen (Clustern/Auseinanderrücken, Spur-Farbverläufe, Häufigkeit über alle
   Spuren, ÖPNV-Fahrzeuge mit 30 Hz) zwischenspeichern; Anzahl der Annotationen begrenzen.
-- **Stau auf der Route einfärben (ohne Sonderrechte):** Abschnitte mit stockendem Verkehr auf der Routenlinie gelb bzw.
-  orange (nicht rot, das ist Sonderrechten vorbehalten).
-  - Stand: Apple Karten zeigt die Verkehrslage nur als Kartenebene; je Abschnitt gibt MapKit sie nicht heraus.
-  - Sauberer Weg: TomTom (Schlüssel ohnehin für Sperrungen) liefert zur Route Verkehrsabschnitte mit Verzögerung
-    (Routing-API mit `sectionType=traffic`, die eigene Route als Stützpunkte) bzw. Fließgeschwindigkeiten je Abschnitt.
-    Server fragt das je neu berechneter Route einmal ab und gibt die Abschnitte mit; die App färbt sie ein. Erst angehen,
-    wenn der TomTom-Schlüssel hinterlegt ist; Kontingent beachten.
-- **Prüfung auf Umwege und Behelfslösungen:** Einmal alles durchgehen, wo wir mit Tricks statt auf direktem Weg arbeiten,
+- **Prüfung auf Umwege und Behelfslösungen:** (Entscheidungen 0.43 in `docs/ARCHITEKTUR.md`, „Bewusste Umwege“.) Einmal alles durchgehen, wo wir mit Tricks statt auf direktem Weg arbeiten,
   und je Stelle entscheiden: behalten (begründet), sauber ersetzen oder streichen. Bekannte Kandidaten:
   - Apples Route als Folge von Durchfahrtspunkten für Valhalla (Staus ohne Sonderrechte; mit TomTom-Verkehr ersetzbar).
   - Eigene Kartensteuerung (MapEngine) mit eigenen Gesten statt der MapKit-Bedienung; eigener Punkt vom Bildschirm
@@ -190,13 +113,10 @@ Zusammen am Laptop mit dem Tracker, nicht nebenbei beim App-Programmieren.
     und ein bezahltes Entwicklerkonto; mit SideStore und kostenlosem Konto nicht möglich. Ebenso fehlt ohne bezahltes
     Konto echter Push (APNs), wenn die App ganz beendet ist.
   - Vorgehen: Antrag bei Apple prüfen (Behördennutzung begründen); bis dahin die bestehende Mitteilung mit
-    eigenem, gut hörbarem Ton und Wiederholung absichern.
-- **Staus mit Sonderrechten:** Ohne Sonderrechte folgt die Route Apples Weg mit Verkehrslage. Mit Sonderrechten
-  rechnet nur Valhalla; ein Hinweis bei deutlich schnellerer Apple-Route wäre möglich.
+    eigenem, gut hörbarem Ton und Wiederholung absichern. (0.43: Wiederholung nach 30 und 60 Sekunden umgesetzt;
+    offen bleibt nur der Antrag.)
 - **Beziehungen:** Protokollierung von Änderungen gehört zum Ereignisprotokoll in Runde 2 (Datenschutz); bisher
   stehen nur „zuletzt geändert von“ und Status/Herkunft am Datensatz.
-- **Auseinandergerückte Symbole mit VoiceOver:** Seit 0.42 nehmen sie ihre Tipps nicht selbst an (die Karte prüft die
-  gezeichnete Stelle). Prüfen, ob VoiceOver sie noch aktivieren kann; sonst eine eigene Bedienhilfe-Aktion ergänzen.
 
 ### Beobachten
 
