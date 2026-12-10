@@ -73,7 +73,7 @@ struct MapObjectHandle: View {
     private var label: String {
         if object.typ == .fahndungsraum {
             let since = object.since.map { "seit \(Format.time($0))" } ?? ""
-            return [object.titel.isEmpty ? "Fahndungsraum" : object.titel, since].filter { !$0.isEmpty }.joined(separator: ", ")
+            return [object.titel.isEmpty ? "Weg-Zeit-Berechnung" : object.titel, since].filter { !$0.isEmpty }.joined(separator: ", ")
         }
         return object.titel
     }

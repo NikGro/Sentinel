@@ -147,7 +147,7 @@ function bind(map: MapBackend, disposers: (() => void)[]): void {
             const isRoom = o.data.typ === 'fahndungsraum';
             const dot = o.data.typ === 'marker' || isRoom ? `<span class="dot${isRoom ? ' raum' : ''}" style="background:${o.data.farbe}"></span>` : o.data.titel ? '' : `<span class="dot klein" style="background:${o.data.farbe}"></span>`;
             const since = isRoom && o.data.zeit ? `seit ${new Date(o.data.zeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : '';
-            const title = [o.data.titel || (isRoom ? 'Fahndungsraum' : ''), since].filter(Boolean).join(', ');
+            const title = [o.data.titel || (isRoom ? 'Weg-Zeit-Berechnung' : ''), since].filter(Boolean).join(', ');
             const label = title ? `<span class="label" style="border-color:${o.data.farbe}">${escapeHtml(title)}</span>` : '';
             return {
               id: o.id,

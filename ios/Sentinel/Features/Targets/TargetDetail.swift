@@ -20,6 +20,7 @@ struct TargetDetail: View {
     @Environment(LageStore.self) private var lage
     @Environment(\.dismiss) private var dismiss
     @State private var editing: TargetEditorContext?
+    @Environment(\.quickLookActions) private var quickLook
 
     var body: some View {
         if let target = lage.targets[targetId] {
@@ -132,6 +133,16 @@ struct TargetDetail: View {
         .navigationTitle(target.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .editAction { editing = TargetEditorContext(id: entity.id, target: target, isNew: false) }
+        // Außerhalb der Karte (Zielliste, Beziehungen): neben Bearbeiten direkt auf der Karte zeigen.
+        .toolbar {
+            if quickLook == nil, lage.position(ofTarget: entity) != nil {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Auf der Karte zeigen", systemImage: "map") {
+                        model.showOnMap(.target(entity.id))
+                    }
+                }
+            }
+        }
         .sheet(item: $editing) { context in
             TargetEditor(context: context)
         }

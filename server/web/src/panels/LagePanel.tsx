@@ -88,7 +88,7 @@ export function LagePanel() {
         )}
       </Section>
 
-      <Section title="Fahndungsräume" hint="Ein Fahndungsraum zeigt, wo sich die Zielperson seit dem angegebenen Zeitpunkt befinden kann. Neu anlegen über die Werkzeugleiste der Karte.">
+      <Section title="Weg-Zeit-Berechnungen" hint="Eine Weg-Zeit-Berechnung zeigt, wo sich die Zielperson seit dem angegebenen Zeitpunkt befinden kann. Neu anlegen über die Werkzeugleiste der Karte.">
         <div class="row">
           {(Object.keys(REACH_TITEL) as ReachMode[]).map((mode) => (
             <label key={mode} class={`chip reach-${mode} ${reachModes.value[mode] ? 'on' : ''}`}>
@@ -97,12 +97,12 @@ export function LagePanel() {
             </label>
           ))}
         </div>
-        {fahndungsraeume.length === 0 && <p class="hint">Kein Fahndungsraum angelegt.</p>}
+        {fahndungsraeume.length === 0 && <p class="hint">Keine Weg-Zeit-Berechnung angelegt.</p>}
         <ul class="list">
           {fahndungsraeume.map((room) => (
             <li key={room.id}>
               <div class="grow">
-                <b>{room.data.titel || 'Fahndungsraum'}</b>
+                <b>{room.data.titel || 'Weg-Zeit-Berechnung'}</b>
                 <small>
                   seit {room.data.zeit ? time(room.data.zeit) : '–'} ({room.data.zeit ? ago(room.data.zeit) : ''})
                   {(reach.value[room.id] ?? []).some((a) => a.quelle === 'modell') ? ', teils Näherung' : ''}

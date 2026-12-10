@@ -131,10 +131,10 @@ struct TargetEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
+                    Button("Abbrechen", systemImage: "xmark", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern", action: save)
+                    Button("Sichern", systemImage: "checkmark", role: .confirm, action: save)
                         .disabled(isEmpty || birthTextInvalid)
                 }
             }

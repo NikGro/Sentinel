@@ -84,7 +84,7 @@ struct AddChooser: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Schließen") { dismiss() }
+                    Button("Schließen", systemImage: "xmark", role: .close) { dismiss() }
                 }
             }
         }

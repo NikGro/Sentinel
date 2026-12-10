@@ -39,7 +39,7 @@ private struct EditActionModifier: ViewModifier {
             content.toolbar {
                 if enabled {
                     ToolbarItem(placement: .primaryAction) {
-                        Button("Bearbeiten", action: open)
+                        Button("Bearbeiten", systemImage: "pencil", action: open)
                     }
                 }
             }

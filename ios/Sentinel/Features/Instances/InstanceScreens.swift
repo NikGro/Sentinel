@@ -345,9 +345,9 @@ private struct InstanceForm: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark", role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") {
+                    Button("Sichern", systemImage: "checkmark", role: .confirm) {
                         save(String(name.trimmingCharacters(in: .whitespaces).prefix(60)), String(description.prefix(500)))
                         dismiss()
                     }

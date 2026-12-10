@@ -112,6 +112,15 @@ struct MapScreen: View {
                 storedTracks.selected = nil
             }
         }
+        // „Auf der Karte zeigen“ von außerhalb (z. B. aus der Zielliste).
+        .onChange(of: model.mapFocusRequest, initial: true) { _, request in
+            guard let request else { return }
+            model.mapFocusRequest = nil
+            selection = request
+            if case .target(let id) = request, let entity = lage.targets[id], let point = lage.position(ofTarget: entity)?.point {
+                focus(on: point, keepingView: false)
+            }
+        }
         .onChange(of: selectionExists) { _, exists in
             if !exists { selection = nil }
         }
@@ -574,7 +583,7 @@ struct MapScreen: View {
                 }
             }
         } message: {
-            Text("Der Fahndungsraum wurde an einen neuen Ort verschoben. Soll die letzte Sichtung auf jetzt gesetzt werden?")
+            Text("Die Weg-Zeit-Berechnung wurde an einen neuen Ort verschoben. Soll die letzte Sichtung auf jetzt gesetzt werden?")
         }
     }
 

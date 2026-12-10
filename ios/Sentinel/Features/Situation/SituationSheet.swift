@@ -89,7 +89,7 @@ struct SituationSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { dismiss() }
+                    Button("Fertig", systemImage: "checkmark", role: .confirm) { dismiss() }
                 }
             }
             .sheet(isPresented: $showsChannelEditor) {
@@ -131,10 +131,10 @@ struct ChannelEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
+                    Button("Abbrechen", systemImage: "xmark", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Setzen") {
+                    Button("Setzen", systemImage: "checkmark", role: .confirm) {
                         lage.setChannel(text.isEmpty ? nil : text)
                         dismiss()
                     }
@@ -169,10 +169,10 @@ private struct SituationNotesEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
+                    Button("Abbrechen", systemImage: "xmark", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") {
+                    Button("Sichern", systemImage: "checkmark", role: .confirm) {
                         lage.setSituation(title: String(title.prefix(80)), notes: String(notes.prefix(4000)))
                         dismiss()
                     }

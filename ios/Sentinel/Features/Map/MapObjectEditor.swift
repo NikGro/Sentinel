@@ -76,7 +76,7 @@ struct MapObjectEditor: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Fertig") { dismiss() }
+                Button("Fertig", systemImage: "checkmark", role: .confirm) { dismiss() }
             }
         }
     }
@@ -295,10 +295,10 @@ struct MapObjectEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
+                    Button("Abbrechen", systemImage: "xmark", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern", action: save)
+                    Button("Sichern", systemImage: "checkmark", role: .confirm, action: save)
                         .disabled(
                             (object.typ == .text && object.titel.trimmingCharacters(in: .whitespaces).isEmpty)
                                 || (object.typ.isTransit && (object.linie == nil || object.punkte.count < 2))

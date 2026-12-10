@@ -95,6 +95,13 @@ struct TargetMovementSection: View {
                         pick: { id in save { $0.bindung = TargetBinding(art: art, zielId: id) } }
                     )
                 }
+                // Eingestiegen: gut sichtbarer Knopf zum Aussteigen (wie bei den Insassen des Fahrzeugs bzw. Gebäudes).
+                if let art = target.bindung?.art, art != .fuss {
+                    Button(art == .objekt ? "Gebäude verlassen" : "Aussteigen", systemImage: "figure.walk.departure") {
+                        mobility.wrappedValue = .fuss
+                    }
+                    .modifier(GetOutButtonStyle())
+                }
             } header: {
                 Text("Unterwegs")
             } footer: {
@@ -115,16 +122,10 @@ struct TargetMovementSection: View {
                         Spacer()
                         // Hinführen geht zum Fahrzeug selbst; hier stattdessen aussteigen lassen (auf der Karte ist die
                         // Person im Fahrzeug nicht einzeln antippbar).
-                        Button {
+                        Button(target.art == .objekt ? "Verlassen" : "Aussteigen", systemImage: "figure.walk.departure") {
                             getOut(passenger)
-                        } label: {
-                            Image(systemName: "figure.walk.departure")
-                                .font(.body.weight(.semibold))
-                                .foregroundStyle(.red)
-                                .frame(width: 44, height: 44)
-                                .contentShape(.rect)
                         }
-                        .buttonStyle(.borderless)
+                        .modifier(GetOutButtonStyle())
                         .accessibilityLabel(target.art == .objekt ? "\(passenger.data.displayName) verlässt das Gebäude" : "\(passenger.data.displayName) aussteigen lassen")
                     }
                 }
@@ -281,9 +282,21 @@ private struct TrackerChoiceSheet: View {
             .navigationTitle("Tracker wählen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark", role: .close) { dismiss() } }
             }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+
+/// „Aussteigen“ überall gleich: rote, umrandete Kapsel mit Symbol und Text.
+struct GetOutButtonStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(.subheadline.weight(.semibold))
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .tint(.red)
     }
 }

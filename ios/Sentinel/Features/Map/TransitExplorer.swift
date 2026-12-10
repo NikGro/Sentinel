@@ -122,9 +122,12 @@ struct TransitExplorer: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { bottomCard }
             .navigationTitle(isBoarding ? "Fahrzeug wählen" : "ÖPNV-Karte")
             .navigationBarTitleDisplayMode(.inline)
+            // Keine halbdurchsichtige Leiste hinter den Knöpfen oben: Die Karte reicht bis an den Rand.
+            .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+            .scrollEdgeEffectHidden(true, for: .top)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Schließen") { dismiss() }
+                    Button("Schließen", systemImage: "xmark") { dismiss() }
                 }
             }
             // Fahrzeuge alle 20 Sekunden neu laden (Echtzeit), Positionen fünfmal je Sekunde weiterrechnen.

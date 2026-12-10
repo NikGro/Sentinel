@@ -13,6 +13,8 @@ struct RelationsSection: View {
     /// Das Fenster hängt an der umgebenden Liste, nicht am Abschnitt: Ein Fenster an einem Listenabschnitt schloss sich,
     /// sobald die Liste neu aufgebaut wurde (z. B. beim Anlegen eines Ziels oder einer Beziehung).
     @Binding var editing: RelationEditorContext?
+    /// Im Editor zur Seite gewischt: erst nach Rückfrage löschen.
+    @State private var deleting: Versioned<Relation>?
 
     var body: some View {
         let relations = lage.relatedTargets(of: targetId)
@@ -63,6 +65,20 @@ struct RelationsSection: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                Button("Löschen", systemImage: "trash", role: .destructive) { deleting = relation }
+            }
+            .confirmationDialog("Beziehung zu \(other.data.displayName) löschen?", isPresented: Binding(
+                get: { deleting?.id == relation.id },
+                set: { if !$0 { deleting = nil } }
+            ), titleVisibility: .visible) {
+                Button("Beziehung löschen", role: .destructive) {
+                    _ = lage.delete(Relation.self, id: relation.id)
+                    deleting = nil
+                }
+            } message: {
+                Text("Beide Ziele bleiben erhalten.")
+            }
         }
     }
 
@@ -160,10 +176,10 @@ struct RelationEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
+                    Button("Abbrechen", systemImage: "xmark", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern", action: save)
+                    Button("Sichern", systemImage: "checkmark", role: .confirm, action: save)
                         .disabled(other == nil)
                 }
             }

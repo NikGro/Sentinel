@@ -186,8 +186,6 @@ struct TrackerDetailScreen: View {
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
             }
-            Button("Alarm scharf schalten", systemImage: "lock.shield") { send(.init(art: "scharf")) }
-            Button("Alarm unscharf schalten", systemImage: "lock.open") { send(.init(art: "unscharf")) }
             VStack(alignment: .leading, spacing: 6) {
                 TextField("*HQ,\(tracker.kennung),…#", text: $customCommand, axis: .vertical)
                     .font(.callout.monospaced())

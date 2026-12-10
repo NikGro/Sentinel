@@ -27,7 +27,7 @@ und Abbiegeverbote werden ignoriert, Poller nicht). Suche nach Adressen und Kreu
 Lage; bewegt sich das Ziel, folgt die Route. Die A-Position steht dabei immer oben. Fährt die A im ÖPNV, fahren
 Teilnehmer die kommenden Haltestellen überschlagend an. Unter dem eigenen Standort stehen Straße und Fahrtrichtung.
 
-**Kartenelemente** über das Plus: Fahndungsraum (Weg-Zeit-Flächen zu Fuß, ÖPNV und Kfz ab einem Zeitpunkt),
+**Kartenelemente** über das Plus: Weg-Zeit-Berechnung (Flächen zu Fuß, ÖPNV und Kfz ab einem Zeitpunkt),
 Zielperson, Zielfahrzeug, Zielobjekt (mit Look-Around-Vorschau), Marker, Beschriftung, Linie, Fläche, Kreis. Ziele und
 Marker können einem GPS-Tracker folgen.
 

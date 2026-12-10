@@ -98,7 +98,7 @@ struct SearchSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Schließen") { dismiss() }
+                    Button("Schließen", systemImage: "xmark", role: .close) { dismiss() }
                 }
             }
             .task(id: query) {

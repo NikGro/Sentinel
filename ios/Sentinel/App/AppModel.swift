@@ -285,6 +285,15 @@ final class AppModel {
         mapRequest += 1
     }
 
+    /// Ein Objekt auf der Karte zeigen (z. B. „Auf der Karte zeigen“ in der Zielansicht): Die Karte öffnet dessen
+    /// Kurzübersicht und fliegt hin.
+    var mapFocusRequest: MapSelection?
+
+    func showOnMap(_ selection: MapSelection) {
+        mapFocusRequest = selection
+        showMap()
+    }
+
     // MARK: Verlauf
 
     /// Spuren, die gerade auf der Karte gezeigt werden (Verlaufsmodus).

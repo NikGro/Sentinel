@@ -64,9 +64,9 @@ final class RundgangTests: XCTestCase {
         sleep(1)
 
         app.buttons["Hinzufügen"].tap()
-        XCTAssertTrue(app.buttons["Fahndungsraum"].waitForExistence(timeout: 3), "Fahndungsraum im Plus-Menü")
+        XCTAssertTrue(app.buttons["Weg-Zeit-Berechnung"].waitForExistence(timeout: 3), "Weg-Zeit-Berechnung im Plus-Menü")
         capture("02-plus-menue")
-        app.buttons["Fahndungsraum"].tap()
+        app.buttons["Weg-Zeit-Berechnung"].tap()
         sleep(1)
         capture("03-fahndungsraum-setzen")
         // Ort antippen öffnet den Editor mit Zeitwahl und Haltestellen-Option
@@ -76,7 +76,7 @@ final class RundgangTests: XCTestCase {
             capture("03a-vorschau-pin")
             app.buttons["Übernehmen"].tap()
         }
-        if app.navigationBars["Neu: Fahndungsraum"].waitForExistence(timeout: 3) {
+        if app.navigationBars["Neu: Weg-Zeit-Berechnung"].waitForExistence(timeout: 3) {
             capture("03b-fahndungsraum-editor")
             app.buttons["Abbrechen"].firstMatch.tap()
         } else {

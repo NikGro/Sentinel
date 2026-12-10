@@ -7,7 +7,6 @@ struct LayerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showsClear = false
 
-    private var hasSearchArea: Bool { lage.mapObjects.values.contains { $0.data.typ == .fahndungsraum && !$0.data.isExpired() } }
     private var lageObjects: [String] { lage.mapObjects.values.filter { $0.data.layerId == Layer.lageId }.map(\.id) }
 
     var body: some View {
@@ -25,21 +24,6 @@ struct LayerSheet: View {
                             Label(art.title, systemImage: art.symbolName)
                         }
                     }
-                }
-
-                if hasSearchArea {
-                Section {
-                    ForEach(ReachMode.allCases) { mode in
-                        Toggle(isOn: Binding(get: { settings.isReachEnabled(mode) }, set: { _ in settings.toggleReach(mode) })) {
-                            Label(mode.title, systemImage: mode.symbolName)
-                        }
-                        .tint(Theme.color(for: mode))
-                    }
-                } header: {
-                    Text("Fahndungsraum")
-                } footer: {
-                    Text("Wie weit die Zielperson seit der letzten Sichtung gekommen sein kann, je Fortbewegungsart.")
-                }
                 }
 
                 Section {
@@ -82,7 +66,7 @@ struct LayerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { dismiss() }
+                    Button("Fertig", systemImage: "checkmark", role: .confirm) { dismiss() }
                 }
             }
         }

@@ -488,7 +488,7 @@ struct HistoryPanel: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Schließen") {
+                    Button("Schließen", systemImage: "xmark", role: .close) {
                         state.selected = nil
                         model.closeHistory()
                     }

@@ -11,6 +11,7 @@ struct MobilitySheet: View {
 
     @State private var mode: Fortbewegung = .fuss
     @State private var query = ""
+    @State private var vehicleQuery = ""
     @State private var lines: [LineHit] = []
     @State private var linesAvailable = true
     @State private var isLoading = false
@@ -53,7 +54,7 @@ struct MobilitySheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Schließen") { dismiss() }
+                    Button("Schließen", systemImage: "xmark", role: .close) { dismiss() }
                 }
             }
             .onAppear { mode = initialMode ?? lage.me?.data.fortbewegung ?? .fuss }
@@ -65,13 +66,24 @@ struct MobilitySheet: View {
         }
     }
 
+    /// Suche über Funkrufname, Kennzeichen und Beschreibung.
+    private var vehicles: [Versioned<Vehicle>] {
+        lage.activeVehicles.filter { v in [v.data.funkrufname, v.data.kennzeichen, v.data.bezeichnung].contains { $0.matches(search: vehicleQuery) } }
+    }
+
     @ViewBuilder private var vehicleSection: some View {
+        if lage.activeVehicles.count > 3 {
+            ChoiceSearchField(prompt: "Funkrufname oder Kennzeichen suchen", text: $vehicleQuery)
+        }
         Section {
             if lage.activeVehicles.isEmpty {
                 Text("Kein Fahrzeug aus der Liste aktiv. Fahrzeuge werden unter Kräfte angelegt und für den Einsatz eingeschaltet.")
                     .foregroundStyle(.secondary)
+            } else if vehicles.isEmpty {
+                Text("Kein Treffer.")
+                    .foregroundStyle(.secondary)
             }
-            ForEach(lage.activeVehicles) { vehicle in
+            ForEach(vehicles) { vehicle in
                 Button {
                     lage.setMobility(.fahrzeug, vehicleId: vehicle.id)
                     dismiss()
@@ -81,7 +93,7 @@ struct MobilitySheet: View {
                             Text(vehicle.data.funkrufname)
                                 .font(.headline)
                             let crew = lage.occupants(of: vehicle.id).map(\.data.spitzname)
-                            Text(crew.isEmpty ? "Frei" : "Besetzt: \(crew.joined(separator: ", "))")
+                            Text([vehicle.data.kennzeichen, crew.isEmpty ? "Frei" : "Besetzt: \(crew.joined(separator: ", "))"].filter { !$0.isEmpty }.joined(separator: " · "))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }

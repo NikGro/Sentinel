@@ -34,6 +34,9 @@ struct QuickLookSheet: View {
             .environment(\.quickLookActions, actions)
             // Kein großer Leerraum zwischen Kopfzeile und Inhalt.
             .contentMargins(.top, 6, for: .scrollContent)
+            // In der niedrigen Stufe reines Liquid Glass: auch die dunkle Kante des Systems (Scroll-Rand) weglassen;
+            // sie erscheint erst, wenn das Fenster hochgezogen ist und Inhalt unter der Kopfzeile durchläuft.
+            .scrollEdgeEffectHidden(isLow, for: .top)
             // Variante 2: Kopfzeile mit kleinen runden Knöpfen statt Navigationsleiste; so bleibt die Karte in der
             // niedrigen Höhe fast frei und die wichtigsten Angaben stehen trotzdem oben.
             .toolbar(.hidden, for: .navigationBar)
@@ -225,6 +228,14 @@ struct MapObjectInfo: View {
     @Environment(AppModel.self) private var model
     @Environment(LageStore.self) private var lage
     @Environment(LocalSettings.self) private var settings
+
+    /// Eingeschaltete Weg-Zeit-Flächen dieses Geräts.
+    private var reachModes: Binding<Set<ReachMode>> {
+        Binding(
+            get: { Set(ReachMode.allCases.filter(settings.isReachEnabled)) },
+            set: { chosen in settings.disabledReachModes = Set(ReachMode.allCases.filter { !chosen.contains($0) }.map(\.rawValue)) }
+        )
+    }
     @Environment(\.dismiss) private var dismiss
     @State private var editing: EditorContext?
 
@@ -291,6 +302,22 @@ struct MapObjectInfo: View {
                     if let expiry = object.expiry, !object.typ.isTransit {
                         LabeledContent("Löscht sich", value: Format.expiry(expiry))
                     }
+                }
+            }
+
+            // Weg-Zeit-Flächen wählen wie bei ÖPNV-Strecke und Standortverlauf: Gewähltes als Pille mit „x“, Weiteres
+            // über „+“. Gilt nur für dieses Gerät.
+            if object.typ == .fahndungsraum {
+                Section {
+                    PillPicker(items: ReachMode.allCases, selection: reachModes, title: \.title, symbol: \.symbolName)
+                        .frame(maxWidth: .infinity)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets())
+                } header: {
+                    Text("Auf der Karte zeigen")
+                } footer: {
+                    Text("Wie weit die Zielperson seit der letzten Sichtung gekommen sein kann, je Fortbewegungsart.")
                 }
             }
 

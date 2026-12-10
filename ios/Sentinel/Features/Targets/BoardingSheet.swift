@@ -8,6 +8,33 @@ struct BoardingCandidate: Identifiable {
     /// ÖPNV: Linienschild statt Text.
     var badge: NearbyStop.Line?
     var distance: Double?
+    /// Gruppe des Ziels (Abschnitt in der Liste); `nil` ohne Gruppe.
+    var group: String?
+    /// Weitere Suchbegriffe (Kennzeichen, Bezeichnung, Anschrift).
+    var searchTerms: [String] = []
+
+    func matches(_ query: String) -> Bool {
+        ([title, subtitle] + searchTerms).contains { $0.matches(search: query) }
+    }
+}
+
+/// Suchfeld oben in Auswahllisten (Einsteigen der Kräfte und der Zielpersonen), überall gleich.
+struct ChoiceSearchField: View {
+    let prompt: String
+    @Binding var text: String
+
+    var body: some View {
+        Section {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                TextField(prompt, text: $text)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .clearable($text)
+            }
+        }
+    }
 }
 
 /// Einsteigen einer Zielperson: aufgebaut wie die Fahrzeugwahl der Kräfte (Fortbewegung), damit beides gleich aussieht.
@@ -22,6 +49,20 @@ struct BoardingSheet: View {
     var createNew: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    private var filtered: [BoardingCandidate] { candidates.filter { $0.matches(query) } }
+
+    /// Abschnitte nach Gruppen (ohne Gruppe zuletzt); ÖPNV und Treffer einer Suche ohne Gruppen.
+    private var sections: [(title: String, items: [BoardingCandidate])] {
+        let items = filtered
+        guard art != .oepnv, query.isEmpty, items.contains(where: { $0.group != nil }) else { return [(listTitle, items)] }
+        let names = Array(Set(items.compactMap(\.group))).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        var result = names.map { name in (title: name, items: items.filter { $0.group == name }) }
+        let loose = items.filter { $0.group == nil }
+        if !loose.isEmpty { result.append((title: "Ohne Gruppe", items: loose)) }
+        return result
+    }
 
     private var title: String {
         switch art {
@@ -50,18 +91,25 @@ struct BoardingSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    if candidates.isEmpty {
-                        Text(emptyText)
+                if candidates.count > 3 {
+                    ChoiceSearchField(prompt: art == .oepnv ? "Linie oder Richtung suchen" : "Name, Kennzeichen, Anschrift suchen", text: $query)
+                }
+                if candidates.isEmpty || filtered.isEmpty {
+                    Section {
+                        Text(candidates.isEmpty ? emptyText : "Kein Treffer.")
                             .foregroundStyle(.secondary)
                     }
-                    ForEach(candidates) { candidate in
-                        choice(candidate.title, subtitle: candidate.subtitle, badge: candidate.badge, distance: candidate.distance, isSelected: selected == candidate.id) {
-                            pick(candidate.id)
+                }
+                ForEach(sections, id: \.title) { section in
+                    if !section.items.isEmpty {
+                        Section(section.title) {
+                            ForEach(section.items) { candidate in
+                                choice(candidate.title, subtitle: candidate.subtitle, badge: candidate.badge, distance: candidate.distance, isSelected: selected == candidate.id) {
+                                    pick(candidate.id)
+                                }
+                            }
                         }
                     }
-                } header: {
-                    Text(listTitle)
                 }
                 if art == .fahrzeug || createNew != nil {
                     Section {
@@ -84,7 +132,7 @@ struct BoardingSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Schließen") { dismiss() }
+                    Button("Schließen", systemImage: "xmark", role: .close) { dismiss() }
                 }
             }
         }
@@ -138,7 +186,8 @@ extension LageStore {
                     id: object.id,
                     title: object.data.titel.isEmpty ? (line?.ref ?? "ÖPNV-Fahrzeug") : object.data.titel,
                     subtitle: line.map { "Richtung \($0.richtung)" } ?? "ÖPNV-Fahrzeug",
-                    badge: line?.badge
+                    badge: line?.badge,
+                    searchTerms: [line?.ref, line?.richtung].compactMap { $0 }
                 ), position(ofObject: object.data))
             }
         case .fahrzeug, .objekt:
@@ -149,7 +198,9 @@ extension LageStore {
                     id: other.id,
                     title: other.data.displayName,
                     subtitle: inside.isEmpty ? (other.data.kennzeichen.isEmpty ? other.data.art.title : other.data.kennzeichen) : "Darin: \(inside.joined(separator: ", "))",
-                    badge: nil
+                    badge: nil,
+                    group: other.data.gruppeId.flatMap { targetGroups[$0]?.data.name },
+                    searchTerms: [other.data.kennzeichen, other.data.bezeichnung, other.data.anschrift]
                 ), position(ofTarget: other)?.point)
             }
         }

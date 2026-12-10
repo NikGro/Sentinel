@@ -34,7 +34,7 @@ struct MapObject: LageEntity {
             case .linie: "Linie"
             case .flaeche: "Fläche"
             case .kreis: "Kreis"
-            case .fahndungsraum: "Fahndungsraum"
+            case .fahndungsraum: "Weg-Zeit-Berechnung"
             case .haltestellen: "Haltestellen im Umkreis"
             case .oepnvlinie: "ÖPNV-Linie"
             case .oepnvfahrzeug: "ÖPNV-Fahrzeug"

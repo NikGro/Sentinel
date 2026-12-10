@@ -1197,8 +1197,11 @@ export function insideArea(p: { lat: number; lon: number }, punkte: { lat: numbe
   return inside;
 }
 
-function targetName(t: EntityData<'target'>): string {
-  return t.bezeichnung || [t.vorname, t.nachname].filter(Boolean).join(' ') || t.kennzeichen || 'Ziel';
+/** Anzeigename eines Ziels wie in App und Web: Zielfahrzeuge über das Kennzeichen, sonst die Bezeichnung. */
+export function targetName(t: EntityData<'target'>): string {
+  if (t.art === 'fahrzeug') return t.kennzeichen || t.bezeichnung || 'Zielfahrzeug';
+  if (t.art === 'objekt') return t.bezeichnung || t.anschrift || 'Zielobjekt';
+  return [t.vorname, t.nachname].filter(Boolean).join(' ') || t.bezeichnung || 'Unbekannte Person';
 }
 
 /** Die Hauptinstanz speichert ihren Einsatzzustand wie bisher unter `operation`. */

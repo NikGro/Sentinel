@@ -148,3 +148,17 @@ test('Geofence: Alarm nur beim gewählten Wechsel (Verlassen), erster Blick setz
   lage.checkGeofences();
   assert.equal(alarms.length, 1);
 });
+
+test('Geofence: Zielfahrzeug wird über das Kennzeichen benannt', () => {
+  const lage = newLage();
+  const actor = fahnder('a');
+  lage.put(actor, 'member', 'a', profil());
+  lage.put(actor, 'target', 'z', { art: 'fahrzeug', kennzeichen: 'HH-AB 123', bezeichnung: 'BMW 3er', standort: { lat: 53.55, lon: 10, ts: 1 } });
+  lage.put(actor, 'annotation', 'g', { layerId: 'lage', typ: 'geofence', titel: 'Hof', punkte: [{ lat: 53.55, lon: 10 }], radius: 100, ziele: ['z'], ausloeser: 'verlassen' });
+  const alarms: { zielName: string }[] = [];
+  lage.on('event', (e) => { if (e.type === 'geofence') alarms.push(e); });
+  lage.checkGeofences();
+  lage.put(actor, 'target', 'z', { art: 'fahrzeug', kennzeichen: 'HH-AB 123', bezeichnung: 'BMW 3er', standort: { lat: 53.56, lon: 10, ts: 2 } });
+  lage.checkGeofences();
+  assert.equal(alarms[0]?.zielName, 'HH-AB 123');
+});

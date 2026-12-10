@@ -323,16 +323,31 @@ private struct SelectionStatusRow: View {
             Text(selection.ids.count == 1 ? "1 Ziel ausgewählt" : "\(selection.ids.count) Ziele ausgewählt")
                 .font(.subheadline.weight(.semibold))
             Spacer()
-            // Wie „Fertig“ (blau gefüllt, gleiche Höhe), nur rund.
+            // „…“ und „Fertig“ als gleich große runde Knöpfe; das Symbol hat in beiden dieselbe feste Fläche.
             SelectionMenu(selection: selection, visible: visible)
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.circle)
-                .controlSize(.small)
-            Button("Fertig") { selection.end() }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
+                .modifier(SelectionCircle())
+            Button { selection.end() } label: {
+                SelectionCircle.icon("checkmark")
+            }
+            .accessibilityLabel("Fertig")
+            .modifier(SelectionCircle())
         }
+    }
+}
+
+/// Runder, blau gefüllter Knopf der Auswahlzeile.
+private struct SelectionCircle: ViewModifier {
+    static func icon(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.subheadline.weight(.bold))
+            .frame(width: 18, height: 18)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.circle)
+            .controlSize(.regular)
     }
 }
 
@@ -368,8 +383,9 @@ private struct SelectionMenu: View {
             Divider()
             Button("Fertig", systemImage: "checkmark") { selection.end() }
         } label: {
-            Label("Auswahl", systemImage: "ellipsis")
+            SelectionCircle.icon("ellipsis")
         }
+        .accessibilityLabel("Auswahl")
         .sheet(item: $groupEditing) { context in
             TargetGroupEditor(context: context) { selection.end() }
         }
@@ -455,10 +471,10 @@ struct TargetGroupEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
+                    Button("Abbrechen", systemImage: "xmark", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { save() }
+                    Button("Sichern", systemImage: "checkmark", role: .confirm) { save() }
                         .disabled(group.name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
