@@ -4,7 +4,9 @@ name: iOS-App
 #   Arbeitszweig: „Testen“ und „Archiv“ laufen parallel auf zwei Maschinen. Das Archiv (IPA) wird als Artefakt
 #                 aufgehoben.
 #   main:         Ist derselbe Stand (gleicher Commit) auf einem Arbeitszweig schon grün gebaut, übernimmt main
-#                 dessen IPA. Veröffentlicht (SideStore, GitHub-Release) wird nur bei manuellem Start oder Tag.
+#                 dessen IPA. Manueller Start auf einem Arbeitszweig übernimmt ebenso dessen grünen Push-Lauf
+#                 (Eingabe „commit“ für einen älteren Stand, z. B. wenn danach nur die Pipeline geändert wurde).
+#                 Veröffentlicht (SideStore, GitHub-Release) wird nur bei manuellem Start oder Tag.
 #   Schnelle Spur: Steht „[schnell]“ in der Commit-Nachricht, laufen nur die Unit-Tests, nicht der UI-Rundgang.
 #   Zwischenspeicher: Swift-Pakete und Build-Zwischenstände werden zwischen Läufen aufgehoben.
 on:
@@ -19,6 +21,10 @@ on:
     inputs:
       release_tag:
         description: "Versions-Tag für ein GitHub-Release, z. B. v0.1.0 (leer = nur bauen)"
+        required: false
+        default: ""
+      commit:
+        description: "Grün gebauten Stand übernehmen statt neu zu bauen (Commit-SHA; leer = dieser Commit)"
         required: false
         default: ""
 
@@ -44,17 +50,26 @@ jobs:
     steps:
       - name: Grünen Lauf desselben Commits suchen
         id: find
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ inputs.commit }}
         run: |
-          RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&status=success&per_page=30" \
-            --jq '[.workflow_runs[] | select(.name == "iOS-App" and .head_branch != "main")][0].id // empty')
+          SHA="${COMMIT:-$GITHUB_SHA}"
+          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then echo "Ungültiger Commit: $SHA"; exit 1; fi
+          # main: grüner Lauf eines Arbeitszweigs; manuelle Freigabe auf einem Arbeitszweig: dessen grüner Push-Lauf.
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            FILTER='.head_branch != "main"'
+          else
+            FILTER=".head_branch == \"$GITHUB_REF_NAME\" and .event == \"push\""
+          fi
+          RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SHA&status=success&per_page=30" \
+            --jq "[.workflow_runs[] | select(.name == \"iOS-App\" and $FILTER)][0].id // empty")
           if [ -n "$RUN" ] && gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts" --jq '.artifacts[].name' | grep -qx sentinel-ipa; then
             echo "Übernehme IPA aus Lauf $RUN."
             echo "run_id=$RUN" >> "$GITHUB_OUTPUT"
           else
-            echo "Kein fertiger Build für $GITHUB_SHA, baue neu."
+            echo "Kein fertiger Build für $SHA, baue neu."
           fi
 
   test:
