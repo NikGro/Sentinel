@@ -416,6 +416,7 @@ struct APIClient: Sendable {
 
     private struct CrossStreetsRequest: Encodable { let punkte: [GeoPoint] }
     private struct CrossStreetsResult: Decodable { let strassen: [CrossStreet] }
+    private struct JamsResult: Decodable { let staus: [TrafficJam] }
 
     private struct DiagnosisRequest: Encodable { let zeilen: [String] }
     private struct OkResult: Decodable { let ok: Bool }
@@ -428,6 +429,11 @@ struct APIClient: Sendable {
     /// Querstraßen entlang einer Route (OpenStreetMap über den eigenen Server).
     func crossStreets(along points: [GeoPoint]) async throws -> [CrossStreet] {
         try await json(CrossStreetsResult.self, "POST", "api/v1/route/querstrassen", body: CrossStreetsRequest(punkte: points)).strassen
+    }
+
+    /// Staus auf einer Route (TomTom über den eigenen Server).
+    func jams(along points: [GeoPoint]) async throws -> [TrafficJam] {
+        try await json(JamsResult.self, "POST", "api/v1/route/staus", body: CrossStreetsRequest(punkte: points)).staus
     }
 
     // MARK: Tracker-Zustand und Befehle

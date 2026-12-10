@@ -116,6 +116,11 @@ struct LiveRouteLayer: MapContent {
 
     var body: some MapContent {
         RouteLayer(lines: lines)
+        // Staus auf der Route: gelb bzw. orange über der Routenlinie (blau, mit Sonderrechten rot).
+        ForEach(Array(route.jams.enumerated()), id: \.offset) { _, jam in
+            MapPolyline(coordinates: jam.punkte.map(\.coordinate))
+                .stroke(jam.isHeavy ? Color.orange : Color.yellow, style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
+        }
     }
 
     private var lines: [RouteLine] {

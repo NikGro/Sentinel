@@ -24,12 +24,66 @@ export interface Sperrabschnitt {
   punkte: GeoPoint[];
 }
 
+/** Stockender Verkehr bzw. Stau (TomTom-Kategorie 6) mit Stärke 1 (leicht) bis 4 (unbestimmt). */
+export interface Stauabschnitt {
+  punkte: GeoPoint[];
+  stufe: number;
+}
+
+/** Abstand eines Punkts zu einer Strecke (Meter, flache Näherung, für kurze Abstände genau genug). */
+function abstandZurStrecke(p: GeoPoint, a: GeoPoint, b: GeoPoint): number {
+  const k = Math.cos((p.lat * Math.PI) / 180) * 111_320;
+  const ax = (a.lon - p.lon) * k, ay = (a.lat - p.lat) * 110_540;
+  const bx = (b.lon - p.lon) * k, by = (b.lat - p.lat) * 110_540;
+  const dx = bx - ax, dy = by - ay;
+  const len = dx * dx + dy * dy;
+  const t = len > 0 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len)) : 0;
+  return Math.hypot(ax + t * dx, ay + t * dy);
+}
+
+/**
+ * Teile der Staus, die auf einer Route liegen (Punkte näher als `toleranz` an der Route), als zusammenhängende Stücke.
+ * Gegenrichtung lässt sich so nicht unterscheiden; Staus werden ohnehin nur ohne Sonderrechte gezeigt.
+ */
+export function stausEntlang(route: GeoPoint[], staus: Stauabschnitt[], toleranz = 20): Stauabschnitt[] {
+  if (route.length < 2) return [];
+  const lats = route.map((p) => p.lat), lons = route.map((p) => p.lon);
+  const rand = 0.003;
+  const box = { s: Math.min(...lats) - rand, n: Math.max(...lats) + rand, w: Math.min(...lons) - rand, e: Math.max(...lons) + rand };
+  const nah = (p: GeoPoint) => {
+    for (let i = 1; i < route.length; i++) if (abstandZurStrecke(p, route[i - 1]!, route[i]!) <= toleranz) return true;
+    return false;
+  };
+  const result: Stauabschnitt[] = [];
+  for (const stau of staus) {
+    if (!stau.punkte.some((p) => p.lat >= box.s && p.lat <= box.n && p.lon >= box.w && p.lon <= box.e)) continue;
+    let stueck: GeoPoint[] = [];
+    for (const p of stau.punkte) {
+      if (nah(p)) {
+        stueck.push(p);
+      } else {
+        if (stueck.length >= 2) result.push({ punkte: stueck, stufe: stau.stufe });
+        stueck = [];
+      }
+    }
+    if (stueck.length >= 2) result.push({ punkte: stueck, stufe: stau.stufe });
+  }
+  return result;
+}
+
 /** TomTom-Kategorien: 8 = Straße gesperrt, 9 = Baustelle (gesperrt nur mit „unbestimmter Verzögerung“, Stufe 4). */
 export function istGesperrt(incident: TomTomIncident): boolean {
   const p = incident.properties ?? {};
   const kategorien = [p.iconCategory, ...(p.events ?? []).map((e) => e.iconCategory)];
   if (kategorien.includes(8)) return true;
   return kategorien.includes(9) && p.magnitudeOfDelay === 4;
+}
+
+/** Stau bzw. stockender Verkehr (Kategorie 6), nicht zugleich gesperrt. */
+export function istStau(incident: TomTomIncident): boolean {
+  const p = incident.properties ?? {};
+  const kategorien = [p.iconCategory, ...(p.events ?? []).map((e) => e.iconCategory)];
+  return kategorien.includes(6) && !istGesperrt(incident);
 }
 
 /** Linienzug einer Meldung (LineString oder MultiLineString, Koordinaten als [Länge, Breite]). */
@@ -70,6 +124,7 @@ export function meidepunkte(linie: GeoPoint[], abstand = 80): Meiden[] {
 
 export class IncidentService {
   private abschnitte: Sperrabschnitt[] = [];
+  private staus: Stauabschnitt[] = [];
   private loading = false;
   loadedAt: number | null = null;
   lastError: string | null = null;
@@ -106,19 +161,26 @@ export class IncidentService {
     const fields = '{incidents{type,geometry{type,coordinates},properties{iconCategory,magnitudeOfDelay,events{description,code,iconCategory},from,to}}}';
     const url =
       `https://api.tomtom.com/traffic/services/5/incidentDetails?key=${encodeURIComponent(key)}` +
-      `&bbox=${w},${s},${e},${n}&fields=${encodeURIComponent(fields)}&language=de-DE&timeValidityFilter=present&categoryFilter=8,9`;
+      `&bbox=${w},${s},${e},${n}&fields=${encodeURIComponent(fields)}&language=de-DE&timeValidityFilter=present&categoryFilter=6,8,9`;
     try {
       const response = await this.fetchFn(url, { signal: AbortSignal.timeout(20_000) });
       if (!response.ok) throw new Error(`TomTom ${response.status}`);
       const body = (await response.json()) as { incidents?: TomTomIncident[] };
       const next: Sperrabschnitt[] = [];
+      const naechsteStaus: Stauabschnitt[] = [];
       for (const incident of body.incidents ?? []) {
+        if (istStau(incident)) {
+          const stufe = incident.properties?.magnitudeOfDelay ?? 1;
+          for (const punkte of linien(incident)) naechsteStaus.push({ punkte, stufe: Math.max(1, Math.min(4, stufe)) });
+          continue;
+        }
         if (!istGesperrt(incident)) continue;
         const p = incident.properties ?? {};
         const titel = [p.events?.[0]?.description, [p.from, p.to].filter(Boolean).join(' → ')].filter(Boolean).join(': ') || 'Sperrung';
         for (const punkte of linien(incident)) next.push({ titel, punkte });
       }
       this.abschnitte = next;
+      this.staus = naechsteStaus;
       this.loadedAt = Date.now();
       this.lastError = null;
     } catch (error) {
@@ -128,9 +190,15 @@ export class IncidentService {
     }
   }
 
+  /** Staus auf einer Route (für die Einfärbung der Routenlinie ohne Sonderrechte). */
+  jamsAlong(route: GeoPoint[]): Stauabschnitt[] {
+    return stausEntlang(route, this.staus);
+  }
+
   /** Für Tests. */
-  replace(abschnitte: Sperrabschnitt[]): void {
+  replace(abschnitte: Sperrabschnitt[], staus: Stauabschnitt[] = []): void {
     this.abschnitte = abschnitte;
+    this.staus = staus;
     this.loadedAt = Date.now();
   }
 

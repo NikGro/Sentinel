@@ -42,3 +42,17 @@ test('TomTom: Abfrage nur mit Schlüssel und nur für das Rechteck, Meidepunkte 
   assert.ok(service.near([{ lat: 53.549, lon: 10 }, { lat: 53.56, lon: 10.01 }]).length > 0);
   assert.equal(service.near([{ lat: 48.1, lon: 11.5 }, { lat: 48.2, lon: 11.6 }]).length, 0);
 });
+
+test('TomTom: Staus werden getrennt geführt und nur auf der Route geliefert', async () => {
+  const fetchFn = (async () => new Response(JSON.stringify({ incidents: [
+    { geometry: strasse, properties: { iconCategory: 6, magnitudeOfDelay: 3 } },
+    { geometry: { type: 'LineString', coordinates: [[10.05, 53.6], [10.05, 53.61]] }, properties: { iconCategory: 6, magnitudeOfDelay: 1 } },
+  ] }))) as typeof fetch;
+  const service = new IncidentService([53.3, 9.5, 53.9, 10.5], () => 'schluessel', fetchFn);
+  await service.refresh();
+  assert.equal(service.count, 0, 'Staus sind keine Sperrungen');
+  const staus = service.jamsAlong([{ lat: 53.549, lon: 10 }, { lat: 53.556, lon: 10 }]);
+  assert.equal(staus.length, 1);
+  assert.equal(staus[0]!.stufe, 3);
+  assert.equal(service.jamsAlong([{ lat: 53.549, lon: 10.02 }, { lat: 53.556, lon: 10.02 }]).length, 0, 'Parallelstraße zählt nicht');
+});

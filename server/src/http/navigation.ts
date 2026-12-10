@@ -201,6 +201,15 @@ export function registerNavigationRoutes(app: FastifyInstance, services: Service
     return { strassen: await overpassCall('Querstraßen', (client) => findCrossStreets(client, punkte)) };
   });
 
+  /** Staus auf einer Route (TomTom), zum Einfärben der Routenlinie ohne Sonderrechte. */
+  app.post('/api/v1/route/staus', async (request) => {
+    guards.actor(request);
+    guards.limit(crossingLimiter, request);
+    const { punkte } = parse(crossStreetsBody, request.body, 'Routenpunkte fehlen.');
+    services.incidents.refreshIfStale();
+    return { staus: services.incidents.jamsAlong(punkte) };
+  });
+
   /** Tempolimit der Straße am eigenen Standort, für die Anzeige auch ohne Navigation. */
   app.get('/api/v1/tempolimit', async (request) => {
     guards.actor(request);

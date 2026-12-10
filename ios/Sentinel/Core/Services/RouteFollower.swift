@@ -123,6 +123,9 @@ final class RouteFollower {
     private(set) var speedLimit: Int?
     /// Querstraßen entlang der Route (aus OpenStreetMap über den eigenen Server).
     private(set) var crossStreets: [CrossStreet] = []
+    /// Staus auf der Route, zum Einfärben der Routenlinie.
+    private(set) var jams: [TrafficJam] = []
+    @ObservationIgnored private var jamTask: Task<Void, Never>?
     /// Entfernung ab Routenbeginn je Routenpunkt.
     @ObservationIgnored private var cumulative: [CLLocationDistance] = []
     @ObservationIgnored private var client: APIClient?
@@ -296,6 +299,8 @@ final class RouteFollower {
         needsRoute = true
         crossTask?.cancel()
         crossStreets = []
+        jamTask?.cancel()
+        jams = []
         cumulative = []
     }
 
@@ -385,6 +390,21 @@ final class RouteFollower {
             // Ohne Querstraßen geht die Navigation einfach weiter; ein Fehler ist hier kein Hinweis wert.
             guard let streets = try? await client.crossStreets(along: points), !Task.isCancelled else { return }
             self?.crossStreets = streets
+        }
+        loadJams(points)
+    }
+
+    /// Staus zur neuen Route, solange navigiert wird alle zwei Minuten neu (die Lage ändert sich). Auch mit
+    /// Sonderrechten: Die Route rechnet dann ohne Verkehrslage, gelb bzw. orange zeigt, wo es vorn steht.
+    private func loadJams(_ points: [GeoPoint]) {
+        jamTask?.cancel()
+        jams = []
+        guard let client else { return }
+        jamTask = Task { [weak self] in
+            while !Task.isCancelled {
+                if let result = try? await client.jams(along: points), !Task.isCancelled { self?.jams = result }
+                try? await Task.sleep(for: .seconds(120))
+            }
         }
     }
 

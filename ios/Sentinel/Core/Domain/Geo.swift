@@ -56,3 +56,12 @@ struct Position: Codable, Equatable, Sendable {
     var point: GeoPoint { GeoPoint(lat: lat, lon: lon) }
     var date: Date { Date(timeIntervalSince1970: ts / 1000) }
 }
+
+/// Stau auf der Route: Linienzug und Stärke 1 (stockend) bis 4 (unbestimmt).
+struct TrafficJam: Decodable, Equatable, Sendable {
+    var punkte: [GeoPoint]
+    var stufe: Int
+
+    /// Gelb bei stockendem, Orange bei starkem Stau; Rot bleibt den Sonderrechten vorbehalten.
+    var isHeavy: Bool { stufe >= 3 }
+}
