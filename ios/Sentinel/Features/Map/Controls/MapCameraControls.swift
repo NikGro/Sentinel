@@ -178,14 +178,8 @@ private struct CompassRose: View {
 
 /// Auswahl im Stil der Tab-Leiste: Glas-Kapsel, die gewählte Option als hellere Kapsel darin.
 struct GlassSegmentedControl<Value: Hashable>: View {
-    /// Größe auf der Karte. Vorschlag zur Abnahme (noch nicht aktiv): `.large`, damit der Schalter nicht höher wird als
-    /// „A übernehmen“; im Rundgang mit `-schalterVorschlag` als Bildschirmfoto zum Vergleich.
-    static var mapSize: ControlSize {
-        #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-schalterVorschlag") { return .large }
-        #endif
-        return .extraLarge
-    }
+    /// Größe auf der Karte: so hoch wie „A übernehmen“ daneben (abgenommen 10.12.).
+    static var mapSize: ControlSize { .extraLarge }
 
     let items: [(value: Value, symbol: String, title: String)]
     let selection: Value

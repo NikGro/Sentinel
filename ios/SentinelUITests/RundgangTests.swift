@@ -163,20 +163,4 @@ final class RundgangTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Fahrzeug wählen"].waitForExistence(timeout: 3))
         capture("09-fortbewegung")
     }
-
-    /// Nachher zur Abnahme: Fortbewegungs-Schalter in vorgeschlagener Größe („Vorher“ ist `01-karte` des Rundgangs).
-    /// Läuft als letzter Test und mit nur einem Start: Mehrere Starts hintereinander ließen den Rundgang im Simulator
-    /// nicht mehr hochkommen.
-    /// Nur auf Wunsch (`TEST_RUNNER_SCHALTER_VORSCHLAG=1` bzw. eigener Lauf): Auch als einziger zweiter Start kam die
-    /// App im Simulator nach dem Rundgang nicht zuverlässig hoch.
-    func testZZSchalterVorschlag() throws {
-        guard ProcessInfo.processInfo.environment["SCHALTER_VORSCHLAG"] != nil else {
-            throw XCTSkip("Bildschirmfoto zum Schalter-Vorschlag nur auf Wunsch")
-        }
-        let app = launch(["-schalterVorschlag"])
-        XCTAssertTrue(app.tabBars.buttons["Lage"].waitForExistence(timeout: 20), "Hauptansicht erscheint")
-        settle(app)
-        sleep(3)
-        capture("91-schalter-nachher")
-    }
 }

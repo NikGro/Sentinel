@@ -60,10 +60,6 @@ statt jede Änderung sofort einzubauen. Erledigtes wandert mit Version ins CHANG
 
 ### Offen
 
-- **Größe des Fortbewegungs-Schalters:** Der Vorschlag (`.large` statt `.extraLarge`) liegt nur hinter dem
-  Startargument `-schalterVorschlag`. Der Rundgang liefert die Bildschirmfotos `01-karte` (vorher) und
-  `91-schalter-nachher` (nachher). Übernommen wird erst nach Abnahme. Danach die übrigen Rollen (Bestandsliste, Theme-Stufen,
-  `@ScaledMetric`) wie geplant.
 - **Einsteigen-Vorschlag mit Fahrzeugabgleich:** Das passende Fahrzeug erkennen (Tracker oder Insasse eines aktiven
   Fahrzeugs bzw. ÖPNV-Fahrzeug in der Nähe, das sich mitbewegt) und direkt vorschlagen.
 - **Bedienelemente reagieren manchmal erst beim zweiten oder dritten Antippen** (gemeldet 10.12., öfter, Umstände noch
