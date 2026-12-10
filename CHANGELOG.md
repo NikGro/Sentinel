@@ -4,10 +4,24 @@
 
 Neustart auf dem bewährten Stand 0.41 (nur iOS). Der Neubau 0.50/0.51 ist im Zweig `archiv/neubau-0.51` gesichert.
 
-- Gruppenseite: Plus legt ein Ziel direkt in dieser Gruppe an
-- Dynamic Island und Live-Aktivität zeigen das SENTINEL-Schild
-- Veröffentlichung in SideStore nur noch manuell oder per Tag; Build-Nummer kommt aus der IPA
-- Rückkehr-Skript `tools/rueckkehr.sh` für die NAS
+- Mehr: **Standort still pausieren**. Die Lagekarte bleibt nutzbar, es wird nichts übertragen, die anderen bekommen
+  keinen Hinweis. Mit der A oder bei eigenem Notruf wird trotzdem geteilt.
+- Live-Aktivität mit Funkkanal, A-Position und verbundenen Kräften, dazu Knopf „Verlassen“ und Anzeige bei Pause.
+  Dynamic Island und Live-Aktivität zeigen das SENTINEL-Schild.
+- Nach etwa 5 Minuten passender Bewegung fragt die App „Eingestiegen?“ bzw. „Ausgestiegen?“.
+- Staus auf der Route gelb bzw. orange (TomTom), auch mit Sonderrechten.
+- Fahndungsraum heißt jetzt **Weg-Zeit-Berechnung**. Die Flächen werden über Pillen in der Kurzübersicht gewählt.
+- Symbole statt Textknöpfen (X, Haken, Stift), „Auf der Karte zeigen“ in der Zielansicht, „Aussteigen“ als Knopf,
+  Suche in den Auswahllisten, Zielfahrzeuge und Gebäude nach Gruppen, Beziehungen per Wischen löschen,
+  Mehrfachauswahl mit gleich großen Knöpfen.
+- Kurzübersicht in der niedrigen Stufe ohne dunkle Kante, ÖPNV-Karte ohne Leiste hinter den Knöpfen.
+- Gruppenseite: Plus legt ein Ziel direkt in dieser Gruppe an.
+- Zielfahrzeuge heißen überall nach dem Kennzeichen, auch in Geofence-Meldungen.
+- Außer Dienst laufen weder Kompass noch Standortabfrage im Hintergrund.
+- Notruf: Erinnerungen nach 30 und 60 Sekunden.
+- SinoTrack: „Alarm scharf/unscharf“ entfernt.
+- Veröffentlichung in SideStore nur noch manuell oder per Tag, Build-Nummer aus der IPA, Rückkehr-Skript
+  `tools/rueckkehr.sh`.
 
 ## 0.51.2
 
