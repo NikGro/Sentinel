@@ -1,6 +1,6 @@
 # Änderungen
 
-## Noch nicht veröffentlicht
+## 0.45.0
 
 - Gemeinsame Auswahlliste überall, wo Ziele, Fahnder, Fahrzeuge oder Tracker gewählt werden: Suchfeld, Ziele-Gruppen als
   Zeilen mit Untermenü wie im Ziele-Tab, weitere Bereiche (Fahnder, Einsatzfahrzeuge, Tracker) als eigene Zeilen;
