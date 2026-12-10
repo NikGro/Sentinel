@@ -94,6 +94,20 @@ Kotlin-Kern) wird nicht weitergeführt. Sicherung des Neubau-Stands auf dem NAS:
   Schalter im Ebenen-Menü entfallen dann.
 - **GPS-Tracker, SinoTrack:** Die Knöpfe „Alarm scharf“ und „Alarm unscharf“ (Geofence- bzw. Bewegungsalarm des
   Geräts) aus dem Tracker-Menü entfernen. Die Funktion wird nicht genutzt.
+- **Zielansicht aus der Zielliste: „Auf der Karte zeigen“:** Neben dem Bearbeiten-Knopf (künftig Stift) oder an der
+  passendsten Stelle einen Knopf, der direkt zur Karte wechselt und das Ziel dort zentriert.
+- **Aussteigen-Knopf bei eingestiegenen Zielen:**
+  - Gilt für Personen in einem Fahrzeug bzw. einem Gebäude.
+  - Bisher ist es nur ein eingefärbtes Symbol und nicht als Knopf zu erkennen. Es soll wie ein richtiger Knopf
+    aussehen, im Stil der anderen Knöpfe.
+  - Der Knopf erscheint bei beiden Objekten: bei der Person und beim Fahrzeug bzw. Gebäude, in dem sie ist.
+- **Kennzeichen als Erkennungsmerkmal von Fahrzeugen:**
+  - In Mitteilungen zu Fahrzeugen das Kennzeichen statt der Bezeichnung zeigen, zum Beispiel „hat den Geofence
+    verlassen“.
+  - Grundsätzlich überall dort, wo ein Fahrzeug benannt wird (Mitteilungen, Banner, Alarme, Listen, Suche),
+    einheitlich das Kennzeichen als Erkennungsmerkmal verwenden.
+  - Ohne Kennzeichen die Bezeichnung als Ersatz.
+  - Beim Code-Review alle Stellen suchen und über eine gemeinsame Funktion lösen, nicht einzeln.
 - **Live-Aktivität auf dem Sperrbildschirm:**
   - Einsatzinformationen wie in der Lageleiste anzeigen: wie viele online, Funkkanal, Modus bzw. A-Position.
   - Einen Knopf „Sitzung verlassen“, der die Instanz direkt verlässt. Danach endet die Live-Aktivität.
