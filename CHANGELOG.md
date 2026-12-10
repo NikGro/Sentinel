@@ -2,6 +2,7 @@
 
 ## 0.44.0
 
+- Live-Aktivität: „Verlassen“ steht vertikal mittig neben Kopf- und Einsatzzeile.
 - Kurzübersicht (Kräfte, Fahrzeuge, Ziele, Markierungen): auch in halber Höhe reines Glas ohne grauen Hintergrund
   hinter der Kopfzeile; erst ganz aufgezogen bekommt sie ihren Hintergrund.
 - Navigation zu einem bewegten Ziel: Die Routenlinie bleibt am Ziel (endet an seiner Stelle auf der Route bzw. führt

@@ -16,22 +16,25 @@ struct SharingLiveActivity: Widget {
         ActivityConfiguration(for: SharingAttributes.self) { context in
             // Sperrbildschirm und Mitteilungen: Kopf mit Instanz, darunter Funkkanal, A und Online-Zahl,
             // rechts „Sitzung verlassen“.
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 12) {
-                    SentinelLogo(size: 22)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(headline(context.state))
-                            .font(.headline)
-                            .lineLimit(1)
-                        Text(context.state.detail)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+            // Der Knopf steht neben beiden Zeilen und ist dadurch vertikal mittig.
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 12) {
+                        SentinelLogo(size: 22)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(headline(context.state))
+                                .font(.headline)
+                                .lineLimit(1)
+                            Text(context.state.detail)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
                     }
-                    Spacer(minLength: 0)
-                    LeaveButton()
+                    OperationLine(state: context.state)
                 }
-                OperationLine(state: context.state)
+                Spacer(minLength: 0)
+                LeaveButton()
             }
             .padding(16)
             .activityBackgroundTint(Color.black.opacity(0.55))
@@ -55,7 +58,7 @@ struct SharingLiveActivity: Widget {
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack {
+                    HStack(alignment: .center) {
                         OperationLine(state: context.state)
                         Spacer(minLength: 8)
                         LeaveButton()
