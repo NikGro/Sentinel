@@ -2,6 +2,8 @@
 
 ## 0.48.2
 
+- Ziele: „Auf der Karte zeigen“ fliegt wieder zum Ziel. Bisher sprang die Karte beim Wechsel in den Lage-Tab
+  zurück auf den eigenen Standort; dieser Startsprung kommt jetzt nur noch beim ersten Öffnen der Karte.
 - Argus Predict, Weitertrainieren: Der neueste Datenbestand geht immer ins Modell ein, auch wenn der Prüfwert sich
   nicht messbar verbessert (mindestens 10 Runden, solange der Prüfwert höchstens 1 % schlechter wird). Bisher blieb
   das Modell dann unverändert, und das Protokoll meldete trotzdem „Modell gespeichert“.

@@ -59,6 +59,9 @@ struct MapScreen: View {
     @State var bottomBarTop: CGFloat = 600
     /// Wann zuletzt ein Ort (Suchtreffer, gedrückter Ort) in die freie Mitte gerückt wurde.
     @State var searchPinFocusedAt = Date.distantPast
+    /// Kamera schon einmal gesetzt (Startsprung zum eigenen Standort oder „Auf der Karte zeigen“). Der Startsprung
+    /// läuft nur einmal: `.task` startet bei jedem Wechsel zurück in den Lage-Tab neu und überschrieb sonst das Ziel.
+    @State var cameraPlaced = false
     @State var searchPinView: MapCamera?
     /// Über die Suche gezeigter Ort; Antippen bietet Navigation oder Marker an.
     @State var searchPin: SearchPin?
@@ -116,7 +119,14 @@ struct MapScreen: View {
             model.mapFocusRequest = nil
             selection = request
             if case .target(let id) = request, let entity = lage.targets[id], let point = lage.position(ofTarget: entity)?.point {
+                cameraPlaced = true
                 focus(on: point, keepingView: false)
+                // Kommt die Anfrage aus einem anderen Tab, ist die Karte noch nicht sichtbar: nach dem Wechsel
+                // nachfliegen, sobald Fenster und Leisten ausgemessen sind.
+                Task {
+                    try? await Task.sleep(for: .milliseconds(350))
+                    focus(on: point, keepingView: false)
+                }
             }
         }
         .onChange(of: selectionExists) { _, exists in
@@ -558,8 +568,10 @@ struct MapScreen: View {
         }
         .task {
             // Beim Öffnen: auf den eigenen Standort, gekippt wie in einer Navi-App.
+            guard !cameraPlaced else { return }
             for _ in 0..<40 where location.current == nil { try? await Task.sleep(for: .milliseconds(250)) }
-            if let current = location.current {
+            if let current = location.current, !cameraPlaced {
+                cameraPlaced = true
                 if engine.pin == nil {
                     engine.jump(to: MapCamera(centerCoordinate: current.coordinate, distance: 1200, heading: 0, pitch: settings.prefers3D ? 55 : 0))
                 }
