@@ -297,9 +297,9 @@ extension MapScreen {
         return TrackPoint(spur: track.spur, index: selected.index, fraction: selected.fraction, title: model.title(of: track.spur.subject))
     }
 
-    /// Kurzübersicht öffnen; nach einem Tipp auf eine Strecke zunächst niedrig.
+    /// Kurzübersicht öffnen: immer zuerst niedrig; höher zieht man sie selbst.
     func present(_ new: MapSelection) {
-        quickLookDetent = low ? QuickLookHeight.low : .medium
+        quickLookDetent = QuickLookHeight.low
         selection = new
     }
 
