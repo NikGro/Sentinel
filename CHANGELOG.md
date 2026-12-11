@@ -1,6 +1,6 @@
 # Änderungen
 
-## Noch nicht veröffentlicht
+## 0.48.0
 
 - Kurzübersicht: Hinführen, Bearbeiten und Schließen im Kopf sind kleine runde Knöpfe (32 Punkte) wie das X in den
   Karten der ÖPNV-Karte.
