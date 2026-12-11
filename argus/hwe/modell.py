@@ -68,6 +68,8 @@ GEDULD_STANDARD = 15       # Vorschlag fuer den Qualitaetsstopp (ab Werk ist kei
 ZEIT_STANDARD_MIN = 60     # Vorschlag fuer den Zeitstopp
 MIN_VERBESSERUNG = 5e-4    # relativ: weniger zaehlt nicht als Verbesserung
 HWZ = [0, 1, 2, 4]         # Halbwertszeit der Jahresgewichtung in Jahren (0 = alle Jahre gleich)
+WEITER_MIN = 10            # Weitertrainieren: mindestens so viele Runden mit den neuen Daten ...
+WEITER_TOLERANZ = 0.01     # ... solange der Pruefwert hoechstens 1 % schlechter wird
 LUECKE = 7 * 24            # Pufferzeit zwischen Lern-, Pruef- und Testblock (Stunden)
 
 
@@ -371,11 +373,19 @@ def weitertrainieren(projekt: Path, log=print) -> dict:
     m1 = lgb.train(p, dtr, 300, valid_sets=[ds(va, dtr)], valid_names=["v"], init_model=alt_pfad,
                    callbacks=[lgb.early_stopping(20, verbose=False), lgb.record_evaluation(rec)])
     werte = rec["v"]["poisson"]
-    neu = int(np.argmin(werte))  # Anzahl zusaetzlicher Runden, die den Pruefwert am besten machen (0 = keine)
-    log(f"Pruefwert vorher {werte[0]:.6f}, bester nach {neu} zusaetzlichen Runden: {min(werte):.6f}")
-    if neu == 0 or min(werte) > werte[0] * (1 - 1e-4):
-        log("Das Modell war schon auf dem neuesten Stand, es wurde nichts veraendert.")
-        return alt
+    best = int(np.argmin(werte))  # Anzahl zusaetzlicher Runden mit dem besten Pruefwert (0 = keine)
+    # Der neueste Datenbestand soll immer ins Modell eingehen, auch ohne messbare Verbesserung: mindestens
+    # WEITER_MIN Runden, solange der Pruefwert dabei nicht spuerbar schlechter wird (WEITER_TOLERANZ).
+    erlaubt = [i for i, w in enumerate(werte) if w <= werte[0] * (1 + WEITER_TOLERANZ)]
+    neu = max(best, min(WEITER_MIN, max(erlaubt)))
+    log(f"Pruefwert vorher {werte[0]:.6f}, bester nach {best} zusaetzlichen Runden: {min(werte):.6f}; "
+        f"uebernommen werden {neu} Runden mit dem neuesten Datenbestand")
+    if neu == 0:
+        # Jede weitere Runde verschlechtert den Pruefwert: Modell unveraendert, aber Datenstand vermerken
+        # (die Vorhersage rechnet ohnehin mit den neuesten Faellen, z. B. fuer Near-Repeat).
+        log("Weitere Runden haetten das Modell verschlechtert; Modell unveraendert, Datenstand aktualisiert.")
+        _speichern(projekt, lgb.Booster(model_file=alt_pfad), alt, "Datenstand aktualisiert (Modell unverändert)", M)
+        return _info_lesen(projekt)
     gesamt = lgb.train(p, lgb.Dataset(df[feats].to_numpy(dtype=np.float32), df.y.values, weight=_gewichte(df, zeit, hwz), feature_name=feats),
                        neu, init_model=alt_pfad)
     alt["runden"] = int(alt.get("runden", RUNDEN)) + neu

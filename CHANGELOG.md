@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.48.2
+
+- Argus Predict, Weitertrainieren: Der neueste Datenbestand geht immer ins Modell ein, auch wenn der Prüfwert sich
+  nicht messbar verbessert (mindestens 10 Runden, solange der Prüfwert höchstens 1 % schlechter wird). Bisher blieb
+  das Modell dann unverändert, und das Protokoll meldete trotzdem „Modell gespeichert“.
+- Neue Fälle wirken sofort auf die Vorhersage: Sind die Falldaten neuer als die Vorhersage, rechnet Argus sie neu
+  (Verlaufs- und Near-Repeat-Merkmale kommen aus den Falldaten), nicht erst am nächsten Tag.
+
 ## 0.48.1
 
 - Kurzübersicht und Karten: Die runden Knöpfe im Kopf (Hinführen, Bearbeiten, Schließen) sind wieder größer,

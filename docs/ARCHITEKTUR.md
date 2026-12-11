@@ -87,8 +87,9 @@ die reine Rechnung darin ist ohne Karte und Netz getestet (`MapWorkaroundTests`,
 Rechenkern der Lagevoraussicht (Python, LightGBM) im Container `Sentinel-Argus`, ohne veröffentlichten Port. Er hält
 Projekte, Falldaten, Modelle und Vorhersagen im eigenen Datenordner (`ARGUS_DATA_DIR`, nie im Repo) und rechnet
 Training, Vorhersage und Rückblick-Test als Hintergrundauftrag (einer zur Zeit). Die Vorhersage für die nächsten
-10 Tage hält er selbst aktuell (täglich und nach jedem Training). Zurückliegende Tage bleiben 4 Wochen in der
-Vorhersagedatei (Ringspeicher), damit man auch eine vergangene Schicht auswerten kann.
+10 Tage hält er selbst aktuell (täglich, nach jedem Training und sobald neue Fälle aufbereitet sind). Zurückliegende Tage bleiben 4 Wochen in der
+Vorhersagedatei (Ringspeicher), damit man auch eine vergangene Schicht auswerten kann. Weitertrainieren übernimmt den
+neuesten Datenbestand immer (mindestens 10 Runden, solange der Prüfwert höchstens 1 % schlechter wird).
 
 **Gebiet.** Jedes Projekt rechnet auf 500-m-Kacheln mit festen Raummerkmalen (Zensus, Bodenrichtwerte, OSM,
 HVV-Fahrplan). Beim ersten Training („Neu trainieren“) legen die äußersten Fälle das Gebiet fest: alle Hamburger

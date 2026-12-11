@@ -46,7 +46,11 @@ def _prognose_veraltet(pr: Path) -> bool:
         return True
     if str(pinfo.get("erzeugt", ""))[:10] != pfade.heute().isoformat():
         return True
-    return str(minfo.get("erstellt", "")) > str(pinfo.get("erzeugt", ""))
+    # Neue Faelle (Import, Aufbereitung) wirken sofort: Verlaufs- und Near-Repeat-Merkmale kommen aus den Falldaten.
+    aufb = pr / "faelle" / "aufbereitung.json"
+    faelle_stand = datetime.fromtimestamp(aufb.stat().st_mtime).strftime("%Y-%m-%d %H:%M") if aufb.exists() else ""
+    erzeugt = str(pinfo.get("erzeugt", ""))
+    return str(minfo.get("erstellt", "")) > erzeugt or faelle_stand > erzeugt
 
 
 def _job_kurz(j: dict | None) -> dict | None:

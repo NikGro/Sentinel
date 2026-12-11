@@ -219,3 +219,23 @@ class SchnittstelleTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VeraltetTest(unittest.TestCase):
+    def test_neue_faelle_machen_vorhersage_veraltet(self):
+        """Neue Falldaten (Aufbereitung nach der Vorhersage) loesen eine neue Vorhersage aus, auch ohne neues Modell."""
+        pr = Path(tempfile.mkdtemp(prefix="argus-veraltet-"))
+        for d in ("modell", "prognose", "faelle"):
+            (pr / d).mkdir()
+        heute = pfade.heute()
+        (pr / "modell" / "modell_info.json").write_text(json.dumps({"erstellt": "2026-01-01 08:00"}))
+        (pr / "prognose" / "info.json").write_text(json.dumps({"erzeugt": heute.isoformat() + " 12:00"}))
+        self.assertFalse(api._prognose_veraltet(pr))
+        aufb = pr / "faelle" / "aufbereitung.json"
+        aufb.write_text("{}")
+        frueh = datetime(heute.year, heute.month, heute.day, 6).timestamp()
+        os.utime(aufb, (frueh, frueh))
+        self.assertFalse(api._prognose_veraltet(pr))
+        spaet = datetime(heute.year, heute.month, heute.day, 18).timestamp()
+        os.utime(aufb, (spaet, spaet))
+        self.assertTrue(api._prognose_veraltet(pr))
