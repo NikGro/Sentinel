@@ -6,9 +6,17 @@ import SwiftUI
 struct GlassCircleButton: View {
     enum Size {
         case regular, small
+        /// 44 Punkte wie `.regular`, Symbol etwas kleiner: Kopf der Kurzübersicht (Karten).
+        case card
 
-        var side: CGFloat { self == .regular ? Theme.roundButton : 32 }
-        var font: Font { self == .regular ? .system(size: 17, weight: .semibold) : .subheadline.weight(.bold) }
+        var side: CGFloat { self == .small ? 32 : Theme.roundButton }
+        var font: Font {
+            switch self {
+            case .regular: .system(size: 17, weight: .semibold)
+            case .card: .system(size: 16, weight: .bold)
+            case .small: .subheadline.weight(.bold)
+            }
+        }
     }
 
     let title: String

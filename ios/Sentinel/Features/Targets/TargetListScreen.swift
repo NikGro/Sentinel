@@ -86,6 +86,7 @@ struct TargetGroupScreen: View {
     @State private var groupEditing: TargetGroupEditorContext?
     @State private var showsDissolve = false
     @State private var editing: TargetEditorContext?
+    @State private var query = ""
 
     var body: some View {
         if let group = lage.targetGroups[groupId] {
@@ -97,10 +98,19 @@ struct TargetGroupScreen: View {
                 } footer: {
                     Text("Blendet alle Ziele der Gruppe aus und ein; die Schalter der einzelnen Ziele bleiben, wie sie sind.")
                 }
-                TargetSections(groupId: groupId, query: "", selection: selection, open: open)
+                TargetSections(groupId: groupId, query: query, selection: selection, open: open)
             }
             .navigationTitle(group.data.name)
             .navigationBarTitleDisplayMode(.inline)
+            // Dasselbe Suchfeld wie in der Hauptansicht der Ziele.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if !selection.isActive {
+                    SearchField(text: $query, prompt: "Name, Kennzeichen, Anschrift")
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(Color(.systemGroupedBackground))
+                }
+            }
             // Im Auswahlmodus wie in der Hauptansicht: Auswahl-Kopfzeile statt Navigationsleiste, Aktionen unten.
             .toolbar(selection.isActive ? .hidden : .automatic, for: .navigationBar)
             .modifier(TargetSelectionChrome(selection: selection, subtitle: group.data.name,
@@ -204,7 +214,7 @@ private struct TargetSections: View {
                 }
             }
         }
-        if groupId != nil, Self.order.allSatisfy({ targets($0).isEmpty }) {
+        if groupId != nil, query.isEmpty, Self.order.allSatisfy({ targets($0).isEmpty }) {
             Section {
                 Text("Noch leer. In der Hauptansicht „Auswählen“ tippen (oder ein Ziel gedrückt halten), Ziele markieren und unten über das Ordnersymbol zur Gruppe hinzufügen.")
                     .foregroundStyle(.secondary)

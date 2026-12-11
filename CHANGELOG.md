@@ -2,6 +2,9 @@
 
 ## 0.46.1 (nur App)
 
+- Ziele: Gruppenansicht mit derselben Suchleiste wie die Hauptansicht; Kopfzeilen-Knöpfe überall mit weißen bzw.
+  schwarzen Symbolen wie in der Navigationsleiste (vorher blau in der Hauptansicht, weiß in der Gruppe).
+- Kurzübersicht: Knöpfe im Kopf wieder mit der bisherigen Symbolgröße.
 - Bedienkonzept rückwirkend angewandt: Bestätigen-Knöpfe überall mit Haken (Auswahlliste „Fertig“, Profil, Verlauf
   „Hinzufügen“), Editor-Titel einheitlich „… bearbeiten“ (Kartenobjekte, Beziehungen), Lage-Übersicht halbhoch über
   der Karte wie Ebenen und Fortbewegung. Prüfskript kennt zwei neue Regeln (Werkzeugleisten-Knöpfe, Editor-Titel).

@@ -33,6 +33,9 @@ Abweichungen werden mit `// bedienkonzept: ausnahme (Grund)` in derselben oder d
 - **Keine gefüllten Systemknöpfe** (`.borderedProminent`) – Glas (`.glass`, `.glassProminent`) oder Listenzeilen.
 - **Keine Abhaklisten von Hand** (`Image(systemName: "checkmark")` in eigener Zeile): Auswahl über `ChoiceSheet`.
 - **Keine langen Aufklappmenüs** für Ziele oder Kräfte (`ForEach(lage.sortedTargets)` in einem `Menu`).
+- **Kopfzeilen-Knöpfe** (TabHeader und Navigationsleiste) zeigen ihr Symbol in Primärfarbe (weiß bzw. schwarz), nie
+  blau; blau gefüllt ist nur die Hauptaktion (`prominent`).
+- **Unterseiten einer Liste** (z. B. eine Ziele-Gruppe) haben dasselbe Suchfeld (`SearchField`) wie die Hauptseite.
 - **Werkzeugleisten-Knöpfe** in `.confirmationAction`/`.cancellationAction` immer mit Symbol und Rolle (wird geprüft).
 - **Editor-Titel:** beim Anlegen „Neu: <Art>“ (bzw. „Neues Fahrzeug“, „Neue Gruppe“), beim Ändern „<Art> bearbeiten“
   (wird geprüft).

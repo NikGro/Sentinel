@@ -27,6 +27,8 @@ struct TabHeader<Actions: View>: View {
                         action
                             .labelStyle(.iconOnly)
                             .font(.system(size: 17, weight: .semibold))
+                            // Wie die Knöpfe der Navigationsleiste (z. B. in einer Gruppe): Symbol in Primärfarbe.
+                            .foregroundStyle(.primary)
                             .buttonStyle(.plain)
                             .glassCircleFrame()
                             .glassCircle()

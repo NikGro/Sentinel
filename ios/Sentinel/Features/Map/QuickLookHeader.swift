@@ -156,6 +156,6 @@ private struct RoundButton: View {
     let action: () -> Void
 
     var body: some View {
-        GlassCircleButton(title: label, symbol: symbol, prominent: prominent, action: action)
+        GlassCircleButton(title: label, symbol: symbol, prominent: prominent, size: .card, action: action)
     }
 }
