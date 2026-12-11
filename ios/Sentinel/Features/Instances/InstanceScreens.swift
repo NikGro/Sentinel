@@ -97,7 +97,8 @@ struct InstancesScreen: View {
                         title: "Dauerhafte Orte bearbeiten",
                         subtitle: "Gilt in allen Instanzen. Nur Werkzeuge für Markierungen.",
                         symbol: "pin.fill",
-                        isOpen: model.editsPermanentLayer
+                        isOpen: model.editsPermanentLayer,
+                        showsChevron: true
                     )
                 }
                 .tint(.primary)
@@ -195,6 +196,8 @@ private struct SpecialAreaRow: View {
     let subtitle: String
     let symbol: String
     let isOpen: Bool
+    /// Pfeil wie bei einer NavigationLink-Zeile, für Zeilen, die als Knopf woandershin führen.
+    var showsChevron = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -215,7 +218,18 @@ private struct SpecialAreaRow: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Theme.special)
             }
+            if showsChevron { DisclosureChevron() }
         }
+    }
+}
+
+/// Pfeil am Zeilenende wie bei `NavigationLink`, für Zeilen, die als Knopf eine andere Ansicht öffnen.
+struct DisclosureChevron: View {
+    var body: some View {
+        Image(systemName: "chevron.right")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.tertiary)
+            .accessibilityHidden(true)
     }
 }
 
@@ -225,14 +239,8 @@ struct PackagesScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(LageStore.self) private var lage
     @State private var creating = false
-    @State private var importing: Versioned<Instance>?
     @State private var deleting: Versioned<Instance>?
     @State private var editing: Versioned<Instance>?
-
-    /// Einsatz, in den übernommen wird: der geöffnete, oder beim Bearbeiten eines Pakets der vorherige.
-    private var targetInstance: Versioned<Instance>? {
-        lage.isPackageArea ? lage.instances[model.returnInstance ?? Instance.mainId] : lage.currentInstance
-    }
 
     var body: some View {
         List {
@@ -242,12 +250,12 @@ struct PackagesScreen: View {
                         .foregroundStyle(.secondary)
                 }
                 ForEach(lage.packages) { package in
-                    VStack(alignment: .leading, spacing: 8) {
+                    Button { model.openInstance(package.id) } label: {
                         HStack {
                             Image(systemName: "shippingbox.fill")
                                 .foregroundStyle(Theme.special)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(package.data.name).font(.headline)
+                                Text(package.data.name)
                                 if !package.data.beschreibung.isEmpty {
                                     Text(package.data.beschreibung)
                                         .font(.caption)
@@ -260,18 +268,10 @@ struct PackagesScreen: View {
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(Theme.special)
                             }
+                            DisclosureChevron()
                         }
-                        HStack {
-                            Button("Bearbeiten", systemImage: "pencil.and.outline") { model.openInstance(package.id) }
-                            Spacer()
-                            if let target = targetInstance {
-                                Button("In „\(target.data.name)“ übernehmen", systemImage: "square.and.arrow.down") { importing = package }
-                            }
-                        }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .font(.subheadline)
                     }
+                    .tint(.primary)
                     .swipeActions(edge: .trailing) {
                         Button("Löschen", systemImage: "trash", role: .destructive) { deleting = package }
                         Button("Umbenennen", systemImage: "pencil") { editing = package }
@@ -279,7 +279,7 @@ struct PackagesScreen: View {
                 }
                 Button("Neues Paket", systemImage: "plus.circle.fill") { creating = true }
             } footer: {
-                Text("Pakete liegen in einer Bibliothek auf dem Server und stehen in allen Instanzen zur Verfügung. Beim Bearbeiten sind nur die Werkzeuge zum Anlegen sichtbar.")
+                Text("Pakete liegen in einer Bibliothek auf dem Server. Übernommen werden sie in der Instanz unter Mehr, Ebenen und Pakete. Nach links wischen benennt um oder löscht.")
             }
         }
         .navigationTitle("Pakete")
@@ -294,18 +294,6 @@ struct PackagesScreen: View {
             InstanceForm(title: "Paket bearbeiten", name: package.data.name, description: package.data.beschreibung) { name, description in
                 lage.editInstance(package.id, name: name, description: description)
             }
-        }
-        .alert("„\(importing?.data.name ?? "")“ übernehmen?", isPresented: Binding(get: { importing != nil }, set: { if !$0 { importing = nil } })) {
-            Button("Abbrechen", role: .cancel) {}
-            Button("Übernehmen") {
-                guard let package = importing, let target = targetInstance else { return }
-                // Aus einem geöffneten Paket heraus zuerst zurück in den Einsatz, dann übernehmen. Der Server
-                // verarbeitet beides in dieser Reihenfolge, weil beides über dieselbe Verbindung geht.
-                if lage.isPackageArea { model.openInstance(target.id) }
-                lage.importPackage(package.id)
-            }
-        } message: {
-            Text("Alle Objekte des Pakets werden in „\(targetInstance?.data.name ?? "")“ kopiert und sind danach eigenständige Objekte dieser Instanz. Das lässt sich nicht rückgängig machen.")
         }
         .alert("Paket „\(deleting?.data.name ?? "")“ löschen?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
             Button("Abbrechen", role: .cancel) {}

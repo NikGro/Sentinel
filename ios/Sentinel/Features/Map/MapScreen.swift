@@ -451,8 +451,13 @@ struct MapScreen: View {
         .onChange(of: bottomBarTop) { refocusSearchPin() }
         // Tempo und Tempolimit: eigene Ansicht, die allein am GPS hängt (siehe `MapSpeedOverlay`).
         .overlay(alignment: .bottomLeading) {
-            MapSpeedOverlay(followsMe: followsMe, bottomPadding: bottomAreaHeight + Theme.barSpacing)
+            // In den Sonderbereichen (dauerhafte Orte, Paket) kein Tempo und kein Tempolimit.
+            if !reducedTools {
+                MapSpeedOverlay(followsMe: followsMe, bottomPadding: bottomAreaHeight + Theme.barSpacing)
+            }
         }
+        // Sonderbereiche: ohne Tab-Leiste, die Leiste des Bereichs rückt nach unten; zurück über „Fertig“.
+        .toolbar(reducedTools ? .hidden : .automatic, for: .tabBar)
         .overlay(alignment: .topTrailing) {
             if tapMode == .none, searchPin == nil {
                 sideButtons

@@ -4,6 +4,10 @@
 
 - Karte: Tipp auf das eigene Symbol öffnet im Fahrzeug dessen Ansicht, im ÖPNV die Fahrt (falls in der Lage), sonst
   die eigene Ansicht wie im Kräfte-Tab.
+- Sonderbereiche: „Dauerhafte Orte bearbeiten“ mit Pfeil wie „Paket vorbereiten“; auf der Karte kein Tempo/Tempolimit
+  und keine Tab-Leiste, die Bereichsleiste rückt nach unten.
+- Pakete: ganze Zeile öffnet das Paket (mit Pfeil); „Bearbeiten“ und „In … übernehmen“ entfallen (übernommen wird in
+  der Instanz unter Mehr, Ebenen und Pakete).
 - Mehr: Schalter „Standort teilen“ (an = geteilt, aus = pausiert) statt „Standort pausieren“ einzuschalten.
 - Ziele-Gruppe: Schalter „Gruppe auf der Karte“ innerhalb der Gruppe entfällt; ein- und ausblenden in der Zielliste.
 
