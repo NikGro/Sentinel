@@ -486,8 +486,8 @@ def oepnv(raster, log=print) -> tuple[pd.DataFrame, pd.DataFrame]:
         h = h.groupby("haltestelle")[["x", "y"]].mean()
         pts = gpd.GeoSeries(gpd.points_from_xy(h.x, h.y), crs=CRS)
         s[f"dist_{art}_m"] = _abstand(mitten, pts)
-        # Haltestellen im Umkreis von 1 km um die Kachelmitte.
-        umkreis = gpd.sjoin(gpd.GeoDataFrame(geometry=mitten.buffer(1000).values, crs=CRS), gpd.GeoDataFrame(geometry=pts.values, crs=CRS),
+        # Haltestellen im Umkreis der Kachelmitte: Bahn 1 km, Bus 500 m (wie im alten Satz).
+        umkreis = gpd.sjoin(gpd.GeoDataFrame(geometry=mitten.buffer(1000 if art == "bahn" else 500).values, crs=CRS), gpd.GeoDataFrame(geometry=pts.values, crs=CRS),
                             predicate="contains", how="left")
         s[f"n_halt_{art}"] = umkreis.index_right.notna().groupby(level=0).sum().reindex(range(len(mitten))).fillna(0).astype(int).values
     s = s[["zelle_id", "dist_bahn_m", "n_halt_bahn", "dist_bus_m", "n_halt_bus"]]
