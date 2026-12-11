@@ -1,6 +1,6 @@
 # Änderungen
 
-## Noch nicht veröffentlicht
+## 0.46.1 (nur App)
 
 - Bedienkonzept rückwirkend angewandt: Bestätigen-Knöpfe überall mit Haken (Auswahlliste „Fertig“, Profil, Verlauf
   „Hinzufügen“), Editor-Titel einheitlich „… bearbeiten“ (Kartenobjekte, Beziehungen), Lage-Übersicht halbhoch über
