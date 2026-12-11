@@ -153,6 +153,8 @@ struct GradientSpurLines: MapContent {
     var liveEnd: CLLocationCoordinate2D?
     /// Zeitspanne für die Farbe nach Alter (für ein Teilstück der Spur dieselbe Skala wie die ganze Spur).
     var timeRange: ClosedRange<Date>?
+    /// Frühere Punkte derselben Spur (wachsendes Ende): erkennen, ob das Ende über schon Befahrenes läuft.
+    var before: [SpurPunkt] = []
 
     static let opacity = 0.75
     /// Einheitliche Breite für Spur und Endstück (vorher sprang die Dicke zwischen Teilen und Darstellungen).
@@ -165,8 +167,46 @@ struct GradientSpurLines: MapContent {
 
     /// Feld von etwa 25 m, in dem ein Punkt liegt (für die Häufigkeit).
     static func cell(_ point: GeoPoint) -> String {
+        let c = cellXY(point)
+        return "\(c.x)|\(c.y)"
+    }
+
+    static func cellXY(_ point: GeoPoint) -> (x: Int, y: Int) {
         let latStep = 25.0 / 110_540, lonStep = 25.0 / (111_320 * cos(53.5 * .pi / 180))
-        return "\(Int((point.lat / latStep).rounded()))|\(Int((point.lon / lonStep).rounded()))"
+        return (Int((point.lat / latStep).rounded()), Int((point.lon / lonStep).rounded()))
+    }
+
+    /// Häufigkeit: Liegt der Punkt auf einer früheren Durchfahrt (ein Punkt höchstens 15 m entfernt, der auf der
+    /// Spur über 60 m zurückliegt, also nicht zum gerade gefahrenen Stück gehört)? Dort zeichnet die Karte keine zweite
+    /// Linie, die vorhandene färbt sich um. `before`: frühere Punkte derselben Spur (für das wachsende Ende).
+    static func repeated(_ punkte: [SpurPunkt], before: [SpurPunkt] = []) -> [Bool] {
+        var grid: [Int64: [(point: GeoPoint, along: Double)]] = [:]
+        var along = 0.0
+        var previous: GeoPoint?
+        func key(_ x: Int, _ y: Int) -> Int64 { Int64(x) << 32 | Int64(UInt32(truncatingIfNeeded: y)) }
+        func visit(_ p: SpurPunkt) -> Bool {
+            if let previous { along += previous.distance(to: p.point) }
+            previous = p.point
+            let c = cellXY(p.point)
+            var old = false
+            search: for dx in -1...1 {
+                for dy in -1...1 {
+                    for q in grid[key(c.x + dx, c.y + dy)] ?? [] where along - q.along > 60 && q.point.distance(to: p.point) < 15 {
+                        old = true
+                        break search
+                    }
+                }
+            }
+            // Je Feld genügen wenige Punkte (die frühesten zählen); Stehenbleiben füllt das Feld nicht.
+            var list = grid[key(c.x, c.y)] ?? []
+            if list.count < 16, list.last.map({ p.point.distance(to: $0.point) > 5 || along - $0.along > 60 }) ?? true {
+                list.append((point: p.point, along: along))
+                grid[key(c.x, c.y)] = list
+            }
+            return old
+        }
+        for p in before { _ = visit(p) }
+        return punkte.map(visit)
     }
 
     /// Durchfahrten je Feld einer Spur: jede neue Einfahrt in ein Feld zählt einmal.
@@ -187,6 +227,7 @@ struct GradientSpurLines: MapContent {
     /// Stücke, deren Farbe von Stück zu Stück nur wenig wechselt; das wirkt wie ein Verlauf und hat feste Breite (wie
     /// die einfarbige Routenlinie). Lücken als eigene, gestrichelte Stücke.
     private var pieces: [(id: String, coordinates: [CLLocationCoordinate2D], color: Color?)] {
+        if byFrequency { return frequencyPieces }
         let punkte = spur.punkte
         guard punkte.count >= 2, let firstPoint = punkte.first?.date, let lastPoint = punkte.last?.date else { return [] }
         let first = timeRange?.lowerBound ?? firstPoint
@@ -219,6 +260,61 @@ struct GradientSpurLines: MapContent {
             start = end
         }
         return result.map { (id: $0.0, coordinates: $0.1, color: $0.2) }
+    }
+
+    /// Häufigkeit: Wiederholte Durchfahrten zeichnen keine zweite Linie; die schon vorhandene Linie färbt sich um.
+    /// Die Farbe ist über etwa 30 m geglättet und in feine Stufen geteilt, sodass die Übergänge wie ein Verlauf
+    /// wirken (bei fester Breite, siehe oben).
+    private var frequencyPieces: [(id: String, coordinates: [CLLocationCoordinate2D], color: Color?)] {
+        let punkte = spur.punkte
+        guard punkte.count >= 2 else { return [] }
+        let counts = sharedCounts ?? Self.passes(Spur(subject: spur.subject, punkte: before + punkte))
+        let repeats = Self.repeated(punkte, before: before)
+        let raw = punkte.map { Double(min(counts[Self.cell($0.point)] ?? 1, 5) - 1) / 4 }
+        // Entlang der Linie glätten: Mittel über ±30 m.
+        var along = [0.0]
+        for i in 1..<punkte.count { along.append(along[i - 1] + punkte[i - 1].point.distance(to: punkte[i].point)) }
+        var smooth = raw
+        var lo = 0, hi = 0, sum = 0.0
+        for i in punkte.indices {
+            while hi < punkte.count, along[hi] <= along[i] + 30 { sum += raw[hi]; hi += 1 }
+            while along[lo] < along[i] - 30 { sum -= raw[lo]; lo += 1 }
+            smooth[i] = sum / Double(hi - lo)
+        }
+        let steps = 24.0
+        func level(_ i: Int) -> Int { Int(((smooth[i] + smooth[i + 1]) / 2 * steps).rounded()) }
+        func key(_ i: Int, gap: Bool) -> String { "\(gap ? "l" : "f")\(Int(punkte[i].date.timeIntervalSince1970 * 10))" }
+        var result: [(id: String, coordinates: [CLLocationCoordinate2D], color: Color?)] = []
+        var current: (start: Int, level: Int, coordinates: [CLLocationCoordinate2D])?
+        func flush() {
+            if let c = current, c.coordinates.count >= 2 {
+                result.append((id: key(c.start, gap: false), coordinates: c.coordinates, color: Self.color(Double(c.level) / steps)))
+            }
+            current = nil
+        }
+        for i in 0..<(punkte.count - 1) {
+            if spur.isGap(after: i) {
+                flush()
+                if !(repeats[i] && repeats[i + 1]) {
+                    result.append((id: key(i, gap: true), coordinates: [punkte[i].point.coordinate, punkte[i + 1].point.coordinate], color: nil))
+                }
+                continue
+            }
+            if repeats[i] && repeats[i + 1] {
+                flush()
+                continue
+            }
+            let l = level(i)
+            if let c = current, c.level == l, c.coordinates.count < 400 {
+                current?.coordinates.append(punkte[i + 1].point.coordinate)
+            } else {
+                // Anschluss ohne Lücke: Das neue Stück beginnt am Ende des vorigen.
+                flush()
+                current = (i, l, [punkte[i].point.coordinate, punkte[i + 1].point.coordinate])
+            }
+        }
+        flush()
+        return result
     }
 
     var body: some MapContent {
@@ -409,7 +505,9 @@ struct OwnTrailEndLayer: MapContent {
         if let here = anchor.coordinate,
            let track = state.tracks.first(where: { $0.gradient && $0.spur.subject.key == state.liveSubjectKey }),
            let last = state.withLiveTail(track).punkte.last,
-           MKMapPoint(last.point.coordinate).distance(to: MKMapPoint(here)) < 300 {
+           MKMapPoint(last.point.coordinate).distance(to: MKMapPoint(here)) < 300,
+           // Häufigkeit auf schon befahrener Strecke: kein zweites Linienstück über der vorhandenen Linie.
+           !(track.byFrequency && (state.sharedFrequency[GradientSpurLines.cell(last.point)] ?? 1) > 1) {
             let color: Color = track.byFrequency
                 ? GradientSpurLines.color(Double(min(state.sharedFrequency[GradientSpurLines.cell(last.point)] ?? 1, 5) - 1) / 4)
                 : GradientSpurLines.color(1)
@@ -433,7 +531,8 @@ struct StoredTracksLayer: MapContent {
                 let range = whole.punkte.first.flatMap { first in whole.punkte.last.map { first.date...$0.date } }
                 GradientSpurLines(spur: track.spur, byFrequency: track.byFrequency, sharedCounts: shared, timeRange: range)
                 if let tail = state.liveTail(of: track) {
-                    GradientSpurLines(spur: tail, byFrequency: track.byFrequency, sharedCounts: shared, timeRange: range)
+                    GradientSpurLines(spur: tail, byFrequency: track.byFrequency, sharedCounts: shared, timeRange: range,
+                                      before: track.byFrequency ? Array(track.spur.punkte.dropLast()) : [])
                 }
             } else {
                 SpurLines(spur: track.spur, title: title(track.spur.subject))

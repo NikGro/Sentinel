@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.48.4
+
+- Standortspur nach Häufigkeit: Fährt man eine Strecke erneut, legt die Karte keine zweite Linie mehr darüber, sondern
+  die vorhandene Linie färbt sich um. Die Farbe geht weich in die nächste über (über etwa 30 m geglättet, in feinen
+  Stufen) statt stückweise je Feld.
+
 ## 0.48.3
 
 - Kurzübersicht: öffnet immer zuerst in der niedrigen Stufe (auch nach Tipp auf ein Symbol, aus der Liste oder über
