@@ -33,6 +33,7 @@ interface Detail extends ProjectSummary {
   wichtigkeit?: { gruppe: string; prozent: number }[];
   rueckblick?: { zeitraum?: string; faelle?: number; ergebnisse: { verfahren: string; treffer: number; ci95?: number[] }[] };
   faelle?: { gelesen?: number; genutzt?: number; letzterFall?: string };
+  letzterImport?: { zeit?: string; zeilenNeu?: number; netto?: number; doppelt?: number; hinweise?: string[] };
   standard?: { geduld?: number; minVerbesserungProzent?: number; minuten?: number };
   training?: { phase?: string; sekunden?: number; versuche?: number; qualitaet?: number | null };
 }
@@ -323,6 +324,21 @@ function ProjectDetail(props: { name: string; reload: () => Promise<void>; close
         <p class="hint">
           Falldaten: {d.faelle.gelesen ?? '–'} gelesen, {d.faelle.genutzt ?? '–'} genutzt, letzter Fall {day(d.faelle.letzterFall)}.
         </p>
+      )}
+      {d.letzterImport && (
+        <div class="hint">
+          Letzter Import{d.letzterImport.zeit ? ` vom ${d.letzterImport.zeit}` : ''}: {d.letzterImport.zeilenNeu ?? '–'} Zeilen, {d.letzterImport.netto ?? '–'} neue Fälle
+          {d.letzterImport.doppelt ? `, ${d.letzterImport.doppelt} schon vorhanden` : ''}.
+          {(d.letzterImport.hinweise ?? []).length > 0 ? (
+            <ul>
+              {d.letzterImport.hinweise!.map((h) => (
+                <li key={h}>{h}</li>
+              ))}
+            </ul>
+          ) : (
+            ' Keine Auffälligkeiten.'
+          )}
+        </div>
       )}
       <Field label="Falldaten (CSV)">
         <input type="file" accept=".csv,text/csv,text/plain" onChange={(e) => (file.value = e.currentTarget.files?.[0] ?? null)} />

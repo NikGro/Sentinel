@@ -241,6 +241,14 @@ struct ArgusProjectDetail: Decodable, Sendable {
         let ausgeschlossen: [String: Int]?
     }
 
+    struct ImportCheck: Decodable, Hashable, Sendable {
+        let zeit: String?
+        let zeilenNeu: Int?
+        let netto: Int?
+        let doppelt: Int?
+        let hinweise: [String]?
+    }
+
     let name: String
     let beschreibung: String?
     let modell: ArgusModelInfo?
@@ -251,6 +259,8 @@ struct ArgusProjectDetail: Decodable, Sendable {
     let letzteSuche: Search?
     let rueckblick: Backtest?
     let faelle: Cases?
+    /// Prüfung der zuletzt importierten Datei (Hinweise zu Lücken, Doppelten, unplausiblen Angaben).
+    let letzterImport: ImportCheck?
     let steuerung: ArgusStopRulesOptional?
     let standard: ArgusStopRulesOptional?
     let training: ArgusLiveTraining?

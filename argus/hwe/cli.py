@@ -32,7 +32,7 @@ def main():
     if a.befehl == "prognose":
         prognose.erzeuge(pr, a.tage, log)
     elif a.befehl == "import":
-        log(json.dumps(faelle.importiere(pr, a.datei, a.modus), ensure_ascii=False))
+        log(json.dumps(faelle.importiere(pr, a.datei, a.modus, log), ensure_ascii=False))
         log("Import abgeschlossen. Als Nächstes: Aufbereiten.")
     elif a.befehl == "aufbereiten":
         log(json.dumps(faelle.aufbereite(pr), ensure_ascii=False, indent=1, default=str))
@@ -47,7 +47,7 @@ def main():
         if a.datei:
             modell.live_phase(pr.name, "import")
             log("Import ...")
-            log(json.dumps(faelle.importiere(pr, a.datei, a.modus), ensure_ascii=False))
+            log(json.dumps(faelle.importiere(pr, a.datei, a.modus, log), ensure_ascii=False))
         aufb = pr / "faelle" / "aufbereitung.json"
         # Neu trainieren legt auch das Gebiet neu fest (aeusserste Faelle = Rand) und bereitet deshalb immer auf.
         if roh.exists() and (a.ziel == "neu" or a.datei or not aufb.exists() or aufb.stat().st_mtime < roh.stat().st_mtime):

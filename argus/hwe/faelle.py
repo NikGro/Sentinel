@@ -21,7 +21,7 @@ import geopandas as gpd
 import numpy as np
 import pandas as pd
 
-from . import gebiet, pfade
+from . import gebiet, pfade, pruefung
 
 TZ = "Europe/Berlin"
 PFLICHT = ["Strasse", "Hausnummer", "Plz", "Breitengrad", "Längengrad", "Datum", "BisDatum", "Uhrzeit", "BisUhrzeit"]
@@ -46,19 +46,30 @@ def pruefe(df: pd.DataFrame) -> list[str]:
     return [c for c in PFLICHT if c not in df.columns]
 
 
-def importiere(projekt: Path, quelle, modus: str = "anhaengen") -> dict:
-    """modus: 'anhaengen' (neue Zeilen dazu, identische entfallen) oder 'ersetzen'."""
-    neu = lese_csv(quelle)
-    fehlt = pruefe(neu)
-    if fehlt:
-        raise ValueError("Spalten fehlen: " + ", ".join(fehlt))
+def importiere(projekt: Path, quelle, modus: str = "anhaengen", log=print) -> dict:
+    """modus: 'anhaengen' (neue Zeilen dazu, Doppelte entfallen) oder 'ersetzen'. Prueft die Datei vorher
+    (pruefung.py): grobe Fehler brechen mit Erklaerung ab, alles andere wird als Hinweis gemeldet."""
+    roh = bytes(quelle) if isinstance(quelle, (bytes, bytearray)) else Path(quelle).read_bytes()
     ziel = projekt / "faelle" / "faelle_roh.csv"
     ziel.parent.mkdir(parents=True, exist_ok=True)
-    alt = lese_csv(ziel) if (ziel.exists() and modus == "anhaengen") else pd.DataFrame(columns=neu.columns)
-    n_alt = len(alt)
-    alles = pd.concat([alt, neu], ignore_index=True).drop_duplicates()
+    alt = lese_csv(ziel) if (ziel.exists() and modus == "anhaengen") else None
+    e = pruefung.pruefe(roh, alt, pfade.heute())
+    if e.fehler:
+        raise ValueError("Die Datei kann so nicht übernommen werden: " + " ".join(e.fehler))
+    for h in e.hinweise:
+        log("Hinweis: " + h)
+    n_alt = 0 if alt is None else len(alt)
+    alles = e.daten
     alles.to_csv(ziel, sep=";", index=False, encoding="utf-8")
-    return {"zeilen_neu_gelesen": len(neu), "zeilen_vorher": n_alt, "zeilen_jetzt": len(alles), "netto_aenderung": len(alles) - n_alt}
+    # Ergebnis der Pruefung fuer die Projektansicht (App, Web): bleibt bis zum naechsten Import stehen.
+    (ziel.parent / "import_pruefung.json").write_text(json.dumps({
+        "zeit": time.strftime("%Y-%m-%d %H:%M"), "zeilenNeu": e.statistik["zeilen_neu"], "netto": len(alles) - n_alt,
+        "doppelt": e.statistik["doppelt"] + e.statistik["aktenzeichen"] + e.statistik["nachgetragen"],
+        "hinweise": e.hinweise}, ensure_ascii=False, indent=1))
+    return {"zeilen_neu_gelesen": e.statistik["zeilen_neu"], "zeilen_vorher": n_alt, "zeilen_jetzt": len(alles),
+            "netto_aenderung": len(alles) - n_alt, "doppelt": e.statistik["doppelt"],
+            "aktenzeichen": e.statistik["aktenzeichen"], "nachgetragen": e.statistik["nachgetragen"],
+            "hinweise": len(e.hinweise)}
 
 
 # ---------------------------------------------------------------- Geokodierung

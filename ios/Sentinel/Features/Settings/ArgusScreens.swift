@@ -212,6 +212,7 @@ struct ArgusProjectScreen: View {
                     }
                 }
                 casesSection(detail)
+                importSection(detail)
                 Section {
                     Button("Neu trainieren …", systemImage: "sparkles") { training = .neu }
                     Button("Mit neuen Fällen weitertrainieren …", systemImage: "plus.square.on.square") { training = .weiter }
@@ -317,6 +318,29 @@ struct ArgusProjectScreen: View {
                     LabeledContent("Ausgeschlossen: \(grund)", value: "\(anzahl)")
                         .foregroundStyle(.secondary)
                 }
+            }
+        }
+    }
+
+    @ViewBuilder private func importSection(_ detail: ArgusProjectDetail) -> some View {
+        if let check = detail.letzterImport {
+            let hinweise = check.hinweise ?? []
+            let wann = check.zeit.map { " vom \(ArgusFormat.dateTime($0))" } ?? ""
+            Section {
+                if let neu = check.zeilenNeu { LabeledContent("Zeilen in der Datei", value: "\(neu)") }
+                if let netto = check.netto { LabeledContent("Neue Fälle", value: "\(netto)") }
+                if let doppelt = check.doppelt, doppelt > 0 { LabeledContent("Schon vorhanden", value: "\(doppelt)") }
+                ForEach(hinweise, id: \.self) { hinweis in
+                    Label(hinweis, systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline)
+                        .symbolRenderingMode(.multicolor)
+                }
+            } header: {
+                Text("Letzter Import")
+            } footer: {
+                Text(hinweise.isEmpty
+                     ? "Die Datei\(wann) war in Ordnung."
+                     : "Hinweise zur Datei\(wann). Die Fälle wurden übernommen; fehlen Daten oder sind Angaben falsch, den Export korrigiert nachliefern.")
             }
         }
     }

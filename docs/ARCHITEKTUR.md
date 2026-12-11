@@ -91,6 +91,14 @@ Training, Vorhersage und Rückblick-Test als Hintergrundauftrag (einer zur Zeit)
 Vorhersagedatei (Ringspeicher), damit man auch eine vergangene Schicht auswerten kann. Weitertrainieren übernimmt den
 neuesten Datenbestand immer (mindestens 10 Runden, solange der Prüfwert höchstens 1 % schlechter wird).
 
+**Importprüfung.** Jede Falldatei läuft vor der Übernahme durch `hwe/pruefung.py`. Harte Fehler (unlesbar, falsches
+Trennzeichen, fehlende Pflichtspalten, kein lesbares Datum) lehnen die Datei mit Erklärung ab (HTTP 422, `fehlerliste`).
+Sonst gleicht sie bekannte Spaltennamen an, vereinheitlicht Datum, Uhrzeit, Koordinaten und Straßenschreibweise und
+meldet Hinweise: Lücken zum Bestand (über 14 Tage) und im Bestand, Doppelte (per Aktenzeichen, sonst über die
+vereinheitlichten Pflichtspalten), nachgetragene Tatzeit-Enden, Orte außerhalb Hamburgs oder vertauschte Koordinaten,
+Zeiten in der Zukunft. Das Ergebnis des letzten Imports steht in `faelle/import_pruefung.json` und als
+`letzterImport` in der Projektansicht (App und Web).
+
 **Gebiet.** Jedes Projekt rechnet auf 500-m-Kacheln mit festen Raummerkmalen (Zensus, Bodenrichtwerte, OSM,
 HVV-Fahrplan). Beim ersten Training („Neu trainieren“) legen die äußersten Fälle das Gebiet fest: alle Hamburger
 Kacheln, die die konvexe Hülle der Fallorte berühren (`projekt/gebiet/`). Grundlage ist der Hamburg-Satz (OSM aus dem Geofabrik-Extrakt Hamburg) unter

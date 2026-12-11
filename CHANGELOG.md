@@ -7,6 +7,12 @@
   das Modell dann unverändert, und das Protokoll meldete trotzdem „Modell gespeichert“.
 - Neue Fälle wirken sofort auf die Vorhersage: Sind die Falldaten neuer als die Vorhersage, rechnet Argus sie neu
   (Verlaufs- und Near-Repeat-Merkmale kommen aus den Falldaten), nicht erst am nächsten Tag.
+- Argus Predict, Falldaten prüfen: Passt eine Datei nicht (falsches Trennzeichen, fehlende Spalten, kein lesbares
+  Datum), lehnt Argus sie mit Erklärung ab, was fehlt und was erwartet wird. Bei lesbaren Dateien gibt es Hinweise:
+  Lücken zum bisherigen Bestand und innerhalb des Bestands, erkannte Doppelte (über das Aktenzeichen, sonst über die
+  Pflichtspalten mit vereinheitlichter Schreibweise von Datum, Uhrzeit und Straße), nachgetragene Tatzeit-Enden,
+  Orte außerhalb Hamburgs oder vertauschte Koordinaten. Das Ergebnis des letzten Imports steht in App und Web im
+  Projekt unter „Letzter Import“.
 
 ## 0.48.1
 

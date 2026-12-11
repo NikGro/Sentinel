@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import auswertung, gebiet, job, modell, pfade
+from . import auswertung, faelle, gebiet, job, modell, pfade, pruefung
 
 NAME = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 MAX_UPLOAD = 200 * 1024 * 1024
@@ -139,6 +139,9 @@ def projekt_detail(name: str) -> dict:
                          "koordinatenNachgetragen": stat.get("koordinaten_nachgetragen"),
                          "letzterFall": str(stat.get("letzter_fall", ""))[:10], "gruppen": stat.get("gruppen"),
                          "ausgeschlossen": stat.get("ausgeschlossen")}
+    imp = _json(pr / "faelle" / "import_pruefung.json")
+    if imp:
+        out["letzterImport"] = imp
     ctl = modell.steuerung_lesen(name)
     out["steuerung"] = {"geduld": ctl.get("geduld"), "minVerbesserungProzent": (ctl.get("min_verb") or modell.MIN_VERBESSERUNG) * 100,
                         "minuten": ctl.get("minuten")}
@@ -344,7 +347,14 @@ class Handler(BaseHTTPRequestHandler):
             raise Fehler(409, "Es läuft bereits ein Auftrag.")
         args = ["lauf", "--projekt", name, "--ziel", ziel]
         daten = self._body()
+        hinweise: list[str] = []
         if daten:
+            alt_datei = pr / "faelle" / "faelle_roh.csv"
+            alt = faelle.lese_csv(alt_datei) if (ziel == "weiter" and alt_datei.exists()) else None
+            pruef = pruefung.pruefe(daten, alt, pfade.heute())
+            if pruef.fehler:
+                raise Fehler(422, "Die Datei kann so nicht übernommen werden: " + " ".join(pruef.fehler), fehlerliste=pruef.fehler)
+            hinweise = pruef.hinweise
             datei = pr / "faelle" / f"upload_{datetime.now():%Y%m%d_%H%M%S}.csv"
             datei.parent.mkdir(parents=True, exist_ok=True)
             datei.write_bytes(daten)
@@ -358,7 +368,7 @@ class Handler(BaseHTTPRequestHandler):
                 args += ["--minuten", str(float(q["minuten"]))]
         modell.live_loeschen(name)
         beschreibung = "Neu trainieren" if ziel == "neu" else "Weitertrainieren"
-        return _job_kurz(job.starte(f"{beschreibung} ({name})", args, "training"))
+        return {**_job_kurz(job.starte(f"{beschreibung} ({name})", args, "training")), "hinweise": hinweise}
 
     def _auswertung(self, name: str, q: dict) -> dict:
         """Zeitraum von (Tag + Stunde) bis (Tag + Stunde, exklusiv), durchgehend; hoechstens 10 Tage."""

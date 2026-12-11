@@ -158,6 +158,16 @@ class SchnittstelleTest(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return e.code, json.loads(e.read())
 
+    def test_falsche_datei_wird_erklaert(self):
+        req = urllib.request.Request(self.basis + "/projekte/test_synthetisch/training?ziel=neu", data=b"Name;Ort\nA;B\n",
+                                     method="POST", headers={"Content-Type": "text/csv"})
+        with self.assertRaises(urllib.error.HTTPError) as fehler:
+            urllib.request.urlopen(req)
+        self.assertEqual(fehler.exception.code, 422)
+        d = json.loads(fehler.exception.read())
+        self.assertIn("Es fehlen Spalten", d["fehler"])
+        self.assertTrue(d["fehlerliste"])
+
     def test_status(self):
         code, d = self.abruf("/status")
         self.assertEqual(code, 200)
