@@ -60,6 +60,19 @@ statt jede Änderung sofort einzubauen. Erledigtes wandert mit Version ins CHANG
 
 ### Offen
 
+- **Eingestiegene Zielperson: worin sie ist, fehlt in ihrer Detailansicht** (gemeldet 11.12. für Gebäude, gilt laut
+  Code genauso für Zielfahrzeuge und ÖPNV). Unter „Unterwegs“ steht nur der Knopf „Verlassen“ bzw. „Aussteigen“; der
+  Name des Gebäudes bzw. Fahrzeugs steht nur klein im Abschnittsfuß (`TargetMovementSection`, „Im Gebäude: …“) und geht
+  unter. Umgekehrt zeigt das Gebäude den Namen der Person links neben dem Knopf. Künftig spiegelbildlich: eine Zeile mit
+  Symbol und Namen des Gebäudes bzw. Fahrzeugs (antippbar, öffnet es), rechts daneben „Verlassen“ bzw. „Aussteigen“.
+- **Auswahlmodus der Zielliste wie in Apples Mail** (gewünscht 11.12., Bildschirmfoto Mail liegt vor): statt der
+  Statuszeile mit blauen Kreisen (`SelectionStatusRow`, `SelectionCircle`) die Kopfzeile im Auswahlmodus umbauen:
+  - links eine Glaskapsel „Alle auswählen“ (bzw. „Keine auswählen“),
+  - in der Mitte „N ausgewählt“ mit kleiner Unterzeile (z. B. Gruppe bzw. „Alle Ziele“),
+  - rechts eine Glasgruppe mit „x“ (beenden) und „…“ (weitere Aktionen),
+  - unten eine schwebende Glasleiste mit den häufigen Aktionen als Symbolknöpfe: zur Gruppe hinzufügen, auf der Karte
+    ein/aus, löschen. Selten Benutztes bleibt im „…“.
+  - Gleich in der Gruppenansicht und überall, wo es später eine Mehrfachauswahl in Listen gibt.
 - **Geofence für Fahnder, Einsatzfahrzeuge und Tracker:** Die gemeinsame Auswahlliste ist umgesetzt (siehe CHANGELOG,
   „Noch nicht veröffentlicht“); der Geofence bietet aber nur Ziele an, weil der Server (`checkGeofences`) nur Ziele
   auswertet. Server erweitern (Einträge wie `SpurRef` mit Art und ID), dann in der Auswahl die Abschnitte Fahnder,
