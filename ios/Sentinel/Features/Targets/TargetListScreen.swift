@@ -91,13 +91,6 @@ struct TargetGroupScreen: View {
     var body: some View {
         if let group = lage.targetGroups[groupId] {
             List {
-                Section {
-                    Toggle(isOn: Binding(get: { lage.isGroupShown(groupId) }, set: { lage.setGroupShown(groupId, $0) })) {
-                        Label("Gruppe auf der Karte", systemImage: "map")
-                    }
-                } footer: {
-                    Text("Blendet alle Ziele der Gruppe aus und ein; die Schalter der einzelnen Ziele bleiben, wie sie sind.")
-                }
                 TargetSections(groupId: groupId, query: query, selection: selection, open: open)
             }
             .navigationTitle(group.data.name)

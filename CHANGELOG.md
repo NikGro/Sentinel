@@ -1,5 +1,9 @@
 # Änderungen
 
+## Noch nicht veröffentlicht
+
+- Ziele-Gruppe: Schalter „Gruppe auf der Karte“ innerhalb der Gruppe entfällt; ein- und ausblenden in der Zielliste.
+
 ## 0.46.1 (nur App)
 
 - Ziele: Gruppenansicht mit derselben Suchleiste wie die Hauptansicht; Kopfzeilen-Knöpfe überall mit weißen bzw.
