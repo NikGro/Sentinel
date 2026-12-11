@@ -40,7 +40,7 @@ Abweichungen werden mit `// bedienkonzept: ausnahme (Grund)` in derselben oder d
 - **Editor-Titel:** beim Anlegen „Neu: <Art>“ (bzw. „Neues Fahrzeug“, „Neue Gruppe“), beim Ändern „<Art> bearbeiten“
   (wird geprüft).
 - **Blätter über der Karte** öffnen mit `presentationDetents([.medium, .large])`, damit die Karte sichtbar bleibt
-  (Ausnahmen: Suche knapp volle Höhe, Kurzübersicht mit eigener niedriger Stufe). **Lange Formulare** (Ziel, Kraft,
+  (Ausnahmen: Suche knapp volle Höhe, Kurzübersicht mit eigener niedriger Stufe, in der sie immer öffnet). **Lange Formulare** (Ziel, Kraft,
   Fahrzeug, Instanz, Paket) öffnen in voller Höhe, **kurze Eingaben** (Funkkanal) mit fester Höhe.
 - **Leere Zustände:** in Listen eine Zeile mit kurzem sekundärem Text, der sagt, wie man etwas anlegt; ist eine ganze
   Ansicht leer oder ihr Gegenstand entfernt, `ContentUnavailableView`.

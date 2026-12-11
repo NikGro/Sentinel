@@ -178,15 +178,15 @@ extension MapScreen {
         guard let me = lage.me else { return }
         tapMarker = nil
         if let vehicle = lage.vehicle(of: me.data) {
-            present(.vehicle(vehicle.id), low: false)
+            present(.vehicle(vehicle.id))
             return
         }
         if me.data.fortbewegung == .oepnv, let tripId = me.data.oepnv?.linienId,
            let object = (objects(.oepnvfahrzeug) + objects(.oepnvlinie)).first(where: { $0.data.fahrt?.id == tripId }) {
-            present(.object(object.id), low: false)
+            present(.object(object.id))
             return
         }
-        present(.member(me.id), low: false)
+        present(.member(me.id))
     }
 
     func tapHitsSymbol(_ point: CGPoint, proxy: MapProxy) -> Bool {
@@ -280,13 +280,13 @@ extension MapScreen {
             guard let track = storedTracks.selectedTrack, let objectId = hit.trackId.split(separator: "|").first.map(String.init),
                   lage.mapObjects[objectId] != nil else { return }
             tapMarker = track.spur.sample(index: hit.index, fraction: hit.fraction).punkt.point
-            present(.object(objectId), low: true)
+            present(.object(objectId))
         } else {
             let id = shapeIds[index - tracks.count]
             storedTracks.selected = nil
             tapMarker = pointOnLine(of: id, near: tap, proxy: proxy)
             guard lage.mapObjects[id] != nil, tapMode == .none else { return }
-            present(.object(id), low: tapMarker != nil)
+            present(.object(id))
         }
         focusTapMarker()
     }
@@ -298,7 +298,7 @@ extension MapScreen {
     }
 
     /// Kurzübersicht öffnen; nach einem Tipp auf eine Strecke zunächst niedrig.
-    func present(_ new: MapSelection, low: Bool) {
+    func present(_ new: MapSelection) {
         quickLookDetent = low ? QuickLookHeight.low : .medium
         selection = new
     }
@@ -442,7 +442,7 @@ extension MapScreen {
     func openEditor(for id: String) {
         guard tapMode == .none, lage.mapObjects[id] != nil else { return }
         tapMarker = nil
-        present(.object(id), low: false)
+        present(.object(id))
     }
 
     /// Wie die Vorschau beim Setzen aussieht: schon wie das spätere Symbol.

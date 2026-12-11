@@ -21,7 +21,7 @@ struct MapScreen: View {
     /// Ende der eigenen Standortspur (gerade gezeichneter eigener Punkt).
     @State var trailAnchor = RouteAnchor()
     @State var courseMemory = CourseMemory()
-    @State var quickLookDetent: PresentationDetent = .medium
+    @State var quickLookDetent: PresentationDetent = QuickLookHeight.low
     @State var tapMode: MapTapMode = .none
     @State var editor: EditorContext?
     @State var targetEditor: TargetEditorContext?
@@ -117,7 +117,7 @@ struct MapScreen: View {
         .onChange(of: model.mapFocusRequest, initial: true) { _, request in
             guard let request else { return }
             model.mapFocusRequest = nil
-            selection = request
+            present(request)
             if case .target(let id) = request, let entity = lage.targets[id], let point = lage.position(ofTarget: entity)?.point {
                 cameraPlaced = true
                 focus(on: point, keepingView: false)
@@ -299,7 +299,7 @@ struct MapScreen: View {
                     openEditor(for: id)
                 }
                 TimedTransitLayer(clock: transitClock, sections: objects(.oepnvlinie), pins: { transitPins(at: $0) }, showsStopNames: cameraState.distance < 5000) { pin in
-                    if let rider = pin.rider { tapMarker = nil; present(.target(rider.id), low: false) } else if let id = pin.objectId { openEditor(for: id) } else { virtualVehicle = pin }
+                    if let rider = pin.rider { tapMarker = nil; present(.target(rider.id)) } else if let id = pin.objectId { openEditor(for: id) } else { virtualVehicle = pin }
                 }
                 AreaLabelLayer(objects: objects(.flaeche) + objects(.kreis) + objects(.geofence), metersPerPoint: cameraState.distance / 700)
                 NearbyStopsLayer(stops: nearbyStops)
@@ -337,8 +337,8 @@ struct MapScreen: View {
                 }
                 StopsLayer(stops: highlightedStops, line: lage.aHolder?.data.oepnv.map { NearbyStop.Line(ref: $0.linie, typ: "", farbe: nil) })
                 LeaderLinesLayer(layout: layout)
-                SymbolLayer(pins: (vehiclePins + targetPins).filter { !layout.hidden.contains($0.id) }, placed: layout.placed) { tapMarker = nil; present($0, low: false) }
-                ForcesLayer(pins: forcePins.filter { !layout.hidden.contains($0.id) }, placed: layout.placed) { tapMarker = nil; present($0, low: false) }
+                SymbolLayer(pins: (vehiclePins + targetPins).filter { !layout.hidden.contains($0.id) }, placed: layout.placed) { tapMarker = nil; present($0) }
+                ForcesLayer(pins: forcePins.filter { !layout.hidden.contains($0.id) }, placed: layout.placed) { tapMarker = nil; present($0) }
                 ClusterLayer(clusters: layout.clusters) { zoom(into: $0) }
                 DraftLayer(points: draftPoints, outline: draftOutline)
             }

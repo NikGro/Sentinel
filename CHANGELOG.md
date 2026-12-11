@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.48.3
+
+- Kurzübersicht: öffnet immer zuerst in der niedrigen Stufe (auch nach Tipp auf ein Symbol, aus der Liste oder über
+  „Auf der Karte zeigen“). Halbe Höhe und Vollbild zieht man selbst.
+- Argus Predict: Nach einem Training rechnet Argus die Vorhersage innerhalb von 5 Minuten neu (bisher bis zu einer
+  Stunde Sperre nach dem letzten Versuch).
+
 ## 0.48.2
 
 - Kurzübersicht und Karten: Knöpfe im Kopf und das Symbol links haben wieder die Einheitsgröße 44 Punkte wie
@@ -11,7 +18,6 @@
   das Modell dann unverändert, und das Protokoll meldete trotzdem „Modell gespeichert“.
 - Neue Fälle wirken sofort auf die Vorhersage: Sind die Falldaten neuer als die Vorhersage, rechnet Argus sie neu
   (Verlaufs- und Near-Repeat-Merkmale kommen aus den Falldaten), nicht erst am nächsten Tag.
-  Nach einem Training rechnet Argus die Vorhersage innerhalb von 5 Minuten neu (bisher bis zu einer Stunde Sperre).
 - Argus Predict, Falldaten prüfen: Passt eine Datei nicht (falsches Trennzeichen, fehlende Spalten, kein lesbares
   Datum), lehnt Argus sie mit Erklärung ab, was fehlt und was erwartet wird. Bei lesbaren Dateien gibt es Hinweise:
   Lücken zum bisherigen Bestand und innerhalb des Bestands, erkannte Doppelte (über das Aktenzeichen, sonst über die
