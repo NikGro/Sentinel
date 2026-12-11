@@ -60,6 +60,15 @@ statt jede Änderung sofort einzubauen. Erledigtes wandert mit Version ins CHANG
 
 ### Offen
 
+- **ÖPNV-Karte (`TransitExplorer`), Kopf und Hinweisleiste** (gewünscht 11.12.):
+  - Die Glaskapsel mit dem Titel entfällt. Das X (Schließen) steht rechts neben der Suchleiste, die dafür entsprechend
+    schmaler wird (Suchleiste und X auf einer Höhe, eine Zeile).
+  - Die Hinweisleiste unten (`hintCard` ohne Auswahl) entfällt. Beim Verschieben in neue Bereiche blitzt dort kurz eine
+    orange Meldung (`failure`, Abruf neuer Fahrzeuge) auf, die man nicht lesen kann. Ein kurzer Fehler beim Nachladen
+    wird nicht mehr angezeigt; „Zum Anzeigen näher heranzoomen“ ggf. als kleine Pille nur bei zu großem Ausschnitt.
+    Die Quellenangabe (Transitous, DELFI) wandert nach Mehr (z. B. unter Info/Datenquellen). Der Verbindungsstatus der
+    Dienste wird höchstens im Mehr-Menü gezeigt, nicht live auf der Karte. Die Karte für ein gewähltes Fahrzeug bzw.
+    eine Haltestelle bleibt.
 - **Geofence für Fahnder, Einsatzfahrzeuge und Tracker:** Die gemeinsame Auswahlliste ist umgesetzt (siehe CHANGELOG,
   „Noch nicht veröffentlicht“); der Geofence bietet aber nur Ziele an, weil der Server (`checkGeofences`) nur Ziele
   auswertet. Server erweitern (Einträge wie `SpurRef` mit Art und ID), dann in der Auswahl die Abschnitte Fahnder,
