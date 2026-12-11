@@ -74,7 +74,7 @@ struct AddChooser: View {
                     }
                     group("Markierung", [.shape(.marker), .shape(.text), .shape(.linie), .shape(.pfeil), .shape(.flaeche), .shape(.kreis)])
                     if scope == .all, includesHistory {
-                        group("Auswertung", [.ownTrack, .history])
+                        group("Auswertung", [.ownTrack, .history, .shape(.lagevoraussicht)])
                     }
                 }
                 .padding(16)

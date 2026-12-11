@@ -136,6 +136,9 @@ struct MapObjectEditor: View {
                 if object.typ == .haltestelle {
                     StopMatchSection(object: $object)
                 }
+                if object.typ == .lagevoraussicht {
+                    VoraussichtSection(object: $object, isNew: context.isNew)
+                }
 
                 Section {
                     TextField(object.typ == .text ? "Text" : "Bezeichnung", text: $object.titel)
@@ -145,7 +148,7 @@ struct MapObjectEditor: View {
                         .clearable($object.notiz)
                 }
 
-                if ![.text, .haltestellen, .fahndungsraum, .geofence, .verlauf].contains(object.typ) {
+                if ![.text, .haltestellen, .fahndungsraum, .geofence, .verlauf, .lagevoraussicht].contains(object.typ) {
                     AttachmentsSection(attachments: Binding(get: { object.anhaenge ?? [] }, set: { object.anhaenge = $0 }))
                 }
 
@@ -169,7 +172,8 @@ struct MapObjectEditor: View {
                     }
                 }
 
-                if !object.isOwnTrack {
+                // Lagevoraussicht: Die Farben der Kacheln kommen von Argus Predict.
+                if !object.isOwnTrack, object.typ != .lagevoraussicht {
                 Section("Farbe") {
                     HStack(spacing: 0) {
                         ForEach(Theme.palette, id: \.hex) { entry in
@@ -275,7 +279,7 @@ struct MapObjectEditor: View {
 
                 if !context.isNew {
                     Section {
-                        if !object.typ.isTransit {
+                        if !object.typ.isTransit, object.typ != .lagevoraussicht {
                         Button("Auf der Karte verschieben", systemImage: "arrow.up.and.down.and.arrow.left.and.right") {
                                 startMoving(context.id)
                                 dismiss()
@@ -305,6 +309,7 @@ struct MapObjectEditor: View {
                             (object.typ == .text && object.titel.trimmingCharacters(in: .whitespaces).isEmpty)
                                 || (object.typ.isTransit && (object.linie == nil || object.punkte.count < 2))
                                 || (object.typ == .geofence && (object.ziele ?? []).isEmpty)
+                                || (object.typ == .lagevoraussicht && (object.voraussicht?.projekt ?? "").isEmpty)
                         )
                 }
             }

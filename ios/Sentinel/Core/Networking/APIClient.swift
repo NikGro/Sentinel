@@ -335,15 +335,8 @@ struct APIClient: Sendable {
             let paj: Paj
         }
 
-        struct ArgusProject: Decodable, Identifiable, Hashable {
-            let name: String
-            let tage: [String]
-            var id: String { name }
-        }
-
         struct Argus: Decodable {
             let verfuegbar: Bool
-            let projekte: [ArgusProject]
         }
 
         struct Oepnv: Decodable {
@@ -556,20 +549,62 @@ struct APIClient: Sendable {
         try await json(PajDevices.self, "GET", "api/v1/admin/paj/geraete").geraete
     }
 
-    private struct ArgusRequest: Encodable {
-        let projekt: String
-        let datum: String
-        let vonStunde: Int
-        let bisStunde: Int
-        let top: Int
-        let alsEntwurf: Bool
+    // MARK: Argus Predict
+
+    /// Projekte mit Modell für die Lagevoraussicht (alle Fahnder).
+    func argusProjects() async throws -> ArgusProjectChoices {
+        try await json(ArgusProjectChoices.self, "GET", "api/v1/argus/projekte")
     }
 
-    private struct ArgusResult: Decodable {
-        let zellen: Int
+    /// Verwaltung: alle Projekte und der laufende Auftrag.
+    func argusStatus() async throws -> ArgusStatus {
+        try await json(ArgusStatus.self, "GET", "api/v1/admin/argus")
     }
 
-    func importArgus(project: String, day: String, fromHour: Int, toHour: Int, top: Int, asDraft: Bool) async throws -> Int {
-        try await json(ArgusResult.self, "POST", "api/v1/admin/argus/import", body: ArgusRequest(projekt: project, datum: day, vonStunde: fromHour, bisStunde: toHour, top: top, alsEntwurf: asDraft)).zellen
+    func argusProject(_ name: String) async throws -> ArgusProjectDetail {
+        try await json(ArgusProjectDetail.self, "GET", "api/v1/admin/argus/projekte/\(name)")
+    }
+
+    func createArgusProject(name: String, description: String) async throws {
+        _ = try await request("POST", "api/v1/admin/argus/projekte", body: try JSONEncoder().encode(["name": name, "beschreibung": description]))
+    }
+
+    func renameArgusProject(_ name: String, to newName: String) async throws {
+        _ = try await request("POST", "api/v1/admin/argus/projekte/\(name)/umbenennen", body: try JSONEncoder().encode(["name": newName]))
+    }
+
+    func deleteArgusProject(_ name: String) async throws {
+        _ = try await request("DELETE", "api/v1/admin/argus/projekte/\(name)")
+    }
+
+    /// Training starten: neu (Fälle ersetzen) oder weiter (Fälle anhängen), optional mit Falldaten als CSV.
+    func startArgusTraining(_ name: String, goal: ArgusTrainingGoal, cases: Data?, rules: ArgusStopRules?) async throws {
+        var query = [URLQueryItem(name: "ziel", value: goal.rawValue)]
+        if let rules {
+            query.append(URLQueryItem(name: "geduld", value: String(rules.geduld)))
+            query.append(URLQueryItem(name: "verbesserung", value: String(rules.minVerbesserungProzent)))
+            query.append(URLQueryItem(name: "minuten", value: String(rules.minuten)))
+        }
+        _ = try await request("POST", "api/v1/admin/argus/projekte/\(name)/training", query: query, body: cases, contentType: "text/csv")
+    }
+
+    /// Laufendes Training anhalten oder seine Stopp-Regeln ändern.
+    func controlArgusTraining(_ name: String, stop: Bool = false, rules: ArgusStopRules? = nil) async throws {
+        var body: [String: Double] = [:]
+        if let rules {
+            body["geduld"] = Double(rules.geduld)
+            body["minVerbesserungProzent"] = rules.minVerbesserungProzent
+            body["minuten"] = rules.minuten
+        }
+        let data: Data = if stop { try JSONEncoder().encode(["stop": true]) } else { try JSONEncoder().encode(body) }
+        _ = try await request("POST", "api/v1/admin/argus/projekte/\(name)/steuerung", body: data)
+    }
+
+    func startArgusBacktest(_ name: String) async throws {
+        _ = try await request("POST", "api/v1/admin/argus/projekte/\(name)/rueckblick")
+    }
+
+    func startArgusForecast(_ name: String) async throws {
+        _ = try await request("POST", "api/v1/admin/argus/projekte/\(name)/vorhersage")
     }
 }

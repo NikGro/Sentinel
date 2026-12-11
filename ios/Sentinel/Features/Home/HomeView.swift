@@ -54,7 +54,7 @@ struct HomeMoreScreen: View {
                 NavigationLink { TrackersAdminScreen() } label: {
                     Label("GPS-Tracker", systemImage: "dot.radiowaves.left.and.right")
                 }
-                NavigationLink { ArgusImportScreen() } label: {
+                NavigationLink { ArgusScreen() } label: {
                     Label("Argus Predict", systemImage: "chart.bar.xaxis")
                 }
             }

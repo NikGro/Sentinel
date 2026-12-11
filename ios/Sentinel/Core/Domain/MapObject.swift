@@ -24,6 +24,8 @@ struct MapObject: LageEntity {
         case geofence
         /// Dauerhaft auf die Karte gelegte Spuren aus dem Verlauf.
         case verlauf
+        /// Auswertung von Argus Predict; der Server legt dazu je Kachel eine Fläche an (`vorlageId`).
+        case lagevoraussicht
 
         var isTransit: Bool { self == .oepnvlinie || self == .oepnvfahrzeug }
 
@@ -42,6 +44,7 @@ struct MapObject: LageEntity {
             case .haltestelle: "Haltestelle"
             case .geofence: "Geofence-Alarm"
             case .verlauf: "Standortverlauf"
+            case .lagevoraussicht: "Lagevoraussicht"
             }
         }
 
@@ -60,6 +63,7 @@ struct MapObject: LageEntity {
             case .haltestelle: "h.circle.fill"
             case .geofence: "bell.badge.circle"
             case .verlauf: "point.bottomleft.forward.to.point.topright.scurvepath"
+            case .lagevoraussicht: "square.grid.3x3.topleft.filled"
             }
         }
 
@@ -114,6 +118,10 @@ struct MapObject: LageEntity {
     var spuren: [SpurRef]?
     var zeitVon: Double?
     var zeitBis: Double?
+    /// Lagevoraussicht: Einstellungen und Stand der Auswertung.
+    var voraussicht: Voraussicht?
+    /// Kachel einer Lagevoraussicht: Kennung der Lagevoraussicht (nur vom Server gesetzt).
+    var vorlageId: String?
 
     init(layerId: String, typ: Shape, titel: String = "", farbe: String = "#FF9F0A", punkte: [GeoPoint], radius: Double? = nil, zeit: Double? = nil) {
         self.layerId = layerId

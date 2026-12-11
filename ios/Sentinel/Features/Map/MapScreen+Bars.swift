@@ -131,8 +131,9 @@ extension MapScreen {
                         // Direkt in den Verlauf; Spuren kommen dort über das Plus dazu.
                         if route.isActive { model.stopNavigation() }
                         model.historyOpen = true
-                    case .shape(let shape) where shape.isTransit:
+                    case .shape(let shape) where shape.isTransit || shape == .lagevoraussicht:
                         // ÖPNV: kein Antippen nötig, Linien werden rund um den Kartenausschnitt vorgeschlagen.
+                        // Lagevoraussicht: Argus Predict bestimmt die Kacheln, kein Ort zu wählen.
                         editor = EditorContext(id: LageStore.newId(), object: draft(shape, [GeoPoint(cameraState.center)]), isNew: true)
                     case .shape(let shape): tapMode = .drawing(shape, points: [])
                     case .target(let art): tapMode = .newTarget(art)

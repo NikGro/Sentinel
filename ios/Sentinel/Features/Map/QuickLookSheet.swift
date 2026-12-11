@@ -246,7 +246,15 @@ struct MapObjectInfo: View {
         if let line = object.linie, object.typ.isTransit, object.titel.isEmpty || object.titel == "\(line.ref) → \(line.richtung)" {
             return line.richtung
         }
-        return object.titel.isEmpty ? (isCell ? "Prognosezelle" : object.typ.title) : object.titel
+        return object.titel.isEmpty ? (isCell ? cellKind : object.typ.title) : object.titel
+    }
+    /// Kachel einer Lagevoraussicht oder Zelle eines älteren Argus-Imports.
+    private var cellKind: String { object.vorlageId == nil ? "Prognosezelle" : "Lagevoraussicht" }
+    /// Lagevoraussicht, zu der diese Kachel gehört (oder die Lagevoraussicht selbst).
+    private var forecast: (id: String, object: MapObject)? {
+        if object.typ == .lagevoraussicht { return (id, object) }
+        guard let parentId = object.vorlageId, let parent = lage.mapObjects[parentId] else { return nil }
+        return (parentId, parent.data)
     }
     private var layer: Versioned<Layer>? { lage.layers[object.layerId] }
     private var editable: Bool { !isCell && layer?.data.art != "argus" && settings.canEdit(layerId: object.layerId) }
@@ -270,7 +278,7 @@ struct MapObjectInfo: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title)
                             .font(.title3.weight(.bold))
-                        Text([object.titel.isEmpty ? nil : (isCell ? "Prognosezelle" : object.typ.title), layer?.data.name].compactMap { $0 }.joined(separator: " · "))
+                        Text([object.titel.isEmpty ? nil : (isCell ? cellKind : object.typ.title), layer?.data.name].compactMap { $0 }.joined(separator: " · "))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -394,6 +402,30 @@ struct MapObjectInfo: View {
                     Text("Fahrt")
                 } footer: {
                     Text(object.fahrt == nil ? "Positionen nach typischem Tempo geschätzt, keine Echtzeitdaten." : "Daten: Transitous (DELFI u. a.), Echtzeit wo verfügbar.")
+                }
+            }
+
+            if let forecast, let v = forecast.object.voraussicht {
+                Section {
+                    if object.typ != .lagevoraussicht {
+                        LabeledContent("Lagevoraussicht", value: forecast.object.titel.isEmpty ? "Lagevoraussicht" : forecast.object.titel)
+                    }
+                    LabeledContent("Projekt", value: v.projekt)
+                    Text(v.settingsText)
+                    if v.isComputing || v.failed, let meldung = v.meldung, !meldung.isEmpty {
+                        Label(meldung, systemImage: v.failed ? "exclamationmark.triangle.fill" : "hourglass")
+                            .foregroundStyle(v.failed ? Color.red : Color.secondary)
+                    } else if let summary = v.zusammenfassung, !summary.isEmpty {
+                        Text(summary).foregroundStyle(.secondary)
+                    }
+                    // Kacheln sind nicht einzeln änderbar: Bearbeitet wird die ganze Lagevoraussicht.
+                    if object.typ != .lagevoraussicht, settings.canEdit(layerId: forecast.object.layerId) {
+                        Button("Lagevoraussicht bearbeiten", systemImage: "slider.horizontal.3") {
+                            editing = EditorContext(id: forecast.id, object: forecast.object, isNew: false)
+                        }
+                    }
+                } header: {
+                    Text("Argus Predict")
                 }
             }
 

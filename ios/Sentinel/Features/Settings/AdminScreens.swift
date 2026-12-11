@@ -32,7 +32,7 @@ final class AdminState {
     }
 }
 
-private struct FailureAlert: ViewModifier {
+struct FailureAlert: ViewModifier {
     @Bindable var state: AdminState
 
     func body(content: Content) -> some View {
@@ -224,70 +224,6 @@ struct LayersAdminScreen: View {
     private func objectCount(_ layerId: String) -> Int {
         lage.mapObjects.values.filter { $0.data.layerId == layerId }.count
     }
-}
-
-// MARK: Argus Predict
-
-/// Prognose aus Argus Predict laden. Sie wird als Paket abgelegt und lässt sich von dort gezielt in einen Einsatz
-/// übernehmen, statt direkt auf einer Karte zu landen.
-struct ArgusImportScreen: View {
-    @Environment(AppModel.self) private var model
-    @State private var state = AdminState()
-    @State private var argusProject = ""
-    @State private var argusDay = Date.now
-    @State private var argusFrom = Calendar.current.component(.hour, from: .now)
-    @State private var argusTo = 23
-    @State private var argusTop = 40
-    @State private var done: Int?
-
-    var body: some View {
-        Form {
-            Section {
-                if let argus = state.status?.argus, argus.verfuegbar, !argus.projekte.isEmpty {
-                    Picker("Projekt", selection: $argusProject) {
-                        ForEach(argus.projekte) { Text($0.name).tag($0.name) }
-                    }
-                    DatePicker("Tag", selection: $argusDay, displayedComponents: .date)
-                    Stepper("Von \(argusFrom) Uhr", value: $argusFrom, in: 0...23)
-                    Stepper("Bis \(argusTo) Uhr", value: $argusTo, in: argusFrom...23)
-                    Stepper("\(argusTop) Zellen", value: $argusTop, in: 5...150, step: 5)
-                    Button("Als Paket anlegen", systemImage: "shippingbox") {
-                        let day = Self.dayFormat.string(from: argusDay)
-                        Task {
-                            await state.run(model.client) { client in
-                                done = try await client.importArgus(project: argusProject, day: day, fromHour: argusFrom, toHour: argusTo, top: argusTop, asDraft: false)
-                            }
-                        }
-                    }
-                    .disabled(argusProject.isEmpty || state.busy)
-                } else {
-                    Text(state.status == nil ? "Lade …" : "Argus Predict ist auf diesem Server nicht eingebunden.")
-                        .foregroundStyle(.secondary)
-                }
-            } footer: {
-                Text("Die auffälligsten Prognosezellen eines Tages, z. B. für die Oberflächenfahndung. Sie kommen als Paket unter „Paket vorbereiten“ und lassen sich von dort in einen Einsatz übernehmen.")
-            }
-        }
-        .navigationTitle("Argus Predict")
-        .navigationBarTitleDisplayMode(.inline)
-        .alert("Paket angelegt", isPresented: Binding(get: { done != nil }, set: { if !$0 { done = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("\(done ?? 0) Prognosezellen liegen jetzt als Paket unter „Paket vorbereiten“.")
-        }
-        .task {
-            await state.reload(model.client)
-            if argusProject.isEmpty { argusProject = state.status?.argus.projekte.first?.name ?? "" }
-        }
-        .modifier(FailureAlert(state: state))
-    }
-
-    private static let dayFormat: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter
-    }()
 }
 
 // MARK: GPS-Tracker

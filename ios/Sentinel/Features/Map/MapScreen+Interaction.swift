@@ -137,6 +137,11 @@ extension MapScreen {
     /// Neue Markierung mit den Vorgaben ihrer Art.
     func draft(_ shape: MapObject.Shape, _ points: [GeoPoint]) -> MapObject {
         let isRoom = shape == .fahndungsraum
+        if shape == .lagevoraussicht {
+            var object = MapObject(layerId: settings.defaultLayerId, typ: shape, titel: "Lagevoraussicht", farbe: "#8F1D3A", punkte: points)
+            object.voraussicht = .standard()
+            return object
+        }
         return MapObject(
             layerId: settings.defaultLayerId,
             typ: shape,
