@@ -1,7 +1,7 @@
 import SwiftUI
 
-// Kurzübersicht Variante 2: schwebende Glaskarte mit Kopfzeile (Symbol, Titel, Untertitel) und kleinen runden
-// Knöpfen (Navigieren blau, Bearbeiten, Schließen). Die Ansichten darunter liefern nur noch ihren Inhalt.
+// Kurzübersicht Variante 2: schwebende Glaskarte mit Kopfzeile (Symbol, Titel, Untertitel) und runden
+// Knöpfen in Kartengröße (Navigieren blau, Bearbeiten, Schließen). Die Ansichten darunter liefern nur noch ihren Inhalt.
 
 /// Verbindung zwischen der Kopfzeile und der Ansicht darin: Die Ansicht meldet, ob sie bearbeitbar ist, und öffnet
 /// ihr Bearbeiten-Fenster, wenn die Kopfzeile es anfordert.
@@ -148,7 +148,7 @@ struct QuickLookHeader: View {
     }
 }
 
-/// Runder Glasknopf der Kurzübersicht: der gemeinsame `GlassCircleButton` in der kleinen Größe der Karten von unten.
+/// Runder Glasknopf der Kurzübersicht: der gemeinsame `GlassCircleButton` in Kartengröße (40 Punkte, wie das Symbol links).
 private struct RoundButton: View {
     let symbol: String
     let label: String
@@ -156,6 +156,6 @@ private struct RoundButton: View {
     let action: () -> Void
 
     var body: some View {
-        GlassCircleButton(title: label, symbol: symbol, prominent: prominent, size: .small, action: action)
+        GlassCircleButton(title: label, symbol: symbol, prominent: prominent, size: .card, action: action)
     }
 }

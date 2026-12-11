@@ -184,7 +184,7 @@ struct SearchPinCard: View {
                     }
                 }
                 Spacer(minLength: 0)
-                GlassCircleButton(title: "Schließen", symbol: "xmark", size: .small, action: close)
+                GlassCircleButton(title: "Schließen", symbol: "xmark", size: .card, action: close)
             }
             // Zwei gleich gestaltete Knöpfe; „Hier anlegen“ öffnet dasselbe große Auswahlmenü wie das Plus.
             HStack(spacing: Theme.barSpacing) {

@@ -460,7 +460,7 @@ struct TransitExplorer: View {
     }
 
     private var closeButton: some View {
-        GlassCircleButton(title: "Auswahl aufheben", symbol: "xmark", size: .small) {
+        GlassCircleButton(title: "Auswahl aufheben", symbol: "xmark", size: .card) {
             selection = nil
             trip = nil
         }

@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.48.1
+
+- Kurzübersicht und Karten: Die runden Knöpfe im Kopf (Hinführen, Bearbeiten, Schließen) sind wieder größer,
+  40 Punkte wie das Symbol links daneben (vorher 32). Gilt auch für das X in den Karten der ÖPNV-Karte, im Verlauf
+  und beim Anlegen. Das Plus neben Pillen bleibt klein.
+
 ## 0.48.0
 
 - Kurzübersicht: Hinführen, Bearbeiten und Schließen im Kopf sind kleine runde Knöpfe (32 Punkte) wie das X in den

@@ -16,7 +16,7 @@ Abweichungen werden mit `// bedienkonzept: ausnahme (Grund)` in derselben oder d
 | Gewählte Einträge in einem Formular zeigen | `ChoicePills` + `ChoicePlusButton` | `Shared/ChoiceList.swift` |
 | Tracker zuordnen | `TrackerChoiceSheet` (mit „Kein Tracker“) | `Shared/ChoiceList.swift` |
 | Mehrfachauswahl in einer Liste | `SelectionHeader` oben, `SelectionActionBar` unten (wie Mail) | `Shared/SelectionBars.swift` |
-| Runder Knopf (Karte, Kopfzeile, Leisten) | `GlassCircleButton` `.regular` oder `.small`; Hauptaktion `prominent` | `Shared/GlassCircleButton.swift` |
+| Runder Knopf (Karte, Kopfzeile, Leisten) | `GlassCircleButton` `.regular` (44), `.card` (40, Kopf von Karten und Kurzübersicht) oder `.small` (32, neben Pillen); Hauptaktion `prominent` | `Shared/GlassCircleButton.swift` |
 | Hauptaktion in einer Glasleiste („Fertig“, „Start“) | `.buttonStyle(.glassProminent)` | – |
 | Löschen | `.confirmsDeletion(…)`, Titel „„Name“ für alle löschen?“ | `Shared/DeleteConfirmation.swift` |
 | Verlassen / Aussteigen | `GetOutButtonStyle`: nur Text, rote Kapsel | `Features/Targets/TargetMovementSection.swift` |

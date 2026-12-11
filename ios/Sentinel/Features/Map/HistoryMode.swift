@@ -690,7 +690,7 @@ struct HistoryPointCard: View {
                     .font(.headline)
                     .lineLimit(1)
                 Spacer()
-                GlassCircleButton(title: "Punkt schließen", symbol: "xmark", size: .small, action: close)
+                GlassCircleButton(title: "Punkt schließen", symbol: "xmark", size: .card, action: close)
             }
             row("Zeit", (sample.between ? "etwa " : "") + Format.dateTime(punkt.date))
             if let speed = sample.speed {
