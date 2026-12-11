@@ -1,5 +1,14 @@
 # Änderungen
 
+## Noch nicht veröffentlicht
+
+- Kurzübersicht: Hinführen, Bearbeiten und Schließen im Kopf sind kleine runde Knöpfe (32 Punkte) wie das X in den
+  Karten der ÖPNV-Karte.
+- ÖPNV-Karte: kein Titel mehr, Schließen steht rechts neben der Suchleiste. Die Hinweisleiste unten entfällt samt der
+  kurz aufblitzenden Fehlermeldung beim Nachladen; bei zu großem Ausschnitt erscheint nur die Pille „Näher
+  heranzoomen“. Die Datenquelle (Transitous, DELFI) steht unter Mehr, Über. „Einsteigen“ ist ein normal großer Knopf.
+- Navigation: etwas mehr Abstand zwischen der Dreier-Auswahl und dem Schalter „Sonderrechte“.
+
 ## 0.47.0
 
 - Argus Predict ist Teil von Sentinel: eigener Rechenkern im Container `Sentinel-Argus` (Code unter `argus/`), keine

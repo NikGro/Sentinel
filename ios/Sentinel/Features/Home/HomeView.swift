@@ -87,6 +87,8 @@ struct HomeMoreScreen: View {
                 Button("Gerät abmelden", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { showsSignOut = true }
             } header: {
                 Text("Über")
+            } footer: {
+                Text("ÖPNV-Karte: Daten von Transitous (DELFI u. a.), Echtzeit, wo verfügbar.")
             }
         }
         .contentMargins(.top, 20, for: .scrollContent)

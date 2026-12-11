@@ -49,7 +49,6 @@ struct TransitExplorer: View {
     @State private var segments: [LiveSegment] = []
     @State private var stops: [LiveStop] = []
     @State private var tooLarge = false
-    @State private var failure: String?
     /// Uhr für die fahrenden Fahrzeuge; nur die Fahrzeugebene der Karte liest sie (siehe `ClockedContent`).
     @State private var clock = TransitClock()
     @State private var query = ""
@@ -118,15 +117,10 @@ struct TransitExplorer: View {
                     .padding(.trailing, Theme.barInset)
                     .padding(.top, Theme.barSpacing)
                 }
-            .safeAreaInset(edge: .top, spacing: 0) {
-                VStack(spacing: 0) {
-                    header
-                    searchBar
-                }
-            }
+            .safeAreaInset(edge: .top, spacing: 0) { searchBar }
             .safeAreaInset(edge: .bottom, spacing: 0) { bottomCard }
-            // Ohne Navigationsleiste: Deren Milchglas-Streifen ließ sich über der Karte nicht abschalten. Kopf mit
-            // Schließen und Titel stattdessen frei als Glas über der Karte, die bis an den Rand reicht.
+            // Ohne Navigationsleiste: Deren Milchglas-Streifen ließ sich über der Karte nicht abschalten. Suchleiste mit
+            // Schließen daneben stattdessen frei als Glas über der Karte, die bis an den Rand reicht.
             .toolbar(.hidden, for: .navigationBar)
             // Fahrzeuge alle 20 Sekunden neu laden (Echtzeit), Positionen fünfmal je Sekunde weiterrechnen.
             .task(id: region.map { "\($0.center.latitude.rounded(to: 3))|\($0.center.longitude.rounded(to: 3))|\($0.span.latitudeDelta.rounded(to: 3))" }) {
@@ -163,7 +157,6 @@ struct TransitExplorer: View {
             let result = try await client.liveVehicles(min: min, max: max, zoom: zoom)
             segments = result.segments
             tooLarge = result.tooLarge
-            failure = nil
             // Haltestellen erst nah genug. Bei sehr nahem Zoom einen etwas größeren Ausschnitt laden und bereits geladene
             // behalten: Eine abgebrochene oder fehlgeschlagene Abfrage (die nächste Kartenbewegung bricht sie ab) darf
             // die Haltestellen nicht leeren.
@@ -181,7 +174,7 @@ struct TransitExplorer: View {
                 stops = []
             }
         } catch {
-            if (error as? URLError)?.code != .cancelled, !(error is CancellationError) { failure = "ÖPNV-Daten zurzeit nicht erreichbar." }
+            // Kurze Fehler beim Nachladen nicht anzeigen: Die Fahrzeuge bleiben stehen, der nächste Abruf folgt.
         }
     }
 
@@ -250,46 +243,31 @@ struct TransitExplorer: View {
 
     // MARK: Suche
 
-    /// Kopf wie eine Navigationsleiste, aber ohne Hintergrund: Schließen links, Titel mittig auf Glas.
-    private var header: some View {
-        ZStack {
-            Text(isBoarding ? "Fahrzeug wählen" : "ÖPNV-Karte")
-                .font(.headline)
-                .lineLimit(1)
-                .padding(.horizontal, 16)
-                .frame(height: 36)
-                .glassEffect(.regular, in: .capsule)
-                .accessibilityAddTraits(.isHeader)
-            HStack {
-                GlassCircleButton(title: "Schließen", symbol: "xmark") { dismiss() }
-                Spacer()
-            }
-        }
-        .padding(.horizontal, Theme.barInset)
-        .padding(.top, 4)
-    }
-
     private var searchBar: some View {
         VStack(spacing: 6) {
-            HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-                TextField("Linie oder Haltestelle, z. B. 4, U3, S1, Hauptbahnhof", text: $query)
-                    .focused($searching)
-                    .autocorrectionDisabled()
-                    .submitLabel(.search)
-                if lineFilter != nil || !query.isEmpty {
-                    Button("Zurücksetzen", systemImage: "xmark.circle.fill") {
-                        query = ""
-                        lineFilter = nil
+            // Suchleiste und Schließen in einer Zeile, ohne eigenen Titel.
+            HStack(spacing: Theme.barSpacing) {
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(.secondary)
+                    TextField(isBoarding ? "Fahrzeug suchen: Linie oder Haltestelle" : "Linie oder Haltestelle, z. B. U3, S1", text: $query)
+                        .focused($searching)
+                        .autocorrectionDisabled()
+                        .submitLabel(.search)
+                    if lineFilter != nil || !query.isEmpty {
+                        Button("Zurücksetzen", systemImage: "xmark.circle.fill") {
+                            query = ""
+                            lineFilter = nil
+                        }
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(.secondary)
                     }
-                    .labelStyle(.iconOnly)
-                    .foregroundStyle(.secondary)
                 }
+                .padding(.horizontal, 14)
+                .frame(height: Theme.roundButton)
+                .glassEffect(.regular.interactive(), in: .capsule)
+                GlassCircleButton(title: "Schließen", symbol: "xmark") { dismiss() }
             }
-            .padding(.horizontal, 14)
-            .frame(height: Theme.roundButton)
-            .glassEffect(.regular.interactive(), in: .capsule)
 
             if searching, !(lineHits.isEmpty && stopHits.isEmpty) {
                 ScrollView {
@@ -335,7 +313,8 @@ struct TransitExplorer: View {
             }
         }
         .padding(.horizontal, Theme.barInset)
-        .padding(.vertical, 6)
+        .padding(.top, 4)
+        .padding(.bottom, 6)
     }
 
     private func zoomToLine(_ name: String) {
@@ -349,38 +328,32 @@ struct TransitExplorer: View {
 
     // MARK: Auswahl und Übernahme
 
+    /// Unten nur eine Karte, wenn ein Fahrzeug oder eine Haltestelle gewählt ist; sonst höchstens der Hinweis, näher
+    /// heranzuzoomen. Kurze Fehler beim Nachladen zeigt die Karte nicht (der nächste Abruf folgt nach 20 Sekunden);
+    /// Datenquellen und Zustand des ÖPNV-Dienstes stehen unter Mehr.
     @ViewBuilder private var bottomCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            switch selection {
-            case .vehicle(let tripId):
-                vehicleCard(tripId)
-            case .stop(let stop):
-                stopCard(stop)
-            case nil:
-                hintCard
+        if let selection {
+            VStack(alignment: .leading, spacing: 10) {
+                switch selection {
+                case .vehicle(let tripId):
+                    vehicleCard(tripId)
+                case .stop(let stop):
+                    stopCard(stop)
+                }
             }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassEffect(.regular, in: .rect(cornerRadius: 22))
+            .padding(.horizontal, Theme.barInset)
+            .padding(.bottom, 6)
+        } else if tooLarge {
+            Label("Näher heranzoomen", systemImage: "plus.magnifyingglass")
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 14)
+                .frame(height: 36)
+                .glassEffect(.regular, in: .capsule)
+                .padding(.bottom, 6)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: .rect(cornerRadius: 22))
-        .padding(.horizontal, Theme.barInset)
-        .padding(.bottom, 6)
-    }
-
-    private var hintCard: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if let failure {
-                Label(failure, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-            } else if tooLarge {
-                Label("Zum Anzeigen der Fahrzeuge näher heranzoomen.", systemImage: "plus.magnifyingglass")
-            } else {
-                Text("Fahrzeug oder Haltestelle antippen, um es zu übernehmen.")
-            }
-            Text("Daten: Transitous · DELFI u. a. · Echtzeit, wo verfügbar")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-        }
-        .font(.subheadline)
     }
 
     @ViewBuilder private func vehicleCard(_ tripId: String) -> some View {
@@ -420,10 +393,9 @@ struct TransitExplorer: View {
             } label: {
                 Label("Einsteigen", systemImage: Fortbewegung.oepnv.symbolName)
                     .lineLimit(1)
-                    .frame(maxWidth: .infinity)
             }
             .buttonStyle(.glassProminent)
-            .controlSize(.large)
+            .frame(maxWidth: .infinity, alignment: .trailing)
             .disabled(trip == nil)
         } else {
             partsPicker

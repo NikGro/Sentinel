@@ -207,6 +207,8 @@ struct NavigationBottomBar: View {
                 .tint(.red)
                 .disabled(!lage.routingAvailable)
                 .accessibilityHint(lage.routingAvailable ? "Einbahnstraßen und Abbiegeverbote werden ignoriert" : "Auf diesem Server nicht verfügbar")
+                // Etwas Luft zur Dreier-Auswahl darüber, damit sich Schalter und Auswahl nicht beinahe berühren.
+                .padding(.top, 4)
             }
         }
         .padding(14)

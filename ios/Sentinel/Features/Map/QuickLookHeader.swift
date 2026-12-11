@@ -148,7 +148,7 @@ struct QuickLookHeader: View {
     }
 }
 
-/// Runder Glasknopf der Kurzübersicht: der gemeinsame `GlassCircleButton`.
+/// Runder Glasknopf der Kurzübersicht: der gemeinsame `GlassCircleButton` in der kleinen Größe der Karten von unten.
 private struct RoundButton: View {
     let symbol: String
     let label: String
@@ -156,6 +156,6 @@ private struct RoundButton: View {
     let action: () -> Void
 
     var body: some View {
-        GlassCircleButton(title: label, symbol: symbol, prominent: prominent, size: .card, action: action)
+        GlassCircleButton(title: label, symbol: symbol, prominent: prominent, size: .small, action: action)
     }
 }
