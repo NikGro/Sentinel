@@ -5,7 +5,7 @@ PK-35-Satz in `statisch/` und legt sie unter `statisch/hamburg/` ab. Quellen (al
   - Stadtteile und Landesgrenze: Geodienste Hamburg (WFS Verwaltungsgrenzen)
   - Zensus 2022, 100-m-Gitter (Destatis): Einwohner, Gebaeude, Alter, Haushalte, Wohnflaeche, Miete, Eigentum
   - Bodenrichtwerte: Geodienste Hamburg (WFS Bodenrichtwerte, Zonen und Richtwerte des neuesten Jahrgangs)
-  - OpenStreetMap (Overpass): Strassen, Autobahnauffahrten, Wald, Gewerbe, Schulen, Einkaufszentren
+  - OpenStreetMap (Geofabrik-Extrakt Hamburg): Strassen, Autobahnauffahrten, Wald, Gewerbe, Schulen, Einkaufszentren
   - HVV-Fahrplan (GTFS, Transparenzportal Hamburg): Haltestellen und Abfahrten je Stunde
 Bodenrichtwerte, Ferien und Feiertage gibt es in dieser Form nur fuer Hamburg; deshalb gilt der Satz fuer Hamburg.
 
@@ -36,8 +36,7 @@ CRS = 25832
 UA = {"User-Agent": "sentinel-argus/1.0"}
 WFS = "https://geodienste.hamburg.de"
 ZENSUS = "https://www.destatis.de/static/DE/zensus/gitterdaten"
-OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter",
-            "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
+GEOFABRIK = "https://download.geofabrik.de/europe/germany/hamburg-latest.osm.pbf"
 TRANSPARENZ = "https://suche.transparenz.hamburg.de/api/3/action/package_search"
 # Dateien eines Gebiets (gleiche Namen wie im alten Satz).
 TABELLEN = ["zensus_500m.csv", "zensus_demo_500m.csv", "brw_500m.csv", "osm_500m.csv", "osm_umfeld_500m.csv",
@@ -153,27 +152,6 @@ def _wfs_tabelle(dienst: str, typ: str, filter_xml: str, felder: list[str], seit
         if len(neu) < seite:
             return pd.DataFrame(zeilen, columns=felder)
         start += seite
-
-
-def _overpass(abfrage: str) -> list:
-    """Overpass mit Zwischenspeicher (ein Neustart laedt nichts doppelt) und Ausweichserver."""
-    import hashlib
-    f = pfade.daten() / "quellen" / "osm" / (hashlib.sha1(abfrage.encode()).hexdigest()[:16] + ".json")
-    if f.exists():
-        return json.loads(f.read_text())
-    daten = urllib.parse.urlencode({"data": f"[out:json][timeout:600];{abfrage}"}).encode()
-    fehler = None
-    for runde in range(3):
-        for server in OVERPASS:
-            try:
-                elemente = json.loads(_hole(server, daten=daten, versuche=1))["elements"]
-                f.parent.mkdir(parents=True, exist_ok=True)
-                f.write_text(json.dumps(elemente))
-                return elemente
-            except Exception as e:  # noqa: BLE001 - Ueberlast (429/502/504), naechster Server
-                fehler = e
-        time.sleep(60 * (runde + 1))
-    raise RuntimeError(f"Overpass nicht erreichbar: {fehler}")
 
 
 # ---------------------------------------------------------------- Bausteine
@@ -325,53 +303,72 @@ def _abstand(mitten: gpd.GeoSeries, ziele: gpd.GeoSeries, kappe: float = 20_000)
     return j.groupby(level=0).d.min().reindex(range(len(mitten))).fillna(kappe).clip(upper=kappe).round(0).values
 
 
-def _linien(elemente) -> gpd.GeoDataFrame:
-    zeilen = [(e.get("tags", {}).get("highway", ""), e.get("nodes", []), LineString([(p["lon"], p["lat"]) for p in e["geometry"]]))
-              for e in elemente if e["type"] == "way" and len(e.get("geometry", [])) >= 2]
-    return gpd.GeoDataFrame({"klasse": [z[0] for z in zeilen], "knoten": [z[1] for z in zeilen]},
-                            geometry=[z[2] for z in zeilen], crs=4326).to_crs(CRS)
+AUTOSTRASSEN = {"motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link",
+                "tertiary", "tertiary_link", "unclassified", "residential", "living_street"}
 
 
-def _flaechen(elemente) -> gpd.GeoSeries:
-    """Geschlossene Wege und Multipolygone (aeussere Ringe) als Flaechen."""
-    from shapely.geometry import Polygon
-    from shapely.ops import polygonize, unary_union
-    teile = []
-    for e in elemente:
-        if e["type"] == "way" and len(e.get("geometry", [])) >= 4:
-            ring = [(p["lon"], p["lat"]) for p in e["geometry"]]
-            if ring[0] == ring[-1]:
-                teile.append(Polygon(ring))
-        elif e["type"] == "relation":
-            linien = [LineString([(p["lon"], p["lat"]) for p in m["geometry"]]) for m in e.get("members", [])
-                      if m.get("role") == "outer" and len(m.get("geometry", [])) >= 2]
-            teile += list(polygonize(unary_union(linien))) if linien else []
-    return gpd.GeoSeries([t.buffer(0) for t in teile if t.is_valid or t.buffer(0).is_valid], crs=4326).to_crs(CRS)
+def _osm_lesen(pbf: Path) -> dict:
+    """Liest aus dem OSM-Extrakt Strassen, Auffahrten, Wald, Gewerbe, Schulen und Einkaufszentren (WGS84)."""
+    import osmium
+    from shapely import wkb as shapely_wkb
+
+    fabrik = osmium.geom.WKBFactory()
+    d = {"strassen": [], "auffahrten": [], "wald": [], "gewerbe": [], "schulen": [], "zentren": []}
+
+    class Leser(osmium.SimpleHandler):
+        def node(self, n):
+            t = n.tags
+            p = (n.location.lon, n.location.lat)
+            if t.get("highway") == "motorway_junction":
+                d["auffahrten"].append(p)
+            if t.get("amenity") == "school":
+                d["schulen"].append(p)
+            if t.get("shop") == "mall":
+                d["zentren"].append(p)
+
+        def way(self, w):
+            if w.tags.get("highway") in AUTOSTRASSEN and len(w.nodes) >= 2:
+                try:
+                    coords = [(nd.lon, nd.lat) for nd in w.nodes]
+                except osmium.InvalidLocationError:
+                    return
+                d["strassen"].append((w.tags["highway"], [nd.ref for nd in w.nodes], coords))
+
+        def area(self, a):  # geschlossene Wege und Multipolygone
+            t = a.tags
+            ziel = [k for k, ja in (("wald", t.get("landuse") == "forest" or t.get("natural") == "wood"),
+                                    ("gewerbe", t.get("landuse") in ("industrial", "commercial")),
+                                    ("schulen", t.get("amenity") == "school"), ("zentren", t.get("shop") == "mall")) if ja]
+            if not ziel:
+                return
+            try:
+                g = shapely_wkb.loads(fabrik.create_multipolygon(a), hex=True)
+            except Exception:  # noqa: BLE001 - kaputte Flaeche in OSM
+                return
+            for k in ziel:
+                if k in ("schulen", "zentren"):
+                    c = g.centroid
+                    d[k].append((c.x, c.y))
+                else:
+                    d[k].append(g)
+
+    Leser().apply_file(str(pbf), locations=True)
+    return d
 
 
-def _punkte(elemente) -> gpd.GeoSeries:
-    pts = []
-    for e in elemente:
-        if "lat" in e:
-            pts.append(Point(e["lon"], e["lat"]))
-        elif "center" in e:
-            pts.append(Point(e["center"]["lon"], e["center"]["lat"]))
-    return gpd.GeoSeries(pts, crs=4326).to_crs(CRS)
+def _punkte(pts: list) -> gpd.GeoSeries:
+    return gpd.GeoSeries([Point(p) for p in pts], crs=4326).to_crs(CRS)
 
 
 def osm(raster, land, log=print) -> tuple[pd.DataFrame, pd.DataFrame]:
-    log("OpenStreetMap ...")
-    s, w, n, e = gpd.GeoSeries([land.buffer(3000)], crs=CRS).to_crs(4326).total_bounds[[1, 0, 3, 2]]
-    bb = f"({s:.4f},{w:.4f},{n:.4f},{e:.4f})"
-    autostrassen = "motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|unclassified|residential|living_street"
-    strassen = _linien(_overpass(f'way["highway"~"^({autostrassen})$"]{bb};out body geom;'))
-    auffahrten = _punkte(_overpass(f'node["highway"="motorway_junction"]{bb};out;'))
-    time.sleep(5)
-    wald = _flaechen(_overpass(f'(way["landuse"="forest"]{bb};way["natural"="wood"]{bb};relation["landuse"="forest"]{bb};relation["natural"="wood"]{bb};);out geom;'))
-    time.sleep(5)
-    gewerbe = _flaechen(_overpass(f'(way["landuse"~"^(industrial|commercial)$"]{bb};relation["landuse"~"^(industrial|commercial)$"]{bb};);out geom;'))
-    schulen = _punkte(_overpass(f'nwr["amenity"="school"]{bb};out center;'))
-    zentren = _punkte(_overpass(f'nwr["shop"="mall"]{bb};out center;'))
+    log("OpenStreetMap (Geofabrik-Extrakt Hamburg) ...")
+    roh = _osm_lesen(_quelle("osm/hamburg-latest.osm.pbf", GEOFABRIK))
+    zeilen = roh["strassen"]
+    strassen = gpd.GeoDataFrame({"klasse": [z[0] for z in zeilen], "knoten": [z[1] for z in zeilen]},
+                                geometry=[LineString(z[2]) for z in zeilen], crs=4326).to_crs(CRS)
+    auffahrten, schulen, zentren = _punkte(roh["auffahrten"]), _punkte(roh["schulen"]), _punkte(roh["zentren"])
+    flaeche = lambda gs: gpd.GeoSeries([g.buffer(0) for g in gs], crs=4326).to_crs(CRS)  # noqa: E731
+    wald, gewerbe = flaeche(roh["wald"]), flaeche(roh["gewerbe"])
 
     mitten = raster.geometry.centroid.reset_index(drop=True)
     o = pd.DataFrame({"zelle_id": raster.zelle_id.values})

@@ -11,3 +11,4 @@ holidays==0.107
 ephem==4.2.1
 matplotlib==3.11.2
 optuna==5.0.0
+osmium==4.4.0

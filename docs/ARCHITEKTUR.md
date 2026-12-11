@@ -92,7 +92,7 @@ Vorhersagedatei (Ringspeicher), damit man auch eine vergangene Schicht auswerten
 
 **Gebiet.** Jedes Projekt rechnet auf 500-m-Kacheln mit festen Raummerkmalen (Zensus, Bodenrichtwerte, OSM,
 HVV-Fahrplan). Beim ersten Training („Neu trainieren“) legen die äußersten Fälle das Gebiet fest: alle Hamburger
-Kacheln, die die konvexe Hülle der Fallorte berühren (`projekt/gebiet/`). Grundlage ist der Hamburg-Satz unter
+Kacheln, die die konvexe Hülle der Fallorte berühren (`projekt/gebiet/`). Grundlage ist der Hamburg-Satz (OSM aus dem Geofabrik-Extrakt Hamburg) unter
 `statisch/hamburg/`, einmalig gebaut mit `docker exec Sentinel-Argus python -m hwe.gebiet` (10–30 Minuten, setzt nach
 Abbruch fort). Projekte ohne eigenes Gebiet nutzen den alten PK-35-Satz in `statisch/`. Bundesweit geht es nicht,
 weil Bodenrichtwerte (Geodienste Hamburg), Ferien/Feiertage und der Wetterpunkt nur für Hamburg vorliegen; das
