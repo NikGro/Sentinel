@@ -172,7 +172,7 @@ struct RelationEditor: View {
                     }
                 }
             }
-            .navigationTitle(context.isNew ? "Neue Beziehung" : "Beziehung")
+            .navigationTitle(context.isNew ? "Neue Beziehung" : "Beziehung bearbeiten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

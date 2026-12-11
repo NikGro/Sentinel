@@ -109,10 +109,11 @@ struct ProfileEditor: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button(mode == .create ? "Fertig" : "Sichern", action: save)
+                Button(mode == .create ? "Fertig" : "Sichern", systemImage: "checkmark", role: .confirm, action: save)
                     .disabled(!isValid)
             }
             if mode == .create {
+                // bedienkonzept: ausnahme (Abmelden statt Abbrechen beim ersten Profil)
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Abmelden") { showsSignOut = true }
                 }

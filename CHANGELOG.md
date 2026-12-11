@@ -1,5 +1,11 @@
 # Änderungen
 
+## Noch nicht veröffentlicht
+
+- Bedienkonzept rückwirkend angewandt: Bestätigen-Knöpfe überall mit Haken (Auswahlliste „Fertig“, Profil, Verlauf
+  „Hinzufügen“), Editor-Titel einheitlich „… bearbeiten“ (Kartenobjekte, Beziehungen), Lage-Übersicht halbhoch über
+  der Karte wie Ebenen und Fortbewegung. Prüfskript kennt zwei neue Regeln (Werkzeugleisten-Knöpfe, Editor-Titel).
+
 ## 0.46.0
 
 - Zielliste: Auswahlmodus wie in Mail – oben „Alle auswählen“, „N ausgewählt“ und Glasgruppe mit „x“ und „…“, unten

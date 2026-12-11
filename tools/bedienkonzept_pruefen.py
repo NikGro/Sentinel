@@ -46,6 +46,13 @@ RULES = [
      {"Shared/ChoiceList.swift", "Shared/SelectionBars.swift"}),
 ]
 
+# Regeln mit Zusammenhang: Knöpfe in den Werkzeugleisten-Plätzen „Bestätigen“ bzw. „Abbrechen“ brauchen Symbol und
+# Rolle (`role: .confirm` mit Haken, `role: .cancel`/`.close` mit x), damit sie überall gleich aussehen.
+TOOLBAR_SLOT = re.compile(r"placement:\s*\.(confirmationAction|cancellationAction)")
+TOOLBAR_OK = re.compile(r"role:\s*\.(confirm|cancel|close)")
+# Editor-Titel: „Neu: …“/„Neue …“ beim Anlegen, „… bearbeiten“ beim Ändern.
+EDITOR_TITLE = re.compile(r"navigationTitle\(context\.isNew \? .+ : (?!.*bearbeiten).+\)")
+
 findings = []
 for path in sorted(ROOT.rglob("*.swift")):
     rel = path.relative_to(ROOT).as_posix()
@@ -58,6 +65,15 @@ for path in sorted(ROOT.rglob("*.swift")):
             if MARK in context:
                 continue
             findings.append(f"{ROOT.as_posix()}/{rel}:{i + 1}: {name} – {fix}")
+        context = line + (lines[i - 1] if i > 0 else "")
+        if TOOLBAR_SLOT.search(line) and MARK not in context:
+            # Der Knopf steht in derselben oder einer der beiden folgenden Zeilen.
+            block = " ".join(lines[i:i + 3])
+            if "Button(" in block and not TOOLBAR_OK.search(block):
+                findings.append(f"{ROOT.as_posix()}/{rel}:{i + 1}: Werkzeugleisten-Knopf ohne Rolle – "
+                                "role: .confirm (Haken) bzw. .cancel/.close (x) und systemImage angeben")
+        if EDITOR_TITLE.search(line) and MARK not in context:
+            findings.append(f"{ROOT.as_posix()}/{rel}:{i + 1}: Editor-Titel – beim Ändern „… bearbeiten“")
 
 if findings:
     print("Abweichungen vom Bedienkonzept (docs/BEDIENKONZEPT.md):")

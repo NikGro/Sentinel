@@ -496,7 +496,7 @@ struct HistoryPanel: View {
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Hinzufügen", action: placeOnMap)
+                    Button("Hinzufügen", systemImage: "checkmark", role: .confirm, action: placeOnMap)
                         .disabled(state.isEmpty || model.historySubjects.isEmpty)
                 }
             }

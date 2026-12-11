@@ -33,9 +33,17 @@ Abweichungen werden mit `// bedienkonzept: ausnahme (Grund)` in derselben oder d
 - **Keine gefüllten Systemknöpfe** (`.borderedProminent`) – Glas (`.glass`, `.glassProminent`) oder Listenzeilen.
 - **Keine Abhaklisten von Hand** (`Image(systemName: "checkmark")` in eigener Zeile): Auswahl über `ChoiceSheet`.
 - **Keine langen Aufklappmenüs** für Ziele oder Kräfte (`ForEach(lage.sortedTargets)` in einem `Menu`).
-- **Blätter** öffnen mit `presentationDetents([.medium, .large])`, wenn der Inhalt halbhoch Sinn ergibt.
-- **Leere Zustände:** kurzer sekundärer Text, der sagt, wie man etwas anlegt.
-- **Farben:** Rot nur für Löschen, Verlassen/Aussteigen und Notfall; Akzent über `.tint`, nicht von Hand.
+- **Werkzeugleisten-Knöpfe** in `.confirmationAction`/`.cancellationAction` immer mit Symbol und Rolle (wird geprüft).
+- **Editor-Titel:** beim Anlegen „Neu: <Art>“ (bzw. „Neues Fahrzeug“, „Neue Gruppe“), beim Ändern „<Art> bearbeiten“
+  (wird geprüft).
+- **Blätter über der Karte** öffnen mit `presentationDetents([.medium, .large])`, damit die Karte sichtbar bleibt
+  (Ausnahmen: Suche knapp volle Höhe, Kurzübersicht mit eigener niedriger Stufe). **Lange Formulare** (Ziel, Kraft,
+  Fahrzeug, Instanz, Paket) öffnen in voller Höhe, **kurze Eingaben** (Funkkanal) mit fester Höhe.
+- **Leere Zustände:** in Listen eine Zeile mit kurzem sekundärem Text, der sagt, wie man etwas anlegt; ist eine ganze
+  Ansicht leer oder ihr Gegenstand entfernt, `ContentUnavailableView`.
+- **Farben:** Rot nur für Löschen, Verlassen/Aussteigen, Notfall und Sonderrechte, Fehlermeldungen sowie Stecknadeln
+  auf der Karte (Suchtreffer, Navigationsziel, wie in Apple Karten); Akzent über `.tint`, nicht von Hand.
+- **Schrift:** Textstile (`.headline`, `.caption` …); feste Größen nur für Symbole in Knöpfen und Kartensymbole.
 
 ## Erlaubte Abweichungen
 

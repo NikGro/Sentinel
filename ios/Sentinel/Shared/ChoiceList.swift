@@ -224,7 +224,7 @@ struct ChoiceSheet<Extra: View>: View {
     @ToolbarContentBuilder private var doneButton: some ToolbarContent {
         if let commit {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Fertig", role: .confirm) {
+                Button("Fertig", systemImage: "checkmark", role: .confirm) {
                     commit(chosen)
                     dismiss()
                 }

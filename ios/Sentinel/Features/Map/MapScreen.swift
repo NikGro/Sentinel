@@ -177,6 +177,7 @@ struct MapScreen: View {
         }
         .sheet(isPresented: $showsSituation) {
             SituationSheet()
+                .presentationDetents([.medium, .large])
         }
         // Nach etwa fünf Minuten passender Bewegung: Fortbewegung umstellen? Abgelehnt kommt die Frage nicht wieder.
         .alert(model.mobilitySuggestion == .board ? "Eingestiegen?" : "Ausgestiegen?", isPresented: Binding(

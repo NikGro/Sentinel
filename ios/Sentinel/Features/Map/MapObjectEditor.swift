@@ -289,7 +289,7 @@ struct MapObjectEditor: View {
                     }
                 }
             }
-            .navigationTitle(context.isNew ? "Neu: \(object.typ.title)" : object.typ.title)
+            .navigationTitle(context.isNew ? "Neu: \(object.typ.title)" : "\(object.typ.title) bearbeiten")
             .navigationBarTitleDisplayMode(.inline)
             .confirmsDeletion($deleting, name: { _ in object.titel.isEmpty ? object.typ.title : object.titel }) { id in
                 lage.deleteMapObject(id: id)
