@@ -27,7 +27,7 @@ PLAN_WIEDERHOLUNG = 3600
 # siehe prognose.py), damit eine Lagevoraussicht auch fuer die letzten Wochen auswertbar bleibt.
 VORHERSAGE_TAGE = 10
 VORRAT_TAGE = pfade.VORRAT_TAGE
-_letzter_versuch: dict[str, float] = {}
+_letzter_versuch: dict[str, tuple[float, str]] = {}  # Projekt -> (Zeit, Eingangsstand)
 
 
 def _json(p: Path):
@@ -35,6 +35,13 @@ def _json(p: Path):
         return json.loads(p.read_text()) if p.exists() else None
     except (OSError, ValueError):
         return None
+
+
+def _eingangsstand(pr: Path) -> str:
+    """Stand von Modell und Falldaten; aendert er sich, darf der Planer sofort neu rechnen."""
+    minfo = _json(pr / "modell" / "modell_info.json") or {}
+    aufb = pr / "faelle" / "aufbereitung.json"
+    return f"{minfo.get('erstellt', '')}|{aufb.stat().st_mtime if aufb.exists() else ''}"
 
 
 def _prognose_veraltet(pr: Path) -> bool:
@@ -187,9 +194,15 @@ def _laeuft() -> bool:
 
 
 def starte_prognose(name: str) -> dict:
-    _letzter_versuch[name] = time.time()
+    _letzter_versuch[name] = (time.time(), _eingangsstand(pfade.projekt(name)))
     return job.starte(f"Vorhersage berechnen ({name})", ["prognose", "--projekt", name, "--tage", str(VORHERSAGE_TAGE)],
                       "vorhersage")
+
+
+def _planer_darf(name: str, pr: Path) -> bool:
+    """Nach einem Fehlversuch eine Stunde Pause, ausser Modell oder Falldaten sind seitdem neu."""
+    zeit, stand = _letzter_versuch.get(name, (0.0, ""))
+    return time.time() - zeit > PLAN_WIEDERHOLUNG or _eingangsstand(pr) != stand
 
 
 def planer() -> None:
@@ -199,7 +212,7 @@ def planer() -> None:
             if not _laeuft():
                 for name in pfade.projekt_liste():
                     pr = pfade.projekt(name)
-                    if _prognose_veraltet(pr) and time.time() - _letzter_versuch.get(name, 0) > PLAN_WIEDERHOLUNG:
+                    if _prognose_veraltet(pr) and _planer_darf(name, pr):
                         starte_prognose(name)
                         break
         except Exception:  # noqa: BLE001 - der Planer darf nie sterben

@@ -3,6 +3,7 @@ import gzip
 import json
 import os
 import tempfile
+import time
 import threading
 import unittest
 import urllib.error
@@ -249,3 +250,14 @@ class VeraltetTest(unittest.TestCase):
         spaet = datetime(heute.year, heute.month, heute.day, 18).timestamp()
         os.utime(aufb, (spaet, spaet))
         self.assertTrue(api._prognose_veraltet(pr))
+
+    def test_planer_wartet_nur_ohne_neuen_stand(self):
+        """Nach einem Versuch wartet der Planer, ausser ein neues Modell kam seitdem dazu."""
+        pr = Path(tempfile.mkdtemp(prefix="argus-planer-"))
+        (pr / "modell").mkdir()
+        (pr / "modell" / "modell_info.json").write_text(json.dumps({"erstellt": "2026-01-01 08:00"}))
+        api._letzter_versuch["X"] = (time.time(), api._eingangsstand(pr))
+        self.assertFalse(api._planer_darf("X", pr))
+        (pr / "modell" / "modell_info.json").write_text(json.dumps({"erstellt": "2026-01-01 09:00"}))
+        self.assertTrue(api._planer_darf("X", pr))
+        del api._letzter_versuch["X"]
