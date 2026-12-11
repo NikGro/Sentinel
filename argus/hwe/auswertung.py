@@ -62,8 +62,13 @@ def farbe(wert: float, schwelle: float, maxi: float) -> str:
     return HITZE[-1][1].upper()
 
 
-def _zeitfenster_text(v0: int, v1: int) -> str:
-    return "ganzer Tag" if (v0, v1) == (0, 24) else f"{v0:02d}:00–{v1 % 24:02d}:00 Uhr"
+def spanne_text(von: date, v0: int, bis: date, v1: int) -> str:
+    """Durchgehender Zeitraum, z. B. „Fr 11.12. 20 Uhr – Sa 12.12. 6 Uhr“; ganze Tage ohne Uhrzeit."""
+    if (v0, v1) == (0, 24):
+        return tag_kurz(von) if von == bis else f"{tag_kurz(von)} – {tag_kurz(bis)}"
+    if von == bis:
+        return f"{tag_kurz(von)} {v0}–{v1} Uhr"
+    return f"{tag_kurz(von)} {v0} Uhr – {tag_kurz(bis)} {v1} Uhr"
 
 
 def _lade(projekt: Path):
@@ -89,14 +94,12 @@ def fehlende_tage(projekt: Path, von: date, bis: date) -> list[str]:
 
 def auswerten(projekt: Path, von: date, bis: date, v0: int = 0, v1: int = 24, ansicht: str = "durchschnitt",
               anzahl: int = 20, jetzt: datetime | None = None) -> dict:
-    """Kacheln fuer Zeitraum `von`–`bis` (Tage, einschliesslich) und Uhrzeit `v0`–`v1` (volle Stunden, Ende exklusiv)."""
+    """Kacheln fuer den durchgehenden Zeitraum von Tag `von` Stunde `v0` bis Tag `bis` Stunde `v1` (exklusiv)."""
     if ansicht not in ANSICHTEN:
         raise ValueError("Ansicht: durchschnitt oder spitzen")
-    if bis < von:
-        raise ValueError("Das Ende des Zeitraums liegt vor dem Beginn.")
     v0, v1 = max(0, min(23, int(v0))), max(1, min(24, int(v1)))
-    if v1 <= v0:
-        v1 = v0 + 1
+    if bis < von or (bis == von and v1 <= v0):
+        raise ValueError("Das Ende des Zeitraums liegt vor dem Beginn.")
     prog, pinfo = _lade(projekt)
     if prog is None:
         raise LookupError("Für dieses Projekt liegt noch keine Vorhersage vor.")
@@ -109,17 +112,20 @@ def auswerten(projekt: Path, von: date, bis: date, v0: int = 0, v1: int = 24, an
     if len(fehlt) == len(tage):
         raise LookupError("Für diesen Zeitraum liegt keine Vorhersage vor.")
     rng = prog[prog.datum.isin(tage)]
-    d = rng[(rng.stunde >= v0) & (rng.stunde < v1)]
+    stunde_ab = (pd.to_datetime(rng.datum) - pd.Timestamp(von)).dt.days * 24 + rng.stunde
+    d = rng[(stunde_ab >= v0) & (stunde_ab < (bis - von).days * 24 + v1)]
     spitzen = ansicht == "spitzen"
-    if spitzen:  # vergangene Stunden von heute zaehlen bei Spitzen nicht
+    if spitzen:  # schon vergangene Stunden zaehlen bei Spitzen nicht, solange der Zeitraum noch Stunden vor sich hat
         jetzt = jetzt or datetime.now(pfade.ZoneInfo("Europe/Berlin"))
-        d = d[~((d.datum == jetzt.date().isoformat()) & (d.stunde < jetzt.hour))]
+        heute = jetzt.date().isoformat()
+        vorbei = (d.datum < heute) | ((d.datum == heute) & (d.stunde < jetzt.hour))
+        if not vorbei.all():
+            d = d[~vorbei]
     if d.empty:
-        raise LookupError("In diesem Zeitfenster liegen keine Stunden.")
+        raise LookupError("In diesem Zeitraum liegen keine Stunden.")
 
     tage_da = [t for t in tage if t not in fehlt]
-    zeitraum_text = tag_kurz(tage_da[0]) if len(tage_da) == 1 else f"{tag_kurz(tage_da[0])} – {tag_kurz(tage_da[-1])}"
-    zeit_text = _zeitfenster_text(v0, v1)
+    zeitraum_text = spanne_text(von, v0, bis, v1)
     hinweise = []
     if fehlt:
         hinweise.append(f"Für {len(fehlt)} Tag(e) liegt keine Vorhersage vor (ab {tag_kurz(fehlt[0])}); sie fehlen in der Auswertung.")
@@ -159,48 +165,46 @@ def auswerten(projekt: Path, von: date, bis: date, v0: int = 0, v1: int = 24, an
                 "farbe": farbe(float(r.faktor), schwelle, maxi),
                 "titel": f"{int(r.rang)}. {ortsteil}",
                 "notiz": "\n".join([
-                    f"Rang {int(r.rang)} von {n_alle} · {zeitraum_text}, {zeit_text}",
+                    f"Rang {int(r.rang)} von {n_alle} · {zeitraum_text}",
                     f"Wahrscheinlichkeit {prozent(wahrsch(r.erwartet))} (mind. 1 Einbruch im Zeitfenster)",
                     f"Faktor {faktor_text(r.faktor)}-fach über Normal",
                     stand,
                 ]),
             })
         erwartet = float(d.rate.sum())
-        zusammenfassung = (f"{n_zeige} von {n_alle} Kacheln · {zeitraum_text}, {zeit_text} · erwartete Einbrüche "
+        zusammenfassung = (f"{n_zeige} von {n_alle} Kacheln · {zeitraum_text} · erwartete Einbrüche "
                            f"{zahl(erwartet)} (normal {zahl(norm * n_alle * nh)})")
     else:
+        # Je Kachel und Tag die staerkste Stunde; gezeigt werden die `anzahl` Kacheln mit der hoechsten Spitze.
         e = d.assign(faktor=d.rate / norm).sort_values("faktor", ascending=False).drop_duplicates(["zelle_id", "datum"]).reset_index(drop=True)
-        e["rang"] = e.index + 1
         e = e.join(zinfo[["ortsteil"]], on="zelle_id")
         e["wann"] = [f"{tag_kurz(dd)} {h:02d}–{(h + 1) % 24:02d} Uhr" for dd, h in zip(e.datum, e.stunde)]
-        n_alle = len(e)
+        beste_je_zelle = e.drop_duplicates("zelle_id")
+        n_alle = len(beste_je_zelle)
         n_zeige = max(1, min(int(anzahl), n_alle))
-        z_e = e.head(n_zeige)
-        schwelle, maxi = float(z_e.faktor.min()), float(z_e.faktor.max())
-        for zelle_id, g in z_e.groupby("zelle_id", sort=False):
-            beste = g.iloc[0]
+        gewaehlt = beste_je_zelle.head(n_zeige)
+        schwelle, maxi = float(gewaehlt.faktor.min()), float(gewaehlt.faktor.max())
+        for rang, beste in enumerate(gewaehlt.itertuples(), start=1):
+            g = e[e.zelle_id == beste.zelle_id].head(3)
             ortsteil = beste.ortsteil if isinstance(beste.ortsteil, str) else "Kachel"
-            weitere = len(g) - 1
-            zeilen = [f"{ortsteil} · Highlight Rang {int(beste.rang)} von {n_zeige}"]
+            zeilen = [f"Rang {rang} von {n_alle} · {zeitraum_text}", "Stärkste Stunden:"]
             zeilen += [f"{w} · {prozent(wahrsch(q))} · Faktor {faktor_text(x)}" for w, q, x in zip(g.wann, g.rate, g.faktor)]
             zeilen.append(stand)
             zellen.append({
-                "zelleId": zelle_id,
-                "rang": int(beste.rang),
+                "zelleId": beste.zelle_id,
+                "rang": rang,
                 "faktor": round(float(beste.faktor), 3),
                 "farbe": farbe(float(beste.faktor), schwelle, maxi),
-                # Wie die Beschriftung in der Kachel: Wann und Wahrscheinlichkeit der Spitzenstunde.
-                "titel": f"{beste.wann} · {prozent(wahrsch(beste.rate))}" + (f" (+{weitere})" if weitere else ""),
+                "titel": f"{rang}. {ortsteil} · {beste.wann if len(tage) > 1 else beste.wann.split(' ', 2)[2]}",
                 "notiz": "\n".join(zeilen),
             })
-        zusammenfassung = (f"Spitzenwert {faktor_text(maxi)}-fach · {z_e.iloc[0].wann} · {n_zeige} Highlights auf "
-                           f"{len(zellen)} Kacheln · {zeitraum_text}, {zeit_text}")
+        zusammenfassung = (f"{n_zeige} von {n_alle} Kacheln · Spitze {faktor_text(maxi)}-fach {gewaehlt.iloc[0].wann} · "
+                           f"{zeitraum_text}")
 
     return {
         "projekt": projekt.name,
         "ansicht": ansicht,
         "zeitraum": zeitraum_text,
-        "zeitfenster": zeit_text,
         "zusammenfassung": zusammenfassung,
         "hinweise": hinweise,
         "erklaerung": erklaerung,

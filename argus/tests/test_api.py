@@ -60,7 +60,36 @@ class AuswertungTest(unittest.TestCase):
         r = auswertung.auswerten(PROJEKT, morgen, morgen, 18, 24, "spitzen", 8)
         self.assertGreaterEqual(len(r["zellen"]), 1)
         self.assertIn("Uhr", r["zellen"][0]["titel"])
-        self.assertIn("Highlight", r["zellen"][0]["notiz"])
+        self.assertIn("Stärkste Stunden", r["zellen"][0]["notiz"])
+
+    def test_spitzen_mit_kachelanzahl(self):
+        r = auswertung.auswerten(PROJEKT, HEUTE, HEUTE + timedelta(days=1), 0, 24, "spitzen", 6)
+        self.assertEqual(len(r["zellen"]), 6)
+        self.assertEqual([z["rang"] for z in r["zellen"]], list(range(1, 7)))
+        self.assertIn("Stärkste Stunden", r["zellen"][0]["notiz"])
+
+    def test_durchgehender_zeitraum(self):
+        # Von heute 20 Uhr bis morgen 6 Uhr: zehn Stunden, Nachtstunden beider Tage.
+        morgen = HEUTE + timedelta(days=1)
+        r = auswertung.auswerten(PROJEKT, HEUTE, morgen, 20, 6, "durchschnitt", 3)
+        self.assertIn("20 Uhr", r["zeitraum"])
+        self.assertIn("6 Uhr", r["zeitraum"])
+        with self.assertRaises(ValueError):
+            auswertung.auswerten(PROJEKT, HEUTE, HEUTE, 10, 8)
+
+    def test_ringspeicher(self):
+        import pandas as pd
+        from hwe import prognose
+        with tempfile.TemporaryDirectory() as tmp:
+            datei = Path(tmp) / "p.csv.gz"
+            tage = [(HEUTE - timedelta(days=i)).isoformat() for i in (40, 5, 0)]
+            pd.DataFrame({"zelle_id": ["A", "A", "A"], "datum": tage, "stunde": [1, 1, 1], "rate": [0.1, 0.2, 0.3],
+                          "fold": [0, 0, 0]}).to_csv(datei, index=False)
+            neu = pd.DataFrame({"zelle_id": ["A"], "datum": [HEUTE.isoformat()], "stunde": [1], "rate": [0.9], "fold": [0]})
+            out = prognose.mit_vorrat(datei, neu, HEUTE)
+            # Vor 40 Tagen faellt heraus, vor 5 Tagen bleibt, heute kommt aus der neuen Rechnung.
+            self.assertEqual(out.datum.tolist(), [tage[1], HEUTE.isoformat()])
+            self.assertEqual(out.rate.tolist(), [0.2, 0.9])
 
     def test_fehlender_zeitraum(self):
         with self.assertRaises(LookupError):
@@ -114,9 +143,22 @@ class SchnittstelleTest(unittest.TestCase):
         alt = HEUTE - timedelta(days=3)
         code, d = self.abruf(f"/projekte/test_synthetisch/auswertung?von={alt}&bis={alt}")
         self.assertEqual((code, d["rechnet"]), (409, False))
+        sehr_alt = HEUTE - timedelta(days=40)
+        code, d = self.abruf(f"/projekte/test_synthetisch/auswertung?von={sehr_alt}&bis={sehr_alt}")
+        self.assertEqual(code, 409)
+        self.assertIn("zurück", d["fehler"])
         # Teilweise vergangen: nur die verbleibenden Tage zaehlen.
         code, d = self.abruf(f"/projekte/test_synthetisch/auswertung?von={alt}&bis={HEUTE}&anzahl=3")
         self.assertEqual(code, 200)
+
+    def test_vorhersage_starten_meldet_auftrag(self):
+        # Frueher „Interner Fehler: status“: Ein frisch gestarteter Auftrag kam ohne Status zurueck.
+        from unittest import mock
+        with mock.patch.object(api.job, "starte", lambda b, a, art="": {"id": "1", "projekt": "test_synthetisch",
+                                                                       "beschreibung": b, "art": art, "start": "x"}):
+            code, d = self.abruf("/projekte/test_synthetisch/vorhersage", "POST", {})
+        self.assertEqual(code, 200)
+        self.assertEqual((d["status"], d["art"]), ("laeuft", "vorhersage"))
 
     def test_unbekanntes_projekt(self):
         code, d = self.abruf("/projekte/gibtsnicht")

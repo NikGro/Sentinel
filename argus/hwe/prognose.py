@@ -1,4 +1,8 @@
-"""Vorhersage per Knopfdruck: Wetter aktualisieren, Merkmale bauen, bestehendes Modell anwenden (kein Training)."""
+"""Vorhersage: Wetter aktualisieren, Merkmale bauen, bestehendes Modell anwenden (kein Training).
+
+Ringspeicher: Die neue Rechnung ersetzt ab heute alles; zurueckliegende Tage der bisherigen Vorhersage bleiben
+`pfade.VORRAT_TAGE` Tage erhalten (je Tag die letzte Rechnung von diesem Tag), aeltere fallen heraus.
+"""
 import json
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -9,6 +13,23 @@ import pandas as pd
 
 from . import pfade, wetter
 from .merkmale import Merkmale
+
+
+def mit_vorrat(datei: Path, neu: pd.DataFrame, heute: date) -> pd.DataFrame:
+    """Haengt die zurueckliegenden Tage (vor heute, hoechstens VORRAT_TAGE) der bisherigen Vorhersage vor die neue."""
+    if not datei.exists():
+        return neu
+    try:
+        alt = pd.read_csv(datei)
+    except (OSError, ValueError):
+        return neu
+    if "fold" not in alt.columns:
+        alt["fold"] = 0
+    erster = (heute - timedelta(days=pfade.VORRAT_TAGE)).isoformat()
+    alt = alt[(alt.datum >= erster) & (alt.datum < heute.isoformat())]
+    # Nur Zellen, die es noch gibt (das Gebiet kann sich mit neuen Falldaten aendern).
+    alt = alt[alt.zelle_id.isin(set(neu.zelle_id))]
+    return pd.concat([alt[neu.columns], neu], ignore_index=True)
 
 
 def erzeuge(projekt: Path, tage: int = 10, log=print) -> dict:
@@ -30,6 +51,7 @@ def erzeuge(projekt: Path, tage: int = 10, log=print) -> dict:
     out["fold"] = out.groupby(["zelle_id", "datum", "stunde"]).cumcount()
     pd_ = projekt / "prognose"
     pd_.mkdir(exist_ok=True)
+    out = mit_vorrat(pd_ / "prognose_stunden.csv.gz", out, heute)
     out.to_csv(pd_ / "prognose_stunden.csv.gz", index=False)
     wetter_ok = df.groupby("datum").temperatur_c.apply(lambda s: float(s.notna().mean())).round(2).to_dict()
     meta = {"erzeugt": datetime.now().strftime("%Y-%m-%d %H:%M"), "tage": sorted(out.datum.unique().tolist()),

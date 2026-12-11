@@ -48,7 +48,8 @@ def aktuell() -> dict | None:
     return j
 
 
-def starte(beschreibung: str, argumente: list[str]) -> dict:
+def starte(beschreibung: str, argumente: list[str], art: str = "") -> dict:
+    """art: training, vorhersage oder rueckblick (fuer die Anzeige)."""
     a = aktuell()
     if a and a["status"] == "laeuft":
         raise RuntimeError("Es laeuft bereits ein Job: " + a["beschreibung"])
@@ -58,6 +59,7 @@ def starte(beschreibung: str, argumente: list[str]) -> dict:
         p = subprocess.Popen([sys.executable, "-m", "hwe.cli", *argumente], cwd=WURZEL, stdout=fh, stderr=subprocess.STDOUT,
                              start_new_session=True)
     projekt = argumente[argumente.index("--projekt") + 1] if "--projekt" in argumente else None
-    j = {"id": jid, "projekt": projekt, "beschreibung": beschreibung, "pid": p.pid, "log": str(log), "start": time.strftime("%Y-%m-%d %H:%M:%S")}
+    j = {"id": jid, "projekt": projekt, "beschreibung": beschreibung, "art": art, "pid": p.pid, "log": str(log),
+         "start": time.strftime("%Y-%m-%d %H:%M:%S")}
     (_jobs() / "aktuell.json").write_text(json.dumps(j))
-    return j
+    return {**j, "status": "laeuft", "text": ""}

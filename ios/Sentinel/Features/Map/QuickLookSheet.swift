@@ -258,6 +258,11 @@ struct MapObjectInfo: View {
     }
     private var layer: Versioned<Layer>? { lage.layers[object.layerId] }
     private var editable: Bool { !isCell && layer?.data.art != "argus" && settings.canEdit(layerId: object.layerId) }
+    /// Kachel einer Lagevoraussicht, die man über die Lagevoraussicht bearbeiten darf.
+    private var tileForecastEditable: Bool {
+        guard object.typ != .lagevoraussicht, let forecast else { return false }
+        return settings.canEdit(layerId: forecast.object.layerId)
+    }
 
     var body: some View {
         List {
@@ -418,12 +423,6 @@ struct MapObjectInfo: View {
                     } else if let summary = v.zusammenfassung, !summary.isEmpty {
                         Text(summary).foregroundStyle(.secondary)
                     }
-                    // Kacheln sind nicht einzeln änderbar: Bearbeitet wird die ganze Lagevoraussicht.
-                    if object.typ != .lagevoraussicht, settings.canEdit(layerId: forecast.object.layerId) {
-                        Button("Lagevoraussicht bearbeiten", systemImage: "slider.horizontal.3") {
-                            editing = EditorContext(id: forecast.id, object: forecast.object, isNew: false)
-                        }
-                    }
                 } header: {
                     Text("Argus Predict")
                 }
@@ -460,7 +459,14 @@ struct MapObjectInfo: View {
             }
         }
         .navigationTitle(title)
-        .editAction(enabled: editable) { editing = EditorContext(id: id, object: object, isNew: false) }
+        // Kacheln sind nicht einzeln änderbar: Der Stift öffnet die ganze Lagevoraussicht.
+        .editAction(enabled: editable || tileForecastEditable) {
+            if let forecast, object.typ != .lagevoraussicht {
+                editing = EditorContext(id: forecast.id, object: forecast.object, isNew: false)
+            } else {
+                editing = EditorContext(id: id, object: object, isNew: false)
+            }
+        }
         .sheet(item: $editing) { context in
             MapObjectEditor(context: context, startMoving: startMoving)
                 .presentationDetents([.medium, .large])

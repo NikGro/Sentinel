@@ -8,6 +8,18 @@
   kurz aufblitzenden Fehlermeldung beim Nachladen; bei zu großem Ausschnitt erscheint nur die Pille „Näher
   heranzoomen“. Die Datenquelle (Transitous, DELFI) steht unter Mehr, Über. „Einsteigen“ ist ein normal großer Knopf.
 - Navigation: etwas mehr Abstand zwischen der Dreier-Auswahl und dem Schalter „Sonderrechte“.
+- Argus Predict:
+  - „Interner Fehler: status“ beim Start einer Vorhersage, eines Trainings oder Rückblick-Tests behoben.
+  - Kein „Training läuft“ mehr, während nur die Vorhersage rechnet; der laufende Auftrag steht in Klartext da
+    („Vorhersage wird berechnet“). Keine drehenden Zahnräder mehr, stattdessen die normale Ladeanzeige.
+  - Knopf „Vorhersage berechnen“ entfällt (App und Web): Argus rechnet täglich und nach jedem Training von selbst.
+  - Ringspeicher: Zurückliegende Tage bleiben 4 Wochen auswertbar, nach vorn reicht die Vorhersage 10 Tage.
+- Lagevoraussicht:
+  - Durchgehender Zeitraum: je eine Zeile „Von“ und „Bis“ mit Datum und Uhrzeit (z. B. 20 Uhr bis 6 Uhr am
+    Folgetag). Bisher galt die Uhrzeit für jeden Tag einzeln.
+  - Auch bei Spitzenstunden wählt man die Anzahl der Kacheln; jede Kachel nennt ihre stärksten Stunden.
+  - Kacheln tragen ihren Titel auf der Karte (App und Web). In der Kurzübersicht öffnet der normale Stift die
+    Lagevoraussicht, der eigene Knopf entfällt.
 
 ## 0.47.0
 

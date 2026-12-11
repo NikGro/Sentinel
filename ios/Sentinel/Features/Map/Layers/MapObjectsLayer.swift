@@ -152,7 +152,8 @@ struct AreaLabelLayer: MapContent {
     let metersPerPoint: Double
 
     var body: some MapContent {
-        ForEach(objects.filter { !$0.data.titel.isEmpty && $0.data.wert == nil }) { object in
+        // Kacheln einer Lagevoraussicht beschriftet wie andere Flächen; Zellen alter Argus-Importe ohne Text.
+        ForEach(objects.filter { !$0.data.titel.isEmpty && ($0.data.wert == nil || $0.data.vorlageId != nil) }) { object in
             let layout = AreaLabelLayout(object.data, metersPerPoint: metersPerPoint)
             if layout.width > 30 {
                 Annotation("", coordinate: layout.center, anchor: .center) {

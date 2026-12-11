@@ -8,6 +8,8 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 SEED = Path(__file__).resolve().parent.parent / "seed"
+# Ringspeicher der Vorhersage: so viele zurueckliegende Tage bleiben auswertbar (siehe prognose.py).
+VORRAT_TAGE = 28
 
 
 def daten() -> Path:

@@ -141,6 +141,8 @@ test('Lagevoraussicht: Ergebnis zu überholten Einstellungen wird verworfen', as
 test('Lagevoraussicht: Zeitraum höchstens 10 Tage, Uhrzeit von vor bis', () => {
   const lage = newLage();
   assert.throws(() => lage.put(fahnder('a'), 'annotation', 'x', voraussicht({ bis: '2026-12-25' })), /höchstens 10 Tage/);
-  assert.throws(() => lage.put(fahnder('a'), 'annotation', 'x', voraussicht({ vonStunde: 22, bisStunde: 16 })), /Uhrzeit/);
+  assert.throws(() => lage.put(fahnder('a'), 'annotation', 'x', voraussicht({ bis: '2026-12-11', vonStunde: 22, bisStunde: 16 })), /Uhrzeit/);
+  // Über Nacht (durchgehender Zeitraum): 22 Uhr bis 6 Uhr am Folgetag ist erlaubt.
+  lage.put(fahnder('a'), 'annotation', 'nacht', voraussicht({ bis: '2026-12-12', vonStunde: 22, bisStunde: 6 }));
   assert.throws(() => lage.put(fahnder('a'), 'annotation', 'x', { ...voraussicht(), voraussicht: null }), /Einstellungen fehlen/);
 });

@@ -140,7 +140,8 @@ function bind(map: MapBackend, disposers: (() => void)[]): void {
       map.setPins(
         'handles',
         objects
-          .filter((o) => o.data.wert === null && o.data.punkte.length > 0)
+          // Kacheln einer Lagevoraussicht mit Beschriftung wie andere Flächen; alte Argus-Zellen ohne.
+          .filter((o) => (o.data.wert === null || Boolean(o.data.vorlageId)) && o.data.punkte.length > 0)
           .map((o): Pin => {
             const draft = tables.layer.value[o.data.layerId]?.data.status === 'entwurf';
             const selected = selectedObject.value === o.id;

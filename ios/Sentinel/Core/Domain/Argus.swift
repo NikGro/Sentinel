@@ -31,6 +31,8 @@ struct Voraussicht: Codable, Equatable, Hashable, Sendable {
     var stand: String?
 
     static let maxDays = 10
+    /// So viele zurückliegende Tage hält Argus im Vorrat (Ringspeicher).
+    static let pastDays = 28
 
     static func day(_ date: Date) -> String {
         let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
@@ -52,13 +54,21 @@ struct Voraussicht: Codable, Equatable, Hashable, Sendable {
     var isComputing: Bool { status == nil || status == "rechnet" }
     var failed: Bool { status == "fehler" }
 
-    /// Kurzbeschreibung der Einstellungen, z. B. „Fr 11.12. – Sa 12.12., 16–24 Uhr, Durchschnitt“.
+    /// Kurzbeschreibung der Einstellungen, z. B. „Fr 11.12. 20 Uhr – Sa 12.12. 6 Uhr, Durchschnitt, 20 Kacheln“.
+    /// Der Zeitraum läuft durchgehend vom Beginn bis zum Ende.
     var settingsText: String {
         let format = Date.FormatStyle().weekday(.abbreviated).day(.twoDigits).month(.twoDigits).locale(Format.locale)
         let from = Self.date(von).map { $0.formatted(format) } ?? von
         let to = Self.date(bis).map { $0.formatted(format) } ?? bis
-        let period = von == bis ? from : "\(from) – \(to)"
-        return "\(period), \(vonStunde)–\(bisStunde) Uhr, \(ansicht.title)"
+        let period: String
+        if vonStunde == 0, bisStunde == 24 {
+            period = von == bis ? from : "\(from) – \(to)"
+        } else if von == bis {
+            period = "\(from), \(vonStunde)–\(bisStunde) Uhr"
+        } else {
+            period = "\(from) \(vonStunde) Uhr – \(to) \(bisStunde) Uhr"
+        }
+        return "\(period), \(ansicht.title), \(anzahl) Kacheln"
     }
 }
 
@@ -120,10 +130,24 @@ struct ArgusJob: Decodable, Hashable, Sendable {
     let beschreibung: String
     /// laeuft, fertig oder fehler
     let status: String
+    /// training, vorhersage oder rueckblick
+    let art: String?
     let start: String?
     let protokoll: String?
 
     var isRunning: Bool { status == "laeuft" }
+
+    /// Überschrift in Klartext, z. B. „Vorhersage wird berechnet“.
+    var title: String {
+        let project = projekt.map { " (\($0))" } ?? ""
+        switch (art, isRunning) {
+        case ("vorhersage", true): return "Vorhersage wird berechnet" + project
+        case ("vorhersage", false): return "Vorhersage berechnet" + project
+        case ("rueckblick", true): return "Rückblick-Test läuft" + project
+        case ("training", true): return "Training läuft" + project
+        default: return beschreibung
+        }
+    }
 }
 
 struct ArgusStatus: Decodable, Sendable {
@@ -211,4 +235,6 @@ struct ArgusProjectDetail: Decodable, Sendable {
     let steuerung: ArgusStopRulesOptional?
     let standard: ArgusStopRulesOptional?
     let training: ArgusLiveTraining?
+    /// Anderer laufender Auftrag dieses Projekts (Vorhersage, Rückblick-Test).
+    let auftrag: ArgusJob?
 }

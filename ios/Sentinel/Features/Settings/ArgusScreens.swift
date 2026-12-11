@@ -104,9 +104,12 @@ private struct ArgusJobSection: View {
 
     var body: some View {
         Section {
-            Label(job.beschreibung, systemImage: job.isRunning ? "gearshape.2" : job.status == "fehler" ? "exclamationmark.triangle.fill" : "checkmark.circle")
-                .foregroundStyle(job.status == "fehler" ? Color.red : Color.primary)
-                .symbolEffect(.rotate, isActive: job.isRunning)
+            if job.isRunning {
+                LabeledContent(job.title) { ProgressView() }
+            } else {
+                Label(job.title, systemImage: job.status == "fehler" ? "exclamationmark.triangle.fill" : "checkmark.circle")
+                    .foregroundStyle(job.status == "fehler" ? Color.red : Color.primary)
+            }
             if let log = job.protokoll?.split(separator: "\n").suffix(4).joined(separator: "\n"), !log.isEmpty {
                 Text(log)
                     .font(.caption.monospaced())
@@ -195,6 +198,8 @@ struct ArgusProjectScreen: View {
                     ArgusLiveSection(live: live) {
                         await act { try await $0.controlArgusTraining(currentName, stop: true) }
                     }
+                } else if let job = detail.auftrag {
+                    Section { LabeledContent(job.title) { ProgressView() } }
                 }
                 modelSection(detail)
                 casesSection(detail)
@@ -202,14 +207,10 @@ struct ArgusProjectScreen: View {
                     Button("Neu trainieren …", systemImage: "sparkles") { training = .neu }
                     Button("Mit neuen Fällen weitertrainieren …", systemImage: "plus.square.on.square") { training = .weiter }
                         .disabled(detail.modell == nil)
-                    Button("Vorhersage jetzt berechnen", systemImage: "arrow.clockwise") {
-                        Task { await act { try await $0.startArgusForecast(currentName) } }
-                    }
-                    .disabled(detail.modell == nil)
                 } header: {
                     Text("Training")
                 } footer: {
-                    Text("Neu: Falldaten ersetzen und ein neues Modell suchen. Weitertrainieren: neue Fälle anhängen und das Modell fortführen. Die Vorhersage für die nächsten 10 Tage rechnet Argus täglich und nach jedem Training von selbst.")
+                    Text("Neu: Falldaten ersetzen und ein neues Modell suchen. Weitertrainieren: neue Fälle anhängen und das Modell fortführen. Die Vorhersage rechnet Argus von selbst: jeden Tag für die nächsten 10 Tage und nach jedem Training. Zurückliegende Tage bleiben 4 Wochen auswertbar.")
                 }
                 importanceSection(detail)
                 backtestSection(detail)
@@ -256,7 +257,7 @@ struct ArgusProjectScreen: View {
         .task(id: currentName) {
             while !Task.isCancelled {
                 await reload()
-                try? await Task.sleep(for: .seconds(detail?.training == nil ? 20 : 3))
+                try? await Task.sleep(for: .seconds(detail?.training == nil && detail?.auftrag == nil ? 20 : 3))
             }
         }
     }
@@ -380,8 +381,7 @@ private struct ArgusLiveSection: View {
 
     var body: some View {
         Section {
-            Label(live.phaseTitle, systemImage: "gearshape.2")
-                .symbolEffect(.rotate)
+            LabeledContent(live.phaseTitle) { ProgressView() }
             if let sekunden = live.sekunden { LabeledContent("Dauer", value: Format.clock(TimeInterval(sekunden))) }
             if let versuche = live.versuche { LabeledContent("Versuche", value: "\(versuche)") }
             if let qualitaet = live.qualitaet { LabeledContent("Verbesserung", value: "\(ArgusFormat.number(qualitaet)) %") }

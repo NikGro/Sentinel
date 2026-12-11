@@ -603,8 +603,4 @@ struct APIClient: Sendable {
     func startArgusBacktest(_ name: String) async throws {
         _ = try await request("POST", "api/v1/admin/argus/projekte/\(name)/rueckblick")
     }
-
-    func startArgusForecast(_ name: String) async throws {
-        _ = try await request("POST", "api/v1/admin/argus/projekte/\(name)/vorhersage")
-    }
 }

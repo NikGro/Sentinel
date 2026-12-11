@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Lagevoraussicht im Editor: Projekt, Ansicht, Zeitraum (höchstens 10 Tage), Uhrzeit und Anzahl der Kacheln.
+/// Lagevoraussicht im Editor: Projekt, Ansicht, Anzahl der Kacheln und ein durchgehender Zeitraum (Datum und Uhrzeit
+/// von bis Datum und Uhrzeit, höchstens 10 Tage; zurückliegend bis 4 Wochen).
 /// Argus Predict rechnet auf dem Server; die Kacheln erscheinen als Flächen für alle in der Instanz.
 struct VoraussichtSection: View {
     @Binding var object: MapObject
@@ -15,6 +16,8 @@ struct VoraussichtSection: View {
 
     private var today: Date { Calendar.current.startOfDay(for: .now) }
     private var lastDay: Date { Calendar.current.date(byAdding: .day, value: Voraussicht.maxDays - 1, to: today) ?? today }
+    private var firstDay: Date { Calendar.current.date(byAdding: .day, value: -Voraussicht.pastDays, to: today) ?? today }
+    private var sameDay: Bool { settings.wrappedValue.von == settings.wrappedValue.bis }
 
     private var fromDate: Binding<Date> {
         Binding(
@@ -78,7 +81,7 @@ struct VoraussichtSection: View {
             }
             .pickerStyle(.segmented)
             Stepper(value: settings.anzahl, in: 1...100, step: settings.wrappedValue.anzahl < 10 ? 1 : 5) {
-                LabeledContent(settings.wrappedValue.ansicht == .spitzen ? "Spitzenstunden" : "Kacheln", value: "\(settings.wrappedValue.anzahl)")
+                LabeledContent("Kacheln", value: "\(settings.wrappedValue.anzahl)")
             }
         } header: {
             Text("Argus Predict")
@@ -87,23 +90,46 @@ struct VoraussichtSection: View {
         }
 
         Section {
-            DatePicker("Von", selection: fromDate, in: today...lastDay, displayedComponents: .date)
-            DatePicker("Bis", selection: toDate, in: toRange, displayedComponents: .date)
-            Picker("Uhrzeit von", selection: settings.vonStunde) {
-                ForEach(0..<24, id: \.self) { Text("\($0) Uhr").tag($0) }
+            // Je Zeile Datum und Uhrzeit; der Zeitraum läuft durchgehend vom Beginn bis zum Ende.
+            LabeledContent("Von") {
+                HStack(spacing: 6) {
+                    DatePicker("Von", selection: fromDate, in: firstDay...lastDay, displayedComponents: .date)
+                        .labelsHidden()
+                    hourPicker("Uhrzeit von", selection: settings.vonStunde, hours: Array(0...23))
+                }
             }
-            Picker("Uhrzeit bis", selection: settings.bisStunde) {
-                ForEach((settings.wrappedValue.vonStunde + 1)...24, id: \.self) { Text("\($0) Uhr").tag($0) }
+            LabeledContent("Bis") {
+                HStack(spacing: 6) {
+                    DatePicker("Bis", selection: toDate, in: toRange, displayedComponents: .date)
+                        .labelsHidden()
+                    hourPicker("Uhrzeit bis", selection: settings.bisStunde, hours: Array((sameDay ? settings.wrappedValue.vonStunde + 1 : 1)...24))
+                }
             }
         } header: {
             Text("Zeitraum")
         } footer: {
-            Text("Höchstens \(Voraussicht.maxDays) Tage; die Vorhersage reicht bis \(lastDay.formatted(.dateTime.day().month().year().locale(Format.locale))). Die Uhrzeit gilt für jeden Tag.")
+            Text("Durchgehend vom Beginn bis zum Ende, höchstens \(Voraussicht.maxDays) Tage. Die Vorhersage reicht bis \(lastDay.formatted(.dateTime.day().month().year().locale(Format.locale))), zurückliegende Tage bleiben 4 Wochen auswertbar.")
         }
+        // Am selben Tag muss das Ende nach dem Beginn liegen.
         .onChange(of: settings.wrappedValue.vonStunde) { _, from in
-            if settings.wrappedValue.bisStunde <= from { settings.wrappedValue.bisStunde = min(from + 1, 24) }
+            if sameDay, settings.wrappedValue.bisStunde <= from { settings.wrappedValue.bisStunde = min(from + 1, 24) }
+        }
+        .onChange(of: settings.wrappedValue.bis) { _, _ in
+            if sameDay, settings.wrappedValue.bisStunde <= settings.wrappedValue.vonStunde {
+                settings.wrappedValue.bisStunde = min(settings.wrappedValue.vonStunde + 1, 24)
+            }
         }
         .task { await load() }
+    }
+
+    /// Volle Stunde als kompaktes Menü neben dem Datum.
+    private func hourPicker(_ title: String, selection: Binding<Int>, hours: [Int]) -> some View {
+        Picker(title, selection: selection) {
+            ForEach(hours, id: \.self) { Text("\($0) Uhr").tag($0) }
+        }
+        .labelsHidden()
+        .pickerStyle(.menu)
+        .fixedSize()
     }
 
     private var footer: String {
@@ -111,7 +137,7 @@ struct VoraussichtSection: View {
         if let choices, !choices.verfuegbar { return choices.fehler ?? "Argus Predict ist nicht erreichbar." }
         if let choices, choices.projekte.isEmpty { return "Noch kein Projekt mit Modell. Unter Mehr, Argus Predict ein Projekt anlegen und trainieren." }
         return settings.wrappedValue.ansicht == .spitzen
-            ? "Die stärksten einzelnen Stunden im Zeitraum, je Kachel mit Uhrzeit und Wahrscheinlichkeit."
+            ? "Die Kacheln mit den stärksten einzelnen Stunden im Zeitraum, je Kachel mit Uhrzeit und Wahrscheinlichkeit."
             : "Die Kacheln mit der höchsten durchschnittlichen Lage im Zeitraum. Alle in der Instanz sehen sie."
     }
 

@@ -23,8 +23,10 @@ MAX_UPLOAD = 200 * 1024 * 1024
 # Automatische Vorhersage: jeden Tag frisch und nach jedem Training; Fehlversuche (z. B. Wetterdienst) hoechstens stuendlich.
 PLAN_INTERVALL = 300
 PLAN_WIEDERHOLUNG = 3600
-# Die Vorhersage reicht von heute an so viele Tage.
+# Die Vorhersage reicht von heute an so viele Tage; zurueckliegende Tage bleiben so lange im Vorrat (Ringspeicher,
+# siehe prognose.py), damit eine Lagevoraussicht auch fuer die letzten Wochen auswertbar bleibt.
 VORHERSAGE_TAGE = 10
+VORRAT_TAGE = pfade.VORRAT_TAGE
 _letzter_versuch: dict[str, float] = {}
 
 
@@ -50,8 +52,16 @@ def _prognose_veraltet(pr: Path) -> bool:
 def _job_kurz(j: dict | None) -> dict | None:
     if not j:
         return None
-    return {"id": j["id"], "projekt": j.get("projekt"), "beschreibung": j["beschreibung"], "status": j["status"],
-            "start": j["start"], "protokoll": j.get("text", "")[-4000:]}
+    return {"id": j["id"], "projekt": j.get("projekt"), "beschreibung": j["beschreibung"], "art": _art(j),
+            "status": j.get("status", "laeuft"), "start": j["start"], "protokoll": j.get("text", "")[-4000:]}
+
+
+def _art(j: dict) -> str:
+    """Art des Auftrags; aeltere Auftraege ohne Feld nach ihrer Beschreibung."""
+    if j.get("art"):
+        return j["art"]
+    b = j.get("beschreibung", "")
+    return "training" if b.startswith(("Neu trainieren", "Weitertrainieren")) else "rueckblick" if b.startswith("Rückblick") else "vorhersage"
 
 
 def projekt_kurz(name: str) -> dict:
@@ -118,7 +128,10 @@ def projekt_detail(name: str) -> dict:
                        "minuten": modell.ZEIT_STANDARD_MIN}
     j = job.aktuell()
     if j and j["status"] == "laeuft" and j.get("projekt") == name:
-        out["training"] = training_live(name)
+        if _art(j) == "training":
+            out["training"] = training_live(name)
+        else:
+            out["auftrag"] = _job_kurz(j)
     return out
 
 
@@ -153,7 +166,8 @@ def _laeuft() -> bool:
 
 def starte_prognose(name: str) -> dict:
     _letzter_versuch[name] = time.time()
-    return job.starte(f"Berechnung ({name})", ["prognose", "--projekt", name, "--tage", str(VORHERSAGE_TAGE)])
+    return job.starte(f"Vorhersage berechnen ({name})", ["prognose", "--projekt", name, "--tage", str(VORHERSAGE_TAGE)],
+                      "vorhersage")
 
 
 def planer() -> None:
@@ -291,7 +305,7 @@ class Handler(BaseHTTPRequestHandler):
             if m == "POST" and rest == ["rueckblick"]:
                 if not (pfade.projekt(name) / "modell" / "modell_info.json").exists():
                     raise Fehler(409, "Noch kein Modell.")
-                return _job_kurz(job.starte(f"Rückblick-Test ({name})", ["rueckblick", "--projekt", name]))
+                return _job_kurz(job.starte(f"Rückblick-Test ({name})", ["rueckblick", "--projekt", name], "rueckblick"))
             if m == "POST" and rest == ["vorhersage"]:
                 if not (pfade.projekt(name) / "modell" / "modell_info.json").exists():
                     raise Fehler(409, "Für dieses Projekt gibt es noch kein Modell.")
@@ -325,27 +339,30 @@ class Handler(BaseHTTPRequestHandler):
                 args += ["--minuten", str(float(q["minuten"]))]
         modell.live_loeschen(name)
         beschreibung = "Neu trainieren" if ziel == "neu" else "Weitertrainieren"
-        return _job_kurz(job.starte(f"{beschreibung} ({name})", args))
+        return _job_kurz(job.starte(f"{beschreibung} ({name})", args, "training"))
 
     def _auswertung(self, name: str, q: dict) -> dict:
+        """Zeitraum von (Tag + Stunde) bis (Tag + Stunde, exklusiv), durchgehend; hoechstens 10 Tage."""
         pr = pfade.projekt(name)
         von = _datum(q.get("von"), "von")
         bis = _datum(q.get("bis") or q.get("von"), "bis")
+        v0, v1 = int(q.get("vonStunde", 0)), int(q.get("bisStunde", 24))
         if (bis - von).days > 10:
             raise Fehler(400, "Höchstens 10 Tage.")
         heute = pfade.heute()
-        if bis < heute:
-            raise Fehler(409, "Der Zeitraum liegt in der Vergangenheit.", fehlendeTage=[], rechnet=False)
+        erster = heute - timedelta(days=VORRAT_TAGE)
+        if bis < erster:
+            raise Fehler(409, f"Die Vorhersage reicht nur bis {erster:%d.%m.%Y} zurück.", fehlendeTage=[], rechnet=False)
         if (bis - heute).days >= VORHERSAGE_TAGE:
             letzter = heute + timedelta(days=VORHERSAGE_TAGE - 1)
             raise Fehler(409, f"Die Vorhersage reicht bis {letzter:%d.%m.%Y}.", fehlendeTage=[], rechnet=False)
-        # Vergangene Tage im Zeitraum fallen weg (fuer sie gibt es keine Vorhersage mehr).
-        von = max(von, heute)
+        # Tage vor dem Vorrat fallen weg.
+        if von < erster:
+            von, v0 = erster, 0
         try:
-            return auswertung.auswerten(pr, von, bis, int(q.get("vonStunde", 0)), int(q.get("bisStunde", 24)),
-                                        q.get("ansicht", "durchschnitt"), int(q.get("anzahl", 20)))
+            return auswertung.auswerten(pr, von, bis, v0, v1, q.get("ansicht", "durchschnitt"), int(q.get("anzahl", 20)))
         except LookupError as e:
-            fehlt = auswertung.fehlende_tage(pr, von, bis)
+            fehlt = [t for t in auswertung.fehlende_tage(pr, von, bis) if t >= heute.isoformat()]
             # Fehlt die Vorhersage nur, weil sie noch nicht gerechnet ist: gleich anstossen (wenn moeglich).
             rechnet = False
             if fehlt and (pr / "modell" / "modell_info.json").exists() and not _laeuft():
@@ -354,7 +371,7 @@ class Handler(BaseHTTPRequestHandler):
                     rechnet = True
                 except RuntimeError:
                     pass
-            raise Fehler(409, str(e), fehlendeTage=fehlt, rechnet=rechnet or _laeuft()) from None
+            raise Fehler(409, str(e), fehlendeTage=fehlt, rechnet=rechnet or bool(fehlt and _laeuft())) from None
 
 
 def main() -> None:

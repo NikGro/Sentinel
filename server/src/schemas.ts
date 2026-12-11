@@ -105,7 +105,8 @@ const voraussicht = z
     projekt: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),
     von: isoDate,
     bis: isoDate,
-    /** Uhrzeit von (0–23) bis (1–24), volle Stunden; bis 24 heißt bis Mitternacht. */
+    /** Durchgehender Zeitraum von Tag `von` um `vonStunde` (0–23) bis Tag `bis` um `bisStunde` (1–24, exklusiv;
+     * 24 heißt bis Mitternacht), volle Stunden. */
     vonStunde: z.number().int().min(0).max(23),
     bisStunde: z.number().int().min(1).max(24),
     ansicht: z.enum(VORAUSSICHT_ANSICHTEN),
@@ -118,7 +119,7 @@ const voraussicht = z
   })
   .refine((v) => v.von <= v.bis, { message: 'Zeitraum: Beginn liegt nach dem Ende.' })
   .refine((v) => (Date.parse(v.bis) - Date.parse(v.von)) / 86_400_000 <= 10, { message: 'Zeitraum: höchstens 10 Tage.' })
-  .refine((v) => v.vonStunde < v.bisStunde, { message: 'Uhrzeit: Beginn muss vor dem Ende liegen.' });
+  .refine((v) => v.von < v.bis || v.vonStunde < v.bisStunde, { message: 'Uhrzeit: Beginn muss vor dem Ende liegen.' });
 
 export const ANHANG_ARTEN = ['bild', 'audio', 'datei'] as const;
 

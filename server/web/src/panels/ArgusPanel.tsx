@@ -85,12 +85,20 @@ function Forecasts(props: { projects: ProjectSummary[] }) {
   const items = Object.values(tables.annotation.value).filter((a) => a.data.typ === 'lagevoraussicht');
   const today = new Date();
   const last = new Date(today.getTime() + 9 * 86_400_000);
+  // Zurückliegende Tage hält Argus 28 Tage im Vorrat.
+  const first = new Date(today.getTime() - 28 * 86_400_000);
   const draft = useSignal<Voraussicht>({ projekt: '', von: isoDay(today), bis: isoDay(today), vonStunde: 0, bisStunde: 24, ansicht: 'durchschnitt', anzahl: 20 });
   const titel = useSignal('Lagevoraussicht');
   const v = { ...draft.value, projekt: draft.value.projekt || props.projects[0]?.name || '' };
   const change = (patch: Partial<Voraussicht>) => (draft.value = { ...v, ...patch });
   const days = (Date.parse(v.bis) - Date.parse(v.von)) / 86_400_000;
-  const valid = v.projekt !== '' && days >= 0 && days <= 9 && v.vonStunde < v.bisStunde;
+  const valid = v.projekt !== '' && days >= 0 && days <= 9 && (days > 0 || v.vonStunde < v.bisStunde);
+  const hours = (from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => from + i).map((h) => (
+      <option key={h} value={String(h)}>
+        {h} Uhr
+      </option>
+    ));
 
   const create = () => {
     const layerId = layers.value.some((l) => l.id === targetLayer.value) ? targetLayer.value : 'lage';
@@ -111,7 +119,7 @@ function Forecasts(props: { projects: ProjectSummary[] }) {
                 <b>{item.data.titel || 'Lagevoraussicht'}</b>
                 <br />
                 <small class="hint">
-                  {x ? `${x.projekt}, ${day(x.von)}${x.bis !== x.von ? ` bis ${day(x.bis)}` : ''}, ${x.vonStunde}–${x.bisStunde} Uhr, ${x.ansicht === 'spitzen' ? 'Spitzenstunden' : 'Durchschnitt'}, ${x.anzahl}` : ''}
+                  {x ? `${x.projekt}, ${day(x.von)} ${x.vonStunde} Uhr bis ${day(x.bis)} ${x.bisStunde} Uhr, ${x.ansicht === 'spitzen' ? 'Spitzenstunden' : 'Durchschnitt'}, ${x.anzahl} Kacheln` : ''}
                   {x?.status === 'fertig' ? ` · ${x.zusammenfassung ?? ''}` : x?.meldung ? ` · ${x.meldung}` : ''}
                 </small>
               </div>
@@ -150,28 +158,20 @@ function Forecasts(props: { projects: ProjectSummary[] }) {
               </select>
             </Field>
             <Field label="Von">
-              <input type="date" min={isoDay(today)} max={isoDay(last)} value={v.von} onInput={(e) => change({ von: e.currentTarget.value, bis: e.currentTarget.value > v.bis ? e.currentTarget.value : v.bis })} />
+              <div class="row">
+                <input type="date" min={isoDay(first)} max={isoDay(last)} value={v.von} onInput={(e) => change({ von: e.currentTarget.value, bis: e.currentTarget.value > v.bis ? e.currentTarget.value : v.bis })} />
+                <select value={String(v.vonStunde)} onChange={(e) => change({ vonStunde: Number(e.currentTarget.value) })}>
+                  {hours(0, 23)}
+                </select>
+              </div>
             </Field>
             <Field label="Bis">
-              <input type="date" min={v.von} max={isoDay(last)} value={v.bis} onInput={(e) => change({ bis: e.currentTarget.value })} />
-            </Field>
-            <Field label="Uhrzeit von">
-              <select value={String(v.vonStunde)} onChange={(e) => change({ vonStunde: Number(e.currentTarget.value), bisStunde: Math.max(v.bisStunde, Number(e.currentTarget.value) + 1) })}>
-                {Array.from({ length: 24 }, (_, h) => (
-                  <option key={h} value={String(h)}>
-                    {h} Uhr
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Uhrzeit bis">
-              <select value={String(v.bisStunde)} onChange={(e) => change({ bisStunde: Number(e.currentTarget.value) })}>
-                {Array.from({ length: 24 - v.vonStunde }, (_, i) => v.vonStunde + 1 + i).map((h) => (
-                  <option key={h} value={String(h)}>
-                    {h} Uhr
-                  </option>
-                ))}
-              </select>
+              <div class="row">
+                <input type="date" min={v.von} max={isoDay(last)} value={v.bis} onInput={(e) => change({ bis: e.currentTarget.value })} />
+                <select value={String(v.bisStunde)} onChange={(e) => change({ bisStunde: Number(e.currentTarget.value) })}>
+                  {hours(v.bis > v.von ? 1 : v.vonStunde + 1, 24)}
+                </select>
+              </div>
             </Field>
             <Field label="Ansicht">
               <select value={v.ansicht} onChange={(e) => change({ ansicht: e.currentTarget.value as Voraussicht['ansicht'] })}>
@@ -179,7 +179,7 @@ function Forecasts(props: { projects: ProjectSummary[] }) {
                 <option value="spitzen">Spitzenstunden</option>
               </select>
             </Field>
-            <Field label={v.ansicht === 'spitzen' ? 'Spitzenstunden' : 'Kacheln'}>
+            <Field label="Kacheln">
               <input type="number" min={1} max={100} value={v.anzahl} onInput={(e) => change({ anzahl: Math.min(100, Math.max(1, Number(e.currentTarget.value) || 1)) })} />
             </Field>
           </div>
@@ -306,7 +306,7 @@ function ProjectDetail(props: { name: string; reload: () => Promise<void>; close
       )}
       {d.modell && (
         <p class="hint">
-          Modell bis {day(d.modell.trainiertBis)}, {d.modell.faelle ?? '–'} Fälle, {d.modell.runden ?? '–'} Runden, {d.modell.merkmale ?? '–'} Merkmale. Vorhersage {d.vorhersage?.tage?.length ? `${day(d.vorhersage.tage[0])} bis ${day(d.vorhersage.tage.at(-1))}` : 'fehlt'}.
+          Modell bis {day(d.modell.trainiertBis)}, {d.modell.faelle ?? '–'} Fälle, {d.modell.runden ?? '–'} Runden, {d.modell.merkmale ?? '–'} Merkmale. Vorhersage {d.vorhersage?.tage?.length ? `${day(d.vorhersage.tage[0])} bis ${day(d.vorhersage.tage.at(-1))}` : 'folgt automatisch'}; Argus rechnet sie täglich und nach jedem Training neu.
         </p>
       )}
       {d.faelle && (
@@ -334,9 +334,6 @@ function ProjectDetail(props: { name: string; reload: () => Promise<void>; close
         </button>
         <button disabled={!d.modell || !file.value || Boolean(d.training)} onClick={() => train('weiter')}>
           Mit neuen Fällen weitertrainieren
-        </button>
-        <button disabled={!d.modell} onClick={() => attempt(() => api(`${path}/vorhersage`, { method: 'POST' }), 'Vorhersage wird berechnet.')}>
-          Vorhersage berechnen
         </button>
         <button disabled={!d.modell} onClick={() => attempt(() => api(`${path}/rueckblick`, { method: 'POST' }), 'Rückblick-Test gestartet.')}>
           Rückblick-Test
