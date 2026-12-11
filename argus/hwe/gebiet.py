@@ -293,8 +293,12 @@ def bodenrichtwerte(raster, log=print) -> pd.DataFrame:
             nutz = json.loads(text).get("nutzungen", [])
         except (TypeError, ValueError):
             return np.nan
-        # Wohnen zuerst (MFH, dann EFH), sonst der erste vorhandene Wert.
-        reihenfolge = sorted(nutz, key=lambda n: 0 if "MFH" in n.get("nutzungsart", "") else 1 if "EFH" in n.get("nutzungsart", "") else 2)
+        # EFH zuerst: Grundstueckswert je m² wie im alten Satz (MFH-Werte haben einen anderen Bezug),
+        # dann MFH, dann Bauland anderer Art, Land- und Forstwirtschaft zuletzt.
+        def rang(n):
+            art = n.get("nutzungsart", "").split(" ")[0]
+            return {"EFH": 0, "MFH": 1}.get(art, 3 if art in ("A", "GR", "EGA", "F") else 2)
+        reihenfolge = sorted(nutz, key=rang)
         for n in reihenfolge:
             if str(n.get("richtwertnummer")) in wert_je_nr:
                 return wert_je_nr[str(n["richtwertnummer"])]

@@ -87,9 +87,19 @@ die reine Rechnung darin ist ohne Karte und Netz getestet (`MapWorkaroundTests`,
 Rechenkern der Lagevoraussicht (Python, LightGBM) im Container `Sentinel-Argus`, ohne veröffentlichten Port. Er hält
 Projekte, Falldaten, Modelle und Vorhersagen im eigenen Datenordner (`ARGUS_DATA_DIR`, nie im Repo) und rechnet
 Training, Vorhersage und Rückblick-Test als Hintergrundauftrag (einer zur Zeit). Die Vorhersage für die nächsten
-10 Tage hält er selbst aktuell (täglich und nach jedem Training).
+10 Tage hält er selbst aktuell (täglich und nach jedem Training). Zurückliegende Tage bleiben 4 Wochen in der
+Vorhersagedatei (Ringspeicher), damit man auch eine vergangene Schicht auswerten kann.
+
+**Gebiet.** Jedes Projekt rechnet auf 500-m-Kacheln mit festen Raummerkmalen (Zensus, Bodenrichtwerte, OSM,
+HVV-Fahrplan). Beim ersten Training („Neu trainieren“) legen die äußersten Fälle das Gebiet fest: alle Hamburger
+Kacheln, die die konvexe Hülle der Fallorte berühren (`projekt/gebiet/`). Grundlage ist der Hamburg-Satz unter
+`statisch/hamburg/`, einmalig gebaut mit `docker exec Sentinel-Argus python -m hwe.gebiet` (10–30 Minuten, setzt nach
+Abbruch fort). Projekte ohne eigenes Gebiet nutzen den alten PK-35-Satz in `statisch/`. Bundesweit geht es nicht,
+weil Bodenrichtwerte (Geodienste Hamburg), Ferien/Feiertage und der Wetterpunkt nur für Hamburg vorliegen; das
+Zensus-Gitter (Destatis) und OSM wären bundesweit verfügbar.
 
 - `hwe/api.py`: interne HTTP-Schnittstelle (`/status`, `/projekte/…`, `/projekte/<p>/auswertung`).
+- `hwe/gebiet.py`: Hamburg-Satz bauen, Projektgebiet aus den Fällen festlegen.
 - `hwe/auswertung.py`: wählt für Zeitraum, Uhrzeit und Ansicht (Durchschnitt, Spitzenstunden) die Kacheln und
   schreibt Titel und Notiz wie die frühere Weboberfläche.
 

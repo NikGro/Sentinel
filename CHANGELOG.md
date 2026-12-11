@@ -14,6 +14,9 @@
     („Vorhersage wird berechnet“). Keine drehenden Zahnräder mehr, stattdessen die normale Ladeanzeige.
   - Knopf „Vorhersage berechnen“ entfällt (App und Web): Argus rechnet täglich und nach jedem Training von selbst.
   - Ringspeicher: Zurückliegende Tage bleiben 4 Wochen auswertbar, nach vorn reicht die Vorhersage 10 Tage.
+  - Gebiet aus dem Datensatz: Beim ersten Training eines neuen Projekts legen die äußersten Fälle das Gebiet fest
+    (ganz Hamburg möglich, bisher nur PK 35). Hinweis dazu beim Anlegen und Neu-Trainieren; die Projektansicht
+    zeigt Kacheln, Fläche und Stadtteile. Bestehende Projekte behalten PK 35 bis zum nächsten „Neu trainieren“.
 - Lagevoraussicht:
   - Durchgehender Zeitraum: je eine Zeile „Von“ und „Bis“ mit Datum und Uhrzeit (z. B. 20 Uhr bis 6 Uhr am
     Folgetag). Bisher galt die Uhrzeit für jeden Tag einzeln.
