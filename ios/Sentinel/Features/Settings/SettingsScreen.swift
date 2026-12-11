@@ -19,7 +19,7 @@ struct SettingsScreen: View {
         guard settings.pausesLocation else { return "Standort wird geteilt" }
         if model.holdsA { return "Mit der A wird trotzdem geteilt" }
         if model.hasOwnSOS { return "Beim Notruf wird trotzdem geteilt" }
-        return "Pausiert, nichts wird übertragen"
+        return "Standort ist pausiert, nichts wird übertragen"
     }
 
     var body: some View {
@@ -47,11 +47,11 @@ struct SettingsScreen: View {
                         .tint(.primary)
 
                         if me.data.aktiv {
-                            @Bindable var settings = settings
-                            Toggle(isOn: $settings.pausesLocation) {
+                            // Positiv geschaltet: an = Standort wird geteilt, aus = pausiert.
+                            Toggle(isOn: Binding(get: { !settings.pausesLocation }, set: { settings.pausesLocation = !$0 })) {
                                 Label {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text("Standort pausieren")
+                                        Text("Standort teilen")
                                         Text(pauseState)
                                             .font(.caption)
                                             .foregroundStyle(.secondary)

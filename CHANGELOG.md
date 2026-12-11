@@ -2,6 +2,7 @@
 
 ## Noch nicht veröffentlicht
 
+- Mehr: Schalter „Standort teilen“ (an = geteilt, aus = pausiert) statt „Standort pausieren“ einzuschalten.
 - Ziele-Gruppe: Schalter „Gruppe auf der Karte“ innerhalb der Gruppe entfällt; ein- und ausblenden in der Zielliste.
 
 ## 0.46.1 (nur App)
