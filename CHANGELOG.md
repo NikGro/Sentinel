@@ -2,6 +2,8 @@
 
 ## Noch nicht veröffentlicht
 
+- Karte: Tipp auf das eigene Symbol öffnet im Fahrzeug dessen Ansicht, im ÖPNV die Fahrt (falls in der Lage), sonst
+  die eigene Ansicht wie im Kräfte-Tab.
 - Mehr: Schalter „Standort teilen“ (an = geteilt, aus = pausiert) statt „Standort pausieren“ einzuschalten.
 - Ziele-Gruppe: Schalter „Gruppe auf der Karte“ innerhalb der Gruppe entfällt; ein- und ausblenden in der Zielliste.
 

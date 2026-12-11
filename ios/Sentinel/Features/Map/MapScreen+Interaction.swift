@@ -161,6 +161,29 @@ extension MapScreen {
     /// Liegt ein Tipp auf einem Symbol (Kräfte, Fahrzeuge, Ziele, Marker, ÖPNV, Haltestellen, Cluster, eigener
     /// Standort)? Dann gehört er dem Symbol und nicht der Form darunter. Auseinandergerückte Symbole werden an ihrer
     /// gezeichneten Stelle geprüft, nicht an ihrer Koordinate; gebündelte über ihren Cluster.
+    /// Tipp auf das eigene Symbol (Apples Standortanzeige fängt den Tipp nicht selbst ab).
+    func tapHitsSelf(_ point: CGPoint, proxy: MapProxy) -> Bool {
+        guard lage.me != nil, let coordinate = location.current?.coordinate,
+              let screen = proxy.convert(coordinate, to: .local) else { return false }
+        return hypot(screen.x - point.x, screen.y - point.y) < 26
+    }
+
+    /// Ansicht zum eigenen Symbol: das Fahrzeug, in dem man sitzt, die ÖPNV-Fahrt in der Lage oder man selbst.
+    func presentSelf() {
+        guard let me = lage.me else { return }
+        tapMarker = nil
+        if let vehicle = lage.vehicle(of: me.data) {
+            present(.vehicle(vehicle.id), low: false)
+            return
+        }
+        if me.data.fortbewegung == .oepnv, let tripId = me.data.oepnv?.linienId,
+           let object = (objects(.oepnvfahrzeug) + objects(.oepnvlinie)).first(where: { $0.data.fahrt?.id == tripId }) {
+            present(.object(object.id), low: false)
+            return
+        }
+        present(.member(me.id), low: false)
+    }
+
     func tapHitsSymbol(_ point: CGPoint, proxy: MapProxy) -> Bool {
         let layout = clusterLayout
         let placed: [(id: String?, coordinate: CLLocationCoordinate2D)] =

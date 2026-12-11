@@ -423,6 +423,11 @@ struct MapScreen: View {
                 if tapMode == .none {
                     // Tipp auf eine freie Stelle einer Form. Symbole darüber (Kräfte, Fahrzeuge, Ziele, Marker)
                     // fangen ihren Tipp selbst ab und kommen hier gar nicht erst an.
+                    // Eigenes Symbol: im Fahrzeug dessen Ansicht, im ÖPNV die Fahrt, sonst die eigene Kräfte-Ansicht.
+                    if tapHitsSelf(point, proxy: proxy) {
+                        presentSelf()
+                        return
+                    }
                     let onSymbol = tapHitsSymbol(point, proxy: proxy)
                     // Standortverläufe und Formen an dieser Stelle (mehrfach tippen schaltet durch).
                     if !onSymbol { selectShapeOrTrack(at: point, proxy: proxy) }
