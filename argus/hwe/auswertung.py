@@ -51,8 +51,8 @@ def faktor_text(x: float) -> str:
 
 
 def farbe(wert: float, schwelle: float, maxi: float) -> str:
-    """Farbe aus dem Verlauf HITZE, `schwelle` (schwaechste gezeigte Kachel) bis `maxi`."""
-    t = 0.0 if maxi <= schwelle else min(1.0, max(0.0, (wert - schwelle) / (maxi - schwelle)))
+    """Farbe aus dem Verlauf HITZE, `schwelle` (schwaechste gezeigte Kachel) bis `maxi`. Alle gleich: kraeftigste Farbe."""
+    t = 1.0 if maxi <= schwelle else min(1.0, max(0.0, (wert - schwelle) / (maxi - schwelle)))
     for (t0, c0), (t1, c1) in zip(HITZE, HITZE[1:]):
         if t <= t1:
             f = 0.0 if t1 == t0 else (t - t0) / (t1 - t0)

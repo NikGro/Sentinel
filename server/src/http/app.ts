@@ -4,7 +4,7 @@ import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import type { z } from 'zod';
-import type { ArgusImporter } from '../argus.js';
+import type { ArgusClient } from '../argus.js';
 import type { Auth } from '../auth.js';
 import type { TransitousClient } from '../transit/transitous.js';
 import type { Config } from '../config.js';
@@ -41,7 +41,7 @@ export interface Services {
   hub: Hub;
   reach: ReachService;
   routes: RouteService;
-  argus: ArgusImporter;
+  argus: ArgusClient;
   releases: ReleaseStore;
   vault: Vault;
   paj: PajPoller;

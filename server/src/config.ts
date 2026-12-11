@@ -13,8 +13,8 @@ export interface Config {
   readonly trackerPort: number;
   /** Basisadresse des Valhalla-Routingdienstes, leer = Näherungsmodell. */
   readonly valhallaUrl: string;
-  /** Datenordner von Argus Predict (nur lesend eingebunden), leer = kein Import. */
-  readonly argusDir: string;
+  /** Adresse des Argus-Predict-Rechenkerns (Lagevoraussicht), leer = abgeschaltet. */
+  readonly argusUrl: string;
   /** Token, mit dem die Build-Pipeline neue App-Versionen hochlädt. Leer = Upload abgeschaltet. */
   readonly deployToken: string;
   /** Schlüsselmaterial zum Verschlüsseln hinterlegter Zugangsdaten (z. B. PAJ). */
@@ -58,7 +58,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     webDir: resolve(env.SENTINEL_WEB_DIR ?? './web/dist'),
     trackerPort: int('SENTINEL_TRACKER_PORT', 0),
     valhallaUrl: (env.SENTINEL_VALHALLA_URL ?? '').replace(/\/+$/, ''),
-    argusDir: env.SENTINEL_ARGUS_DIR ?? '',
+    argusUrl: (env.SENTINEL_ARGUS_URL ?? '').replace(/\/+$/, ''),
     deployToken: env.SENTINEL_DEPLOY_TOKEN ?? '',
     dataKey: dataKey || 'nur-fuer-entwicklung-nicht-produktiv-verwenden',
     mapkit: {

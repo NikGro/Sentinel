@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { cellCorners, selectCells } from '../src/argus.js';
+import { cellCorners } from '../src/argus.js';
 import { distanceMeters, utmToWgs84 } from '../src/geo.js';
 import { MapKitTokens } from '../src/mapkit.js';
 import { modelRadiusMeters, ReachService } from '../src/reach/reach.js';
@@ -24,14 +24,6 @@ test('Argus: Zelle wird zu vier Ecken mit 500 m Kantenlänge', () => {
   assert.equal(ecken.length, 4);
   assert.ok(Math.abs(distanceMeters(ecken[0]!, ecken[1]!) - 500) < 2);
   assert.equal(cellCorners('kaputt'), null);
-});
-
-test('Argus: wählt die auffälligsten Zellen im Zeitraum', () => {
-  const csv = ['zelle_id,datum,stunde,rate,fold', 'Z500_568000_5942000,2026-11-15,20,0.00003,0', 'Z500_568500_5942000,2026-11-15,20,0.00001,0', 'Z500_569000_5942000,2026-11-15,3,0.9,0', 'Z500_568000_5942000,2026-11-16,20,0.9,0'].join('\n');
-  const cells = selectCells(csv, 0.00001, '2026-11-15', 18, 23, 1);
-  assert.equal(cells.length, 1);
-  assert.equal(cells[0]!.zelleId, 'Z500_568000_5942000');
-  assert.ok(Math.abs(cells[0]!.faktor - 3) < 1e-9);
 });
 
 test('H02-Text: gültige Position', () => {

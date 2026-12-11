@@ -23,6 +23,8 @@ MAX_UPLOAD = 200 * 1024 * 1024
 # Automatische Vorhersage: jeden Tag frisch und nach jedem Training; Fehlversuche (z. B. Wetterdienst) hoechstens stuendlich.
 PLAN_INTERVALL = 300
 PLAN_WIEDERHOLUNG = 3600
+# Die Vorhersage reicht von heute an so viele Tage.
+VORHERSAGE_TAGE = 10
 _letzter_versuch: dict[str, float] = {}
 
 
@@ -151,7 +153,7 @@ def _laeuft() -> bool:
 
 def starte_prognose(name: str) -> dict:
     _letzter_versuch[name] = time.time()
-    return job.starte(f"Berechnung ({name})", ["prognose", "--projekt", name, "--tage", "10"])
+    return job.starte(f"Berechnung ({name})", ["prognose", "--projekt", name, "--tage", str(VORHERSAGE_TAGE)])
 
 
 def planer() -> None:
@@ -331,6 +333,14 @@ class Handler(BaseHTTPRequestHandler):
         bis = _datum(q.get("bis") or q.get("von"), "bis")
         if (bis - von).days > 10:
             raise Fehler(400, "Höchstens 10 Tage.")
+        heute = pfade.heute()
+        if bis < heute:
+            raise Fehler(409, "Der Zeitraum liegt in der Vergangenheit.", fehlendeTage=[], rechnet=False)
+        if (bis - heute).days >= VORHERSAGE_TAGE:
+            letzter = heute + timedelta(days=VORHERSAGE_TAGE - 1)
+            raise Fehler(409, f"Die Vorhersage reicht bis {letzter:%d.%m.%Y}.", fehlendeTage=[], rechnet=False)
+        # Vergangene Tage im Zeitraum fallen weg (fuer sie gibt es keine Vorhersage mehr).
+        von = max(von, heute)
         try:
             return auswertung.auswerten(pr, von, bis, int(q.get("vonStunde", 0)), int(q.get("bisStunde", 24)),
                                         q.get("ansicht", "durchschnitt"), int(q.get("anzahl", 20)))

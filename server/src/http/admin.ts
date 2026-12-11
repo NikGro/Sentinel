@@ -4,27 +4,18 @@ import { LageError } from '../lage.js';
 import { RateLimiter, randomToken } from '../security.js';
 import { ENTITY_SCHEMAS } from '../schemas.js';
 import { HttpError, SESSION_COOKIE, type Guards, type Services } from './app.js';
+import { registerArgusRoutes } from './argus.js';
 
 const loginBody = z.object({ passwort: z.string().min(1).max(200) });
 const passwordBody = z.object({ aktuell: z.string().min(1).max(200), neu: z.string().min(12).max(200) });
 const pajBody = z.object({ email: z.string().email().max(120), passwort: z.string().min(1).max(200) });
-const argusBody = z.object({
-  projekt: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),
-  datum: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  vonStunde: z.number().int().min(0).max(23),
-  bisStunde: z.number().int().min(0).max(23),
-  top: z.number().int().min(1).max(150).default(40),
-  alsEntwurf: z.boolean().default(false),
-});
 const packageBody = z.object({
   format: z.literal('sentinel-paket/1'),
   ebene: ENTITY_SCHEMAS.layer,
   objekte: z.array(ENTITY_SCHEMAS.annotation).max(5000),
 });
 
-const argusColor = (faktor: number) => (faktor >= 3 ? '#FF3B30' : faktor >= 2 ? '#FF9F0A' : '#FFD60A');
-
-/** Routen der Kommandozentrale: Anmeldung, Geräteverwaltung, Tracker-Anbieter, Pakete und Argus-Import. */
+/** Routen der Kommandozentrale: Anmeldung, Geräteverwaltung, Tracker-Anbieter, Pakete und Argus Predict. */
 export function registerAdminRoutes(app: FastifyInstance, services: Services, guards: Guards): void {
   const { auth, lage, hub, db, config, argus, paj, vault, releases, reach, unknownTrackers, mapkit } = services;
   const loginLimiter = new RateLimiter(6, 10 * 60_000);
@@ -61,7 +52,7 @@ export function registerAdminRoutes(app: FastifyInstance, services: Services, gu
         unbekannt: [...unknownTrackers].map(([kennung, zuletzt]) => ({ kennung, zuletzt })),
         paj: { aktiv: paj.active, fehler: paj.lastError },
       },
-      argus: { verfuegbar: argus.available, projekte: argus.projects() },
+      argus: { verfuegbar: argus.available },
       routing: reach.routingConfigured,
       sperrungen: {
         tomtom: services.incidents.configured,
@@ -159,40 +150,7 @@ export function registerAdminRoutes(app: FastifyInstance, services: Services, gu
   });
 
   // ───────────── Argus Predict ─────────────
-
-  app.post('/api/v1/admin/argus/import', async (request) => {
-    guards.admin(request);
-    const body = argusBody.safeParse(request.body);
-    if (!body.success || body.data.vonStunde > body.data.bisStunde) throw new HttpError(400, 'Projekt, Tag und Stundenbereich prüfen.');
-    const { projekt, datum, vonStunde, bisStunde, top, alsEntwurf } = body.data;
-    const forecast = argus.forecast(projekt, datum, vonStunde, bisStunde, top);
-    if (!forecast || forecast.zellen.length === 0) throw new HttpError(404, 'Für diesen Tag liegt keine Prognose vor.');
-    // Als Paket ablegen statt direkt auf die Karte: Es lässt sich prüfen und dann gezielt in einen Einsatz übernehmen.
-    const paketId = `argus-${randomToken(6)}`;
-    const zeitraum = `${datum.slice(8)}.${datum.slice(5, 7)}. ${vonStunde}–${bisStunde + 1} Uhr`;
-    db.transaction(() => {
-      lage.command(zentrale, 'instanz.erstellen', {
-        id: paketId,
-        name: `Argus ${projekt} ${zeitraum}`.slice(0, 60),
-        beschreibung: `Prognose aus Argus Predict, ${forecast.zellen.length} auffälligste Zellen`,
-        art: 'paket',
-      });
-      for (const [rang, cell] of forecast.zellen.entries()) {
-        lage.put(zentrale, 'annotation', `${paketId}-${cell.zelleId}`.slice(0, 64), {
-          layerId: 'lage',
-          typ: 'flaeche',
-          titel: `Faktor ${cell.faktor.toFixed(1)}`,
-          notiz: `Rang ${rang + 1} von ${forecast.zellen.length} · Argus-Projekt ${projekt} · ${datum.slice(8)}.${datum.slice(5, 7)}.${datum.slice(0, 4)}, ${vonStunde}–${bisStunde + 1} Uhr · Zelle ${cell.zelleId}`,
-          farbe: argusColor(cell.faktor),
-          punkte: cell.ecken,
-          wert: Number(cell.faktor.toFixed(3)),
-        }, paketId);
-      }
-    });
-    void alsEntwurf;
-    db.audit('zentrale', 'argus.importiert', `${projekt} ${datum}`);
-    return { paketId, zellen: forecast.zellen.length };
-  });
+  registerArgusRoutes(app, services, guards);
 
   // ───────────── Pakete ─────────────
 

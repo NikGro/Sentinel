@@ -105,6 +105,19 @@ class SchnittstelleTest(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertEqual(len(d["zellen"]), 5)
 
+    def test_zeitraum_ausserhalb_der_vorhersage(self):
+        weit = HEUTE + timedelta(days=12)
+        code, d = self.abruf(f"/projekte/test_synthetisch/auswertung?von={weit}&bis={weit}")
+        self.assertEqual(code, 409)
+        self.assertFalse(d["rechnet"])
+        self.assertIn("reicht bis", d["fehler"])
+        alt = HEUTE - timedelta(days=3)
+        code, d = self.abruf(f"/projekte/test_synthetisch/auswertung?von={alt}&bis={alt}")
+        self.assertEqual((code, d["rechnet"]), (409, False))
+        # Teilweise vergangen: nur die verbleibenden Tage zaehlen.
+        code, d = self.abruf(f"/projekte/test_synthetisch/auswertung?von={alt}&bis={HEUTE}&anzahl=3")
+        self.assertEqual(code, 200)
+
     def test_unbekanntes_projekt(self):
         code, d = self.abruf("/projekte/gibtsnicht")
         self.assertEqual(code, 404)

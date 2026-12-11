@@ -89,8 +89,36 @@ const vehicle = z.object({
   aufzeichnung: z.boolean().default(true),
 });
 
-/** "haltestellen": Umkreis, in dem alle ÖPNV-Haltestellen angezeigt werden. */
-export const SHAPES = ['marker', 'text', 'linie', 'flaeche', 'kreis', 'fahndungsraum', 'haltestellen', 'oepnvlinie', 'oepnvfahrzeug', 'pfeil', 'haltestelle', 'geofence', 'verlauf'] as const;
+/**
+ * "haltestellen": Umkreis, in dem alle ÖPNV-Haltestellen angezeigt werden.
+ * "lagevoraussicht": Auswertung von Argus Predict; der Server legt dazu je Kachel eine Fläche mit `vorlageId` an.
+ */
+export const SHAPES = ['marker', 'text', 'linie', 'flaeche', 'kreis', 'fahndungsraum', 'haltestellen', 'oepnvlinie', 'oepnvfahrzeug', 'pfeil', 'haltestelle', 'geofence', 'verlauf', 'lagevoraussicht'] as const;
+
+export const VORAUSSICHT_ANSICHTEN = ['durchschnitt', 'spitzen'] as const;
+export const VORAUSSICHT_STATUS = ['rechnet', 'fertig', 'fehler'] as const;
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+/** Einstellungen und Stand einer Lagevoraussicht. `status`, `meldung`, `zusammenfassung` und `stand` setzt der Server. */
+const voraussicht = z
+  .object({
+    projekt: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),
+    von: isoDate,
+    bis: isoDate,
+    /** Uhrzeit von (0–23) bis (1–24), volle Stunden; bis 24 heißt bis Mitternacht. */
+    vonStunde: z.number().int().min(0).max(23),
+    bisStunde: z.number().int().min(1).max(24),
+    ansicht: z.enum(VORAUSSICHT_ANSICHTEN),
+    anzahl: z.number().int().min(1).max(100),
+    status: z.enum(VORAUSSICHT_STATUS).default('rechnet'),
+    meldung: optionalText(300),
+    zusammenfassung: optionalText(600),
+    /** Stand der Vorhersage, aus der die Kacheln stammen (Zeitpunkt der Berechnung bei Argus Predict). */
+    stand: optionalText(40),
+  })
+  .refine((v) => v.von <= v.bis, { message: 'Zeitraum: Beginn liegt nach dem Ende.' })
+  .refine((v) => (Date.parse(v.bis) - Date.parse(v.von)) / 86_400_000 <= 10, { message: 'Zeitraum: höchstens 10 Tage.' })
+  .refine((v) => v.vonStunde < v.bisStunde, { message: 'Uhrzeit: Beginn muss vor dem Ende liegen.' });
 
 export const ANHANG_ARTEN = ['bild', 'audio', 'datei'] as const;
 
@@ -174,6 +202,10 @@ const annotation = z
     spuren: z.array(z.object({ art: z.enum(['member', 'target', 'vehicle', 'tracker']), id })).max(20).default([]),
     zeitVon: timestamp.nullish().transform((v) => v ?? null),
     zeitBis: timestamp.nullish().transform((v) => v ?? null),
+    /** Lagevoraussicht: Einstellungen und Stand der Auswertung. */
+    voraussicht: voraussicht.nullish().transform((v) => v ?? null),
+    /** Kachel einer Lagevoraussicht: Kennung der Lagevoraussicht, zu der die Fläche gehört (nur vom Server gesetzt). */
+    vorlageId: optionalId,
   })
   .superRefine((a, ctx) => {
     const min = a.typ === 'linie' || a.typ === 'pfeil' ? 2 : a.typ === 'flaeche' ? 3 : 1;
@@ -185,6 +217,7 @@ const annotation = z
     if ((a.typ === 'oepnvlinie' || a.typ === 'oepnvfahrzeug') && (a.linie === null || a.punkte.length < 2)) {
       ctx.addIssue({ code: 'custom', message: 'Linie und mindestens zwei Halte nötig' });
     }
+    if (a.typ === 'lagevoraussicht' && a.voraussicht === null) ctx.addIssue({ code: 'custom', message: 'Lagevoraussicht: Einstellungen fehlen' });
     if (a.typ === 'oepnvfahrzeug' && a.zeit === null) ctx.addIssue({ code: 'custom', message: 'Abfahrtszeit fehlt' });
   });
 

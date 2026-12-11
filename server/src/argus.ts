@@ -1,32 +1,13 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { gunzipSync } from 'node:zlib';
 import { utmToWgs84, type GeoPoint } from './geo.js';
 
 /**
- * Import von Argus-Predict-Prognosen als Kartenebene.
- * Gelesen wird die Datei `prognose/prognose_stunden.csv.gz` eines Projekts (Spalten: zelle_id, datum, stunde, rate, fold).
- * Zellen heißen `Z500_<Ost>_<Nord>`: untere linke Ecke einer 500-m-Zelle in ETRS89/UTM 32N.
+ * Anbindung an Argus Predict, den Rechenkern der Lagevoraussicht (Container `Sentinel-Argus`, nur im internen Netz).
+ * Der Rechenkern hält Projekte, Falldaten, Modelle und Vorhersagen; Sentinel reicht die Verwaltung durch und holt
+ * Auswertungen für die Karte. Zellen heißen `Z500_<Ost>_<Nord>`: untere linke Ecke einer 500-m-Zelle in ETRS89/UTM 32N.
  */
 
-export interface ArgusCell {
-  zelleId: string;
-  /** Vielfaches der Normalrate, gemittelt über den gewählten Zeitraum. */
-  faktor: number;
-  /** Eckpunkte der Zelle. */
-  ecken: GeoPoint[];
-}
-
-export interface ArgusForecast {
-  projekt: string;
-  datum: string;
-  vonStunde: number;
-  bisStunde: number;
-  zellen: ArgusCell[];
-}
-
 const CELL_ID = /^Z(\d{2,5})_(\d{5,7})_(\d{6,8})$/;
-const PROJECT_NAME = /^[A-Za-z0-9_-]{1,40}$/;
+export const ARGUS_PROJECT = /^[A-Za-z0-9_-]{1,40}$/;
 
 export function cellCorners(zelleId: string): GeoPoint[] | null {
   const match = CELL_ID.exec(zelleId);
@@ -42,67 +23,116 @@ export function cellCorners(zelleId: string): GeoPoint[] | null {
   ];
 }
 
-/** Wählt aus den Prognosezeilen die `top` auffälligsten Zellen für den Zeitraum. */
-export function selectCells(csv: string, normalrate: number, datum: string, vonStunde: number, bisStunde: number, top: number): ArgusCell[] {
-  const sums = new Map<string, { sum: number; n: number }>();
-  const lines = csv.split('\n');
-  for (let i = 1; i < lines.length; i++) {
-    const [zelleId, date, hour, rate] = lines[i]!.split(',');
-    if (date !== datum || !zelleId) continue;
-    const h = Number(hour);
-    if (h < vonStunde || h > bisStunde) continue;
-    const value = Number(rate);
-    if (!Number.isFinite(value)) continue;
-    const entry = sums.get(zelleId) ?? { sum: 0, n: 0 };
-    entry.sum += value;
-    entry.n += 1;
-    sums.set(zelleId, entry);
+/** Antwort des Rechenkerns mit Fehlerstatus; `daten` enthält Zusatzangaben wie `fehlendeTage` oder `rechnet`. */
+export class ArgusError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly daten: Record<string, unknown> = {},
+  ) {
+    super(message);
   }
-  const cells: ArgusCell[] = [];
-  for (const [zelleId, { sum, n }] of sums) {
-    const ecken = cellCorners(zelleId);
-    if (!ecken || n === 0) continue;
-    cells.push({ zelleId, faktor: normalrate > 0 ? sum / n / normalrate : 0, ecken });
-  }
-  return cells.sort((a, b) => b.faktor - a.faktor).slice(0, top);
 }
 
-export class ArgusImporter {
-  constructor(private readonly dir: string) {}
+export interface ArgusZelle {
+  zelleId: string;
+  rang: number;
+  faktor: number;
+  farbe: string;
+  titel: string;
+  notiz: string;
+}
+
+export interface ArgusAuswertung {
+  projekt: string;
+  ansicht: 'durchschnitt' | 'spitzen';
+  zusammenfassung: string;
+  hinweise: string[];
+  stand: string;
+  erzeugt: string;
+  zellen: ArgusZelle[];
+}
+
+export interface ArgusAbfrage {
+  projekt: string;
+  von: string;
+  bis: string;
+  vonStunde: number;
+  bisStunde: number;
+  ansicht: 'durchschnitt' | 'spitzen';
+  anzahl: number;
+}
+
+export interface ArgusProjektKurz {
+  name: string;
+  beschreibung: string;
+  modell: { trainiertBis: string; faelle: number | null; erstellt: string } | null;
+  vorhersage: { erzeugt: string; tage: string[]; veraltet: boolean } | null;
+  faelleVorhanden: boolean;
+}
+
+export interface ArgusStatus {
+  projekte: ArgusProjektKurz[];
+  job: { id: string; projekt: string | null; beschreibung: string; status: string; start: string; protokoll: string } | null;
+  standard: Record<string, number>;
+}
+
+export class ArgusClient {
+  constructor(
+    private readonly baseUrl: string,
+    private readonly fetchImpl: typeof fetch = fetch,
+  ) {}
 
   get available(): boolean {
-    return this.dir !== '' && existsSync(join(this.dir, 'projekte'));
+    return this.baseUrl !== '';
   }
 
-  /** Projekte mit vorhandener Prognose samt der Tage, für die sie gilt. */
-  projects(): { name: string; tage: string[]; erzeugt: string }[] {
-    if (!this.available) return [];
-    const result: { name: string; tage: string[]; erzeugt: string }[] = [];
-    for (const name of readdirSync(join(this.dir, 'projekte'))) {
-      if (!PROJECT_NAME.test(name)) continue;
-      const info = this.info(name);
-      if (info) result.push({ name, tage: info.tage ?? [], erzeugt: info.erzeugt ?? '' });
+  /** Ruft den Rechenkern auf. Fehler kommen als `ArgusError` mit dem deutschen Text des Rechenkerns. */
+  async request<T = unknown>(method: 'GET' | 'POST' | 'DELETE', path: string, options: { json?: unknown; csv?: Buffer; timeoutMs?: number } = {}): Promise<T> {
+    if (!this.available) throw new ArgusError(503, 'Argus Predict ist auf diesem Server nicht eingerichtet.');
+    let body: string | Blob | undefined;
+    const headers: Record<string, string> = {};
+    if (options.csv) {
+      body = new Blob([new Uint8Array(options.csv)]);
+      headers['Content-Type'] = 'text/csv';
+    } else if (options.json !== undefined) {
+      body = JSON.stringify(options.json);
+      headers['Content-Type'] = 'application/json';
     }
-    return result;
-  }
-
-  forecast(projekt: string, datum: string, vonStunde: number, bisStunde: number, top: number): ArgusForecast | null {
-    if (!this.available || !PROJECT_NAME.test(projekt)) return null;
-    const info = this.info(projekt);
-    const file = join(this.dir, 'projekte', projekt, 'prognose', 'prognose_stunden.csv.gz');
-    if (!info || !existsSync(file)) return null;
-    const csv = gunzipSync(readFileSync(file), { maxOutputLength: 200_000_000 }).toString('utf8');
-    const zellen = selectCells(csv, info.normalrate_je_zelle_stunde ?? 0, datum, vonStunde, bisStunde, top);
-    return { projekt, datum, vonStunde, bisStunde, zellen };
-  }
-
-  private info(projekt: string): { tage?: string[]; erzeugt?: string; normalrate_je_zelle_stunde?: number } | null {
-    const file = join(this.dir, 'projekte', projekt, 'prognose', 'info.json');
-    if (!existsSync(file)) return null;
+    let response: Response;
     try {
-      return JSON.parse(readFileSync(file, 'utf8'));
+      response = await this.fetchImpl(`${this.baseUrl}${path}`, { method, headers, body, signal: AbortSignal.timeout(options.timeoutMs ?? 30_000) });
     } catch {
-      return null;
+      throw new ArgusError(503, 'Argus Predict ist gerade nicht erreichbar.');
     }
+    const text = await response.text();
+    let data: unknown = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      throw new ArgusError(502, 'Argus Predict hat eine unlesbare Antwort geschickt.');
+    }
+    if (!response.ok) {
+      const record = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+      const { fehler, ...rest } = record;
+      throw new ArgusError(response.status, typeof fehler === 'string' ? fehler : `Argus Predict: Fehler ${response.status}`, rest);
+    }
+    return data as T;
+  }
+
+  status(): Promise<ArgusStatus> {
+    return this.request<ArgusStatus>('GET', '/status', { timeoutMs: 10_000 });
+  }
+
+  auswertung(q: ArgusAbfrage): Promise<ArgusAuswertung> {
+    const params = new URLSearchParams({
+      von: q.von,
+      bis: q.bis,
+      vonStunde: String(q.vonStunde),
+      bisStunde: String(q.bisStunde),
+      ansicht: q.ansicht,
+      anzahl: String(q.anzahl),
+    });
+    return this.request<ArgusAuswertung>('GET', `/projekte/${encodeURIComponent(q.projekt)}/auswertung?${params}`, { timeoutMs: 120_000 });
   }
 }

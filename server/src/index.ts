@@ -1,4 +1,5 @@
-import { ArgusImporter } from './argus.js';
+import { ArgusClient } from './argus.js';
+import { VoraussichtService } from './voraussicht.js';
 import { Auth } from './auth.js';
 import { pruneOrphanBlobs } from './blobs.js';
 import { loadConfig, type Config } from './config.js';
@@ -74,7 +75,7 @@ export async function createServices(config: Config, database?: Database): Promi
     overpass,
     transit: process.env.SENTINEL_TRANSITOUS === 'aus' ? null : new TransitousClient(),
     mapkit: new MapKitTokens(config.mapkit, new URL(config.publicUrl).origin),
-    argus: new ArgusImporter(config.argusDir),
+    argus: new ArgusClient(config.argusUrl),
     releases: new ReleaseStore(config.dataDir, config.publicUrl),
     unknownTrackers: new Map(),
     trackerStatus,
@@ -157,6 +158,8 @@ async function main(): Promise<void> {
     const transit = services.transit;
     setInterval(() => void services.lage.refreshTrips((id) => transit.trip(id)), 60_000).unref();
   }
+  // Lagevoraussicht: Kacheln von Argus Predict auswerten und aktuell halten.
+  if (services.argus.available) new VoraussichtService(services.lage, services.argus).start();
   await app.listen({ host: config.host, port: config.port });
   console.log(`SENTINEL Server ${SERVER_VERSION} läuft auf ${config.host}:${config.port}`);
 

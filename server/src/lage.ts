@@ -3,7 +3,7 @@ import { EventEmitter } from 'node:events';
 import type { Database } from './db.js';
 import { EntityStore, TrackStore } from './entities.js';
 import { migrateEntities, normalizeTargetPhotos } from './migrations.js';
-import { distanceMeters } from './geo.js';
+import { distanceMeters, type GeoPoint } from './geo.js';
 import { SpurStore, transitPosition, type SpurPunkt } from './spur.js';
 import {
   commandArgs,
@@ -277,6 +277,9 @@ export class Lage extends EventEmitter<{ event: [LageEvent] }> {
       }
       case 'annotation': {
         if (!this.get('layer', (data as EntityData<'annotation'>).layerId, inst)) throw new LageError('ungueltig', 'Ebene existiert nicht.');
+        const previous = (existing as Entity<'annotation'> | null)?.data;
+        if (previous?.vorlageId) throw new LageError('verboten', 'Diese Kachel gehört zu einer Lagevoraussicht. Bitte die Lagevoraussicht bearbeiten.');
+        data = prepareVoraussicht(data as EntityData<'annotation'>, previous);
         // Wechselt die Markierung zwischen dauerhaften Orten und Lage, zieht sie in den anderen Bereich um.
         const other = scope === '' ? inst : '';
         if (this.entities.exists('annotation', other, id)) this.remove('annotation', other, id);
@@ -339,6 +342,12 @@ export class Lage extends EventEmitter<{ event: [LageEvent] }> {
         // Der allgemeine Chatraum bleibt bestehen und wird nur geleert.
         if (id === ROOM_ALLGEMEIN) return;
         break;
+      case 'annotation': {
+        const a = (existing as Entity<'annotation'>).data;
+        if (a.vorlageId && this.findAnnotation(a.vorlageId)) throw new LageError('verboten', 'Diese Kachel gehört zu einer Lagevoraussicht. Bitte die Lagevoraussicht löschen.');
+        if (a.typ === 'lagevoraussicht') this.removeKacheln(id);
+        break;
+      }
       case 'layer':
         if (PROTECTED_LAYERS.has(id)) throw new LageError('verboten', 'Diese Ebene kann nicht gelöscht werden.');
         for (const a of this.list('annotation', inst)) if (a.data.layerId === id) this.remove('annotation', inst, a.id);
@@ -1052,6 +1061,73 @@ export class Lage extends EventEmitter<{ event: [LageEvent] }> {
     return updated;
   }
 
+  /** Alle Lagevoraussichten mit ihrer Instanz (`''` = dauerhafte Orte). */
+  voraussichten(): { inst: string; entity: Entity<'annotation'> }[] {
+    return this.entities.listAll('annotation').filter(({ entity }) => entity.data.typ === 'lagevoraussicht' && entity.data.voraussicht !== null);
+  }
+
+  /**
+   * Ergebnis einer Auswertung übernehmen: Kacheln der Lagevoraussicht ersetzen und ihren Stand setzen.
+   * `settings` ist der Stand der Einstellungen, für den gerechnet wurde; hat sie inzwischen jemand geändert, verfällt das Ergebnis.
+   */
+  applyVoraussicht(
+    id: string,
+    settings: string,
+    result:
+      | { status: 'fertig'; zusammenfassung: string; stand: string; kacheln: { titel: string; notiz: string; farbe: string; punkte: GeoPoint[]; wert: number }[] }
+      | { status: 'rechnet' | 'fehler'; meldung: string },
+  ): boolean {
+    const found = this.findAnnotation(id);
+    if (!found || found.entity.data.typ !== 'lagevoraussicht' || !found.entity.data.voraussicht) return false;
+    const { inst, entity } = found;
+    const parent = entity.data;
+    const v = parent.voraussicht!;
+    if (voraussichtKey(v) !== settings) return false;
+    if (result.status !== 'fertig') {
+      if (v.status === result.status && v.meldung === result.meldung) return true;
+      this.write('annotation', inst, id, { ...parent, voraussicht: { ...v, status: result.status, meldung: result.meldung } }, 'system');
+      return true;
+    }
+    this.removeKacheln(id);
+    const prefix = id.slice(0, 56);
+    for (const [i, k] of result.kacheln.entries()) {
+      this.write('annotation', inst, `${prefix}-k${i + 1}`, {
+        ...parent,
+        typ: 'flaeche',
+        titel: k.titel.slice(0, 80),
+        notiz: k.notiz.slice(0, 1000),
+        farbe: k.farbe,
+        symbol: '',
+        punkte: k.punkte,
+        wert: k.wert,
+        anhaenge: [],
+        voraussicht: null,
+        vorlageId: id,
+      }, 'system');
+    }
+    // Die Lagevoraussicht selbst steht in der Mitte ihrer Kacheln (für „auf der Karte zeigen“).
+    const all = result.kacheln.flatMap((k) => k.punkte);
+    const punkte = all.length > 0
+      ? [{ lat: all.reduce((sum, p) => sum + p.lat, 0) / all.length, lon: all.reduce((sum, p) => sum + p.lon, 0) / all.length }]
+      : parent.punkte;
+    this.write('annotation', inst, id, {
+      ...parent,
+      punkte,
+      voraussicht: { ...v, status: 'fertig', meldung: result.kacheln.length === 0 ? 'Keine Kacheln im gewählten Zeitraum.' : '', zusammenfassung: result.zusammenfassung.slice(0, 600), stand: result.stand.slice(0, 40) },
+    }, 'system');
+    return true;
+  }
+
+  private findAnnotation(id: string): { inst: string; entity: Entity<'annotation'> } | undefined {
+    return this.entities.listAll('annotation').find(({ entity }) => entity.id === id);
+  }
+
+  private removeKacheln(vorlageId: string): void {
+    for (const { inst, entity } of this.entities.listAll('annotation')) {
+      if (entity.data.vorlageId === vorlageId) this.remove('annotation', inst, entity.id);
+    }
+  }
+
   /** Löscht Markierungen, deren Lebensdauer abgelaufen ist. Liefert die Anzahl. */
   expireAnnotations(now = Date.now()): number {
     let count = 0;
@@ -1214,3 +1290,22 @@ function randomId(length = 20): string {
 }
 
 
+
+/** Was eine Lagevoraussicht ausrechnet; ändert sich das, wird neu ausgewertet. */
+export function voraussichtKey(v: NonNullable<EntityData<'annotation'>['voraussicht']>): string {
+  return [v.projekt, v.von, v.bis, v.vonStunde, v.bisStunde, v.ansicht, v.anzahl].join('|');
+}
+
+/**
+ * Lagevoraussicht vorbereiten: Den Stand der Auswertung setzt nur der Server. Bleiben die Einstellungen gleich, bleibt er
+ * erhalten (z. B. beim Umbenennen); ändern sie sich, wird neu gerechnet. Kachel-Kennungen vergibt nur der Server.
+ */
+function prepareVoraussicht(next: EntityData<'annotation'>, previous: EntityData<'annotation'> | undefined): EntityData<'annotation'> {
+  const data = { ...next, vorlageId: null };
+  if (data.typ !== 'lagevoraussicht' || !data.voraussicht) return { ...data, voraussicht: null };
+  const before = previous?.typ === 'lagevoraussicht' ? previous.voraussicht : null;
+  if (before && voraussichtKey(before) === voraussichtKey(data.voraussicht)) {
+    return { ...data, voraussicht: { ...data.voraussicht, status: before.status, meldung: before.meldung, zusammenfassung: before.zusammenfassung, stand: before.stand } };
+  }
+  return { ...data, voraussicht: { ...data.voraussicht, status: 'rechnet', meldung: 'Wird ausgewertet …', zusammenfassung: '', stand: '' } };
+}
