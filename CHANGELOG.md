@@ -2,6 +2,8 @@
 
 ## 0.48.2
 
+- Kurzübersicht und Karten: Knöpfe im Kopf und das Symbol links haben wieder die Einheitsgröße 44 Punkte wie
+  SOS, Kompass und Suchleiste.
 - Ziele: „Auf der Karte zeigen“ fliegt wieder zum Ziel. Bisher sprang die Karte beim Wechsel in den Lage-Tab
   zurück auf den eigenen Standort; dieser Startsprung kommt jetzt nur noch beim ersten Öffnen der Karte.
 - Argus Predict, Weitertrainieren: Der neueste Datenbestand geht immer ins Modell ein, auch wenn der Prüfwert sich

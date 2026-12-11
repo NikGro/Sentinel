@@ -113,7 +113,7 @@ struct QuickLookHeader: View {
         Image(systemName: symbol)
             .font(.body.weight(.bold))
             .foregroundStyle(.white)
-            .frame(width: 40, height: 40)
+            .frame(width: Theme.roundButton, height: Theme.roundButton)
             .background(tint.gradient, in: .circle)
             .accessibilityHidden(true)
     }
@@ -148,7 +148,7 @@ struct QuickLookHeader: View {
     }
 }
 
-/// Runder Glasknopf der Kurzübersicht: der gemeinsame `GlassCircleButton` in Kartengröße (40 Punkte, wie das Symbol links).
+/// Runder Glasknopf der Kurzübersicht: der gemeinsame `GlassCircleButton` in Kartengröße (Einheitsgröße 44 Punkte, wie das Symbol links).
 private struct RoundButton: View {
     let symbol: String
     let label: String

@@ -1,26 +1,26 @@
 import SwiftUI
 
 /// Der eine runde Glasknopf der App (Karte, Kopfzeilen, Chat-Eingabe, Kurzübersicht, Pillen-Plus). Drei Größen:
-/// `.regular` (44 Punkte, überall, wo der Knopf für sich steht), `.card` (40 Punkte, Kopf von Karten und
-/// Kurzübersicht, so groß wie das Symbol links daneben) und `.small` (32 Punkte, neben Pillen).
+/// `.regular` (44 Punkte, Einheitsgröße wie SOS, Kompass und Suchleiste), `.card` (Kopf von Karten und
+/// Kurzübersicht, ebenfalls 44 Punkte wie das Symbol links daneben) und `.small` (32 Punkte, neben Pillen).
 /// `prominent`: blau gefüllt für die Hauptaktion. Siehe docs/BEDIENKONZEPT.md.
 struct GlassCircleButton: View {
     enum Size {
         case regular, small
-        /// 40 Punkte: Kopf der Kurzübersicht und der Karten (wie das runde Symbol links im Kopf).
+        /// Kopf der Kurzübersicht und der Karten: Einheitsgröße (44 Punkte) wie das runde Symbol links im Kopf.
         case card
 
         var side: CGFloat {
             switch self {
             case .regular: Theme.roundButton
-            case .card: 40
+            case .card: Theme.roundButton
             case .small: 32
             }
         }
         var font: Font {
             switch self {
             case .regular: .system(size: 17, weight: .semibold)
-            case .card: .system(size: 16, weight: .bold)
+            case .card: .system(size: 17, weight: .bold)
             case .small: .subheadline.weight(.bold)
             }
         }
