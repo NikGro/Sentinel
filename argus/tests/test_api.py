@@ -1,0 +1,129 @@
+"""Tests der Schnittstelle und Auswertung mit einer erfundenen Vorhersage (ohne Wetterdienst und Training)."""
+import gzip
+import json
+import os
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from datetime import date, datetime, timedelta
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+os.environ["HWE_DATA"] = tempfile.mkdtemp(prefix="argus-test-")
+
+from hwe import api, auswertung, pfade  # noqa: E402
+
+pfade.init()
+PROJEKT = pfade.projekt("test_synthetisch")
+HEUTE = pfade.heute()
+
+
+def schreibe_vorhersage(tage: int = 3) -> None:
+    """Erfundene Vorhersage: jede Zelle eine feste Rate, einige Zellen nachts deutlich hoeher."""
+    zellen = [z.split(",")[0] for z in (pfade.statisch() / "zellen_info.csv").read_text().splitlines()[1:]]
+    zeilen = ["zelle_id,datum,stunde,rate,fold"]
+    daten = [(HEUTE + timedelta(days=i)).isoformat() for i in range(tage)]
+    for i, z in enumerate(zellen):
+        for d in daten:
+            for h in range(24):
+                rate = 0.001 * (1 + (i % 7)) * (3 if h >= 20 and i % 5 == 0 else 1)
+                zeilen.append(f"{z},{d},{h},{rate:.6f},0")
+    pd_ = PROJEKT / "prognose"
+    pd_.mkdir(exist_ok=True)
+    with gzip.open(pd_ / "prognose_stunden.csv.gz", "wt") as fh:
+        fh.write("\n".join(zeilen) + "\n")
+    (pd_ / "info.json").write_text(json.dumps({
+        "erzeugt": datetime.now().strftime("%Y-%m-%d %H:%M"), "tage": daten, "normalrate_je_zelle_stunde": 0.002,
+        "trainiert_bis": "2026-10-23", "wetter_anteil_je_tag": {}, "ferien_bis": "2027-01-31"}))
+
+
+class AuswertungTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        schreibe_vorhersage()
+
+    def test_durchschnitt(self):
+        r = auswertung.auswerten(PROJEKT, HEUTE, HEUTE + timedelta(days=1), 0, 24, "durchschnitt", 12)
+        self.assertEqual(len(r["zellen"]), 12)
+        erste = r["zellen"][0]
+        self.assertTrue(erste["titel"].startswith("1. "))
+        self.assertIn("Wahrscheinlichkeit", erste["notiz"])
+        self.assertRegex(erste["farbe"], r"^#[0-9A-F]{6}$")
+        faktoren = [z["faktor"] for z in r["zellen"]]
+        self.assertEqual(faktoren, sorted(faktoren, reverse=True))
+        self.assertIn("Testbetrieb", " ".join(r["hinweise"]))
+
+    def test_spitzenstunden(self):
+        morgen = HEUTE + timedelta(days=1)
+        r = auswertung.auswerten(PROJEKT, morgen, morgen, 18, 24, "spitzen", 8)
+        self.assertGreaterEqual(len(r["zellen"]), 1)
+        self.assertIn("Uhr", r["zellen"][0]["titel"])
+        self.assertIn("Highlight", r["zellen"][0]["notiz"])
+
+    def test_fehlender_zeitraum(self):
+        with self.assertRaises(LookupError):
+            auswertung.auswerten(PROJEKT, HEUTE + timedelta(days=30), HEUTE + timedelta(days=31))
+
+    def test_farbe(self):
+        self.assertEqual(auswertung.farbe(1, 1, 2), "#FFE9BF")
+        self.assertEqual(auswertung.farbe(2, 1, 2), "#8F1D3A")
+
+
+class SchnittstelleTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        schreibe_vorhersage()
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), api.Handler)
+        cls.basis = f"http://127.0.0.1:{cls.server.server_address[1]}"
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+
+    def abruf(self, pfad, methode="GET", daten=None):
+        body = json.dumps(daten).encode() if daten is not None else None
+        req = urllib.request.Request(self.basis + pfad, data=body, method=methode, headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req) as r:
+                return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read())
+
+    def test_status(self):
+        code, d = self.abruf("/status")
+        self.assertEqual(code, 200)
+        namen = [p["name"] for p in d["projekte"]]
+        self.assertIn("test_synthetisch", namen)
+        p = next(p for p in d["projekte"] if p["name"] == "test_synthetisch")
+        self.assertIsNotNone(p["modell"])
+
+    def test_auswertung(self):
+        code, d = self.abruf(f"/projekte/test_synthetisch/auswertung?von={HEUTE}&bis={HEUTE}&anzahl=5")
+        self.assertEqual(code, 200)
+        self.assertEqual(len(d["zellen"]), 5)
+
+    def test_unbekanntes_projekt(self):
+        code, d = self.abruf("/projekte/gibtsnicht")
+        self.assertEqual(code, 404)
+        self.assertIn("fehler", d)
+
+    def test_projekt_anlegen_umbenennen_loeschen(self):
+        code, d = self.abruf("/projekte", "POST", {"name": "probe", "beschreibung": "Test"})
+        self.assertEqual(code, 200)
+        code, d = self.abruf("/projekte/probe/umbenennen", "POST", {"name": "probe2"})
+        self.assertEqual((code, d["name"]), (200, "probe2"))
+        code, _ = self.abruf("/projekte/probe2", "DELETE")
+        self.assertEqual(code, 200)
+
+    def test_detail(self):
+        code, d = self.abruf("/projekte/test_synthetisch")
+        self.assertEqual(code, 200)
+        self.assertTrue(d["wichtigkeit"])
+        self.assertIn("standard", d)
+
+
+if __name__ == "__main__":
+    unittest.main()

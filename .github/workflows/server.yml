@@ -3,9 +3,9 @@ name: Server
 on:
   push:
     branches: [main, "claude/**"]
-    paths: ["server/**", ".github/workflows/server.yml"]
+    paths: ["server/**", "argus/**", "deploy/**", ".github/workflows/server.yml"]
   pull_request:
-    paths: ["server/**", ".github/workflows/server.yml"]
+    paths: ["server/**", "argus/**", "deploy/**", ".github/workflows/server.yml"]
 
 permissions:
   contents: read
@@ -33,6 +33,16 @@ jobs:
           cache-dependency-path: |
             server/package-lock.json
             server/web/package-lock.json
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: argus/requirements.txt
+      - name: Argus Predict (Rechenkern) testen
+        working-directory: argus
+        run: |
+          pip install -r requirements.txt
+          python -m unittest discover -t . -s tests -v
       - run: npm ci
       - run: npm ci --prefix web
       - run: npm run typecheck
@@ -41,7 +51,7 @@ jobs:
       - name: Abhängigkeiten auf bekannte Schwachstellen prüfen
         run: npm audit --omit=dev --audit-level=high
       - name: Quellpaket für die Bereitstellung
-        run: tar -czf ../sentinel-server.tar.gz --exclude=node_modules --exclude=dist --exclude=test -C .. server deploy
+        run: tar -czf ../sentinel-server.tar.gz --exclude=node_modules --exclude=dist --exclude=test --exclude=tests --exclude=__pycache__ -C .. server deploy argus
       - uses: actions/upload-artifact@v5
         with:
           name: sentinel-server

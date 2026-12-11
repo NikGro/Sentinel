@@ -12,7 +12,8 @@ services:
     environment:
       SENTINEL_TRACKER_PORT: "5013"
       SENTINEL_VALHALLA_URL: http://Sentinel-Valhalla:8002
-      SENTINEL_ARGUS_DIR: /argus
+      # Argus Predict (Lagevoraussicht): Rechenkern im Nachbarcontainer, nur im internen Netz.
+      SENTINEL_ARGUS_URL: http://Sentinel-Argus:8501
       # Lokales Straßenverzeichnis für die schnelle Kreuzungssuche (braucht den größeren Speicher unten).
       SENTINEL_STRASSENVERZEICHNIS: "an"
       # Node.js darf bis 1,5 GB nutzen; der Rest des Containers bleibt für den Prozess selbst.
@@ -24,7 +25,6 @@ services:
       - "5013:5013"
     volumes:
       - ./data:/data
-      - ${ARGUS_DATA_DIR:-./argus-leer}:/argus:ro
     networks: [sentinel]
     # Härtung: kein Schreibzugriff außerhalb von /data, keine Sonderrechte.
     read_only: true
@@ -32,6 +32,23 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 2g
+
+  argus:
+    build: ../argus
+    image: sentinel-argus:local
+    container_name: Sentinel-Argus
+    restart: unless-stopped
+    environment:
+      ARGUS_PORT: "8501"
+    # Modelle, Falldaten und Vorhersagen. Bleibt auf dem NAS, gehört nie ins Repo.
+    volumes:
+      - ${ARGUS_DATA_DIR:-./argus}:/data
+    # Kein veröffentlichter Port: nur der Sentinel-Server spricht mit dem Rechenkern.
+    networks: [sentinel]
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 4g
 
 networks:
   sentinel:

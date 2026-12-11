@@ -1,0 +1,4 @@
+tests/
+__pycache__/
+daten_lokal/
+data/
