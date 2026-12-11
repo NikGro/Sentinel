@@ -1,6 +1,6 @@
 # Änderungen
 
-## Noch nicht veröffentlicht
+## 0.46.0
 
 - Zielliste: Auswahlmodus wie in Mail – oben „Alle auswählen“, „N ausgewählt“ und Glasgruppe mit „x“ und „…“, unten
   eine schwebende Glasleiste (zur Gruppe hinzufügen, auf der Karte ein/aus, löschen). Auch in Gruppen.
