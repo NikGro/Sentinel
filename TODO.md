@@ -60,6 +60,12 @@ statt jede Änderung sofort einzubauen. Erledigtes wandert mit Version ins CHANG
 
 ### Offen
 
+- **Knopfgrößen in Karten von unten** (gewünscht 11.12.):
+  - Maßstab ist das X in der Fahrzeugkarte der ÖPNV-Karte (`GlassCircleButton`, `.small`, 32 Punkte). Diese Größe
+    auch für die Knöpfe im Kopf der Detailansichten (Kurzübersicht, `QuickLookHeader` `RoundButton`, derzeit `.card`
+    mit 44 Punkten): Hinführen, Bearbeiten, Schließen.
+  - „Einsteigen“ in der Fahrzeugkarte der ÖPNV-Karte ist zu groß (`.glassProminent` mit `.controlSize(.large)` und
+    voller Breite; größer als die großen runden Knöpfe). Normale Größe ohne `.large`, nicht über die ganze Breite.
 - **ÖPNV-Karte (`TransitExplorer`), Kopf und Hinweisleiste** (gewünscht 11.12.):
   - Die Glaskapsel mit dem Titel entfällt. Das X (Schließen) steht rechts neben der Suchleiste, die dafür entsprechend
     schmaler wird (Suchleiste und X auf einer Höhe, eine Zeile).
