@@ -12,6 +12,7 @@ interface ProjectSummary {
   modell: { trainiertBis?: string; faelle?: number | null; erstellt?: string; runden?: number; merkmale?: number } | null;
   vorhersage: { erzeugt?: string; tage?: string[]; veraltet?: boolean } | null;
   faelleVorhanden?: boolean;
+  gebiet?: { name: string; kacheln?: number | null; flaecheKm2?: number | null; stadtteile?: number | null } | null;
 }
 
 interface Job {
@@ -240,6 +241,7 @@ function Projects(props: { projects: ProjectSummary[]; reload: () => Promise<voi
       >
         Projekt anlegen
       </button>
+      <p class="hint">Das Gebiet eines Projekts ergibt sich aus den ersten Falldaten: Die äußersten Fälle bilden den Rand, innerhalb Hamburgs.</p>
     </Section>
   );
 }
@@ -307,6 +309,14 @@ function ProjectDetail(props: { name: string; reload: () => Promise<void>; close
       {d.modell && (
         <p class="hint">
           Modell bis {day(d.modell.trainiertBis)}, {d.modell.faelle ?? '–'} Fälle, {d.modell.runden ?? '–'} Runden, {d.modell.merkmale ?? '–'} Merkmale. Vorhersage {d.vorhersage?.tage?.length ? `${day(d.vorhersage.tage[0])} bis ${day(d.vorhersage.tage.at(-1))}` : 'folgt automatisch'}; Argus rechnet sie täglich und nach jedem Training neu.
+        </p>
+      )}
+      {d.gebiet && (
+        <p class="hint">
+          Gebiet: {d.gebiet.name}
+          {d.gebiet.kacheln != null ? `, ${d.gebiet.kacheln} Kacheln` : ''}
+          {d.gebiet.flaecheKm2 != null ? `, ${d.gebiet.flaecheKm2.toLocaleString('de-DE')} km²` : ''}
+          {d.gebiet.stadtteile != null ? `, ${d.gebiet.stadtteile} Stadtteile` : ''}. Neu trainieren legt es aus den Falldaten fest (äußerste Fälle bilden den Rand, innerhalb Hamburgs).
         </p>
       )}
       {d.faelle && (

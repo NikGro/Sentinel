@@ -144,7 +144,7 @@ private struct ArgusProjectCreator: View {
                     TextField("Beschreibung", text: $description)
                         .clearable($description)
                 } footer: {
-                    Text(failure ?? "Name: Buchstaben ohne Umlaute, Ziffern, - und _, z. B. „hamburg-wed“.")
+                    Text(failure ?? "Name: Buchstaben ohne Umlaute, Ziffern, - und _, z. B. „hamburg-wed“. Das Gebiet ergibt sich aus den ersten Falldaten: Die äußersten Fälle bilden den Rand, innerhalb Hamburgs.")
                         .foregroundStyle(failure == nil ? .secondary : Color.red)
                 }
             }
@@ -202,6 +202,15 @@ struct ArgusProjectScreen: View {
                     Section { LabeledContent(job.title) { ProgressView() } }
                 }
                 modelSection(detail)
+                if let area = detail.gebiet {
+                    Section {
+                        LabeledContent(area.name, value: area.summary)
+                    } header: {
+                        Text("Gebiet")
+                    } footer: {
+                        Text("Neu trainieren legt das Gebiet aus den Falldaten fest: Die äußersten Fälle bilden den Rand, innerhalb Hamburgs. Weitertrainieren behält es; Fälle außerhalb zählen dann nicht.")
+                    }
+                }
                 casesSection(detail)
                 Section {
                     Button("Neu trainieren …", systemImage: "sparkles") { training = .neu }
@@ -447,7 +456,7 @@ private struct ArgusTrainingSheet: View {
                     Text("Falldaten")
                 } footer: {
                     Text(goal == .neu
-                         ? "Ersetzt die Falldaten des Projekts. Ohne Datei werden die vorhandenen Fälle neu trainiert. Falldaten bleiben auf dem Server."
+                         ? "Ersetzt die Falldaten des Projekts. Ohne Datei werden die vorhandenen Fälle neu trainiert. Die äußersten Fälle legen das Gebiet fest (innerhalb Hamburgs). Falldaten bleiben auf dem Server."
                          : "Neue Fälle werden an die vorhandenen angehängt; doppelte erkennt Argus.")
                 }
                 if goal == .neu {

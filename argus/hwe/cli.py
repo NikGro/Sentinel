@@ -49,10 +49,11 @@ def main():
             log("Import ...")
             log(json.dumps(faelle.importiere(pr, a.datei, a.modus), ensure_ascii=False))
         aufb = pr / "faelle" / "aufbereitung.json"
-        if roh.exists() and (a.datei or not aufb.exists() or aufb.stat().st_mtime < roh.stat().st_mtime):
+        # Neu trainieren legt auch das Gebiet neu fest (aeusserste Faelle = Rand) und bereitet deshalb immer auf.
+        if roh.exists() and (a.ziel == "neu" or a.datei or not aufb.exists() or aufb.stat().st_mtime < roh.stat().st_mtime):
             modell.live_phase(pr.name, "aufbereiten")
             log("Aufbereiten ...")
-            log(json.dumps(faelle.aufbereite(pr), ensure_ascii=False, indent=1, default=str))
+            log(json.dumps(faelle.aufbereite(pr, gebiet_neu=a.ziel == "neu", log=log), ensure_ascii=False, indent=1, default=str))
         if a.ziel == "neu":
             info = modell.trainiere_neu(pr, a.minuten, a.geduld, a.verbesserung, log)
             log(f"Modell gespeichert: {info['runden']} Runden, {len(info['merkmale'])} Merkmale, bis {info['trainiert_bis'][:10]}")

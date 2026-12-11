@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import pfade
+from . import gebiet, pfade
 
 WOCHENTAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 # Farbverlauf wie in Argus Predict (hell = knapp ueber der Schwelle, dunkelrot = Spitze).
@@ -106,7 +106,7 @@ def auswerten(projekt: Path, von: date, bis: date, v0: int = 0, v1: int = 24, an
     norm = float(pinfo.get("normalrate_je_zelle_stunde") or 0)
     if norm <= 0:
         raise LookupError("Der Normalwert der Vorhersage ist 0 (keine Fälle aufbereitet).")
-    zinfo = pd.read_csv(pfade.statisch() / "zellen_info.csv").set_index("zelle_id")
+    zinfo = pd.read_csv(gebiet.ordner(projekt) / "zellen_info.csv").set_index("zelle_id")
     tage = [d.isoformat() for d in pd.date_range(von, bis).date]
     fehlt = [t for t in tage if t not in set(prog.datum)]
     if len(fehlt) == len(tage):

@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from . import kalender, pfade, wetter
+from . import gebiet, kalender, pfade, wetter
 
 H0 = pd.Timestamp("2016-01-01", tz="UTC")
 TZ = "Europe/Berlin"
@@ -52,8 +52,9 @@ class Merkmale:
     def __init__(self, projekt: Path, bis_datum: date):
         """bis_datum: letzter Kalendertag, der in der Tabelle vorkommen soll (einschliesslich)."""
         st = pfade.statisch()
+        geb = gebiet.ordner(projekt)  # Raster und feste Merkmale des Projektgebiets
         self.projekt = projekt
-        raster = gpd.read_file(st / "raster_500m.gpkg")[["zelle_id", "x0", "y0", "flaeche_anteil"]]
+        raster = gpd.read_file(geb / "raster_500m.gpkg")[["zelle_id", "x0", "y0", "flaeche_anteil"]]
         self.raster = raster
         self.nc = len(raster)
         zid = {z: i for i, z in enumerate(raster.zelle_id)}
@@ -124,14 +125,14 @@ class Merkmale:
 
         # ---- feste Merkmale
         s = raster[["zelle_id", "flaeche_anteil"]].copy()
-        z = pd.read_csv(st / "zensus_500m.csv").drop(columns=["x0", "y0", "flaeche_anteil"])
-        for f in (z, pd.read_csv(st / "zensus_demo_500m.csv"), pd.read_csv(st / "brw_500m.csv"), pd.read_csv(st / "osm_500m.csv"),
-                  pd.read_csv(st / "osm_umfeld_500m.csv"), pd.read_csv(st / "oepnv_statisch_500m.csv")):
+        z = pd.read_csv(geb / "zensus_500m.csv").drop(columns=["x0", "y0", "flaeche_anteil"])
+        for f in (z, pd.read_csv(geb / "zensus_demo_500m.csv"), pd.read_csv(geb / "brw_500m.csv"), pd.read_csv(geb / "osm_500m.csv"),
+                  pd.read_csv(geb / "osm_umfeld_500m.csv"), pd.read_csv(geb / "oepnv_statisch_500m.csv")):
             s = s.merge(f, on="zelle_id", how="left")
         assert (s.zelle_id.values == raster.zelle_id.values).all()
         self.stat_cols = [c for c in s.columns if c != "zelle_id"]
         self.S = s[self.stat_cols].values.astype(np.float32)
-        ov = pd.read_csv(st / "oepnv_stunde_500m.csv")
+        ov = pd.read_csv(geb / "oepnv_stunde_500m.csv")
         ov["tt"] = ov.tagtyp.map({"werktag": 0, "samstag": 1, "sonntag": 2})
         self.OV = np.zeros((self.nc, 3, 24, 2), np.float32)
         oz = ov.zelle_id.map(zid).values

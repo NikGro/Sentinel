@@ -121,7 +121,25 @@ struct ArgusProjectSummary: Decodable, Identifiable, Hashable, Sendable {
     let modell: ArgusModelInfo?
     let vorhersage: ArgusForecastInfo?
     let faelleVorhanden: Bool?
+    let gebiet: ArgusArea?
     var id: String { name }
+}
+
+/// Gebiet eines Projekts: aus den Falldaten (äußerste Fälle bilden den Rand) oder das bisherige Gebiet (PK 35).
+struct ArgusArea: Decodable, Hashable, Sendable {
+    let name: String
+    let kacheln: Int?
+    let flaecheKm2: Double?
+    let stadtteile: Int?
+    let festgelegt: String?
+
+    var summary: String {
+        var parts: [String] = []
+        if let kacheln { parts.append("\(kacheln) Kacheln") }
+        if let flaecheKm2 { parts.append("\(ArgusFormat.number(flaecheKm2)) km²") }
+        if let stadtteile { parts.append("\(stadtteile) Stadtteile") }
+        return parts.joined(separator: ", ")
+    }
 }
 
 struct ArgusJob: Decodable, Hashable, Sendable {
@@ -228,6 +246,7 @@ struct ArgusProjectDetail: Decodable, Sendable {
     let modell: ArgusModelInfo?
     let vorhersage: ArgusForecastInfo?
     let faelleVorhanden: Bool?
+    let gebiet: ArgusArea?
     let wichtigkeit: [Importance]?
     let letzteSuche: Search?
     let rueckblick: Backtest?

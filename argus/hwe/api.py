@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import auswertung, job, modell, pfade
+from . import auswertung, gebiet, job, modell, pfade
 
 NAME = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 MAX_UPLOAD = 200 * 1024 * 1024
@@ -86,7 +86,21 @@ def projekt_kurz(name: str) -> dict:
             "veraltet": _prognose_veraltet(pr),
         },
         "faelleVorhanden": (pr / "faelle" / "faelle_roh.csv").exists(),
+        "gebiet": _gebiet(pr),
     }
+
+
+def _gebiet(pr: Path) -> dict:
+    """Projektgebiet in Kurzform; ohne eigenes Gebiet der alte Satz (PK 35)."""
+    g = gebiet.beschreibung(pr)
+    if g:
+        return {"name": "Aus den Falldaten", "kacheln": g.get("kacheln"), "flaecheKm2": g.get("flaeche_km2"),
+                "stadtteile": g.get("stadtteile"), "festgelegt": g.get("festgelegt")}
+    try:
+        n = len((gebiet.ordner(pr) / "zellen_info.csv").read_text().splitlines()) - 1
+    except OSError:
+        n = None
+    return {"name": "PK 35 (bisheriges Gebiet)", "kacheln": n}
 
 
 def projekt_detail(name: str) -> dict:
@@ -155,6 +169,7 @@ def training_live(name: str) -> dict:
 def status() -> dict:
     j = job.aktuell()
     return {"projekte": [projekt_kurz(n) for n in pfade.projekt_liste()], "job": _job_kurz(j),
+            "hamburg": gebiet.hamburg_vorhanden(),
             "standard": {"geduld": modell.GEDULD_STANDARD, "minVerbesserungProzent": modell.MIN_VERBESSERUNG * 100,
                          "minuten": modell.ZEIT_STANDARD_MIN}}
 

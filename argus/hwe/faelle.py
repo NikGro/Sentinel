@@ -21,7 +21,7 @@ import geopandas as gpd
 import numpy as np
 import pandas as pd
 
-from . import pfade
+from . import gebiet, pfade
 
 TZ = "Europe/Berlin"
 PFLICHT = ["Strasse", "Hausnummer", "Plz", "Breitengrad", "Längengrad", "Datum", "BisDatum", "Uhrzeit", "BisUhrzeit"]
@@ -144,8 +144,12 @@ def verteile(start, ende):
     return res
 
 
-def aufbereite(projekt: Path, geokodieren: bool = True) -> dict:
-    """faelle_roh.csv -> (Geokodierung) -> faelle_zuordnung.csv + faelle_stunde.csv. Liefert eine Statistik."""
+def aufbereite(projekt: Path, geokodieren: bool = True, gebiet_neu: bool = False, log=print) -> dict:
+    """faelle_roh.csv -> (Geokodierung) -> faelle_zuordnung.csv + faelle_stunde.csv. Liefert eine Statistik.
+
+    gebiet_neu: Das Projektgebiet aus diesen Faellen neu festlegen (beim Neu-Trainieren, sobald der Hamburg-Satz
+    vorliegt): Die aeussersten Faelle bilden den Rand.
+    """
     fd = projekt / "faelle"
     roh = lese_csv(fd / "faelle_roh.csv")
     n0 = len(roh)
@@ -161,8 +165,11 @@ def aufbereite(projekt: Path, geokodieren: bool = True) -> dict:
 
     ok = d.Breitengrad.notna() & d.Längengrad.notna()
     pts = gpd.GeoDataFrame(d[ok], geometry=gpd.points_from_xy(d.Längengrad[ok].astype(float), d.Breitengrad[ok].astype(float)), crs=4326).to_crs(25832)
-    poly = gpd.read_file(pfade.statisch() / "pk35.geojson").to_crs(25832).geometry.union_all()
-    raster = gpd.read_file(pfade.statisch() / "raster_500m.gpkg").to_crs(25832)[["zelle_id", "geometry"]]
+    if gebiet_neu and gebiet.hamburg_vorhanden():
+        gebiet.festlegen(projekt, pts.geometry, log)
+    geb = gebiet.ordner(projekt)
+    poly = gebiet.grenze(geb).geometry.union_all()
+    raster = gpd.read_file(geb / "raster_500m.gpkg").to_crs(25832)[["zelle_id", "geometry"]]
     pts["im_gebiet"] = pts.within(poly)
     pts = gpd.sjoin(pts, raster, how="left", predicate="within").drop(columns="index_right").drop_duplicates("fall_id")
     ohne_koord = d[~ok].assign(im_gebiet=False, zelle_id=np.nan)

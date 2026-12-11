@@ -100,6 +100,43 @@ class AuswertungTest(unittest.TestCase):
         self.assertEqual(auswertung.farbe(2, 1, 2), "#8F1D3A")
 
 
+class GebietTest(unittest.TestCase):
+    """Projektgebiet aus den Faellen: aeusserste Faelle bilden den Rand (Hamburg-Satz hier aus den PK-35-Daten)."""
+
+    def test_gebiet_aus_faellen(self):
+        import shutil
+        import geopandas as gpd
+        import pandas as pd
+        from hwe import gebiet
+        st = pfade.statisch()
+        h = gebiet.hamburg()
+        h.mkdir(exist_ok=True)
+        try:
+            for f in ["raster_500m.gpkg", *gebiet.TABELLEN]:
+                shutil.copy(st / f, h / f)
+            gpd.read_file(st / "pk35.geojson").to_file(h / "gebiet.geojson", driver="GeoJSON")
+            self.assertTrue(gebiet.hamburg_vorhanden())
+            alle = pd.read_csv(st / "zellen_info.csv")
+            info = alle[alle.flaeche_anteil >= 0.99].sort_values(["x0", "y0"])
+            mitte = lambda r: (r.x0 + 250, r.y0 + 250)  # noqa: E731
+            ecken = [mitte(info.iloc[i]) for i in (0, 40, 80)]
+            punkte = gpd.GeoSeries(gpd.points_from_xy([e[0] for e in ecken], [e[1] for e in ecken]), crs=25832)
+            with tempfile.TemporaryDirectory() as tmp:
+                projekt = Path(tmp)
+                ergebnis = gebiet.festlegen(projekt, punkte, log=lambda _: None)
+                self.assertEqual(gebiet.ordner(projekt), projekt / "gebiet")
+                kacheln = pd.read_csv(projekt / "gebiet" / "zellen_info.csv")
+                # Alle drei Fallkacheln gehoeren dazu, aber nicht das ganze Revier.
+                for e in ecken:
+                    self.assertIn(f"Z500_{int(e[0] - 250)}_{int(e[1] - 250)}", set(kacheln.zelle_id))
+                self.assertLess(ergebnis["kacheln"], len(alle))
+                self.assertEqual(len(kacheln), ergebnis["kacheln"])
+                with self.assertRaises(ValueError):
+                    gebiet.festlegen(projekt, punkte.iloc[:2], log=lambda _: None)
+        finally:
+            shutil.rmtree(h, ignore_errors=True)
+
+
 class SchnittstelleTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
