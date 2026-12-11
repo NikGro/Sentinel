@@ -88,7 +88,7 @@ struct ForcesScreen: View {
                 VehicleDetail(vehicleId: id)
             }
             .alert(
-                "Fahrzeug „\(vehicleToDelete?.data.funkrufname ?? "")“ für alle löschen?",
+                "„\(vehicleToDelete?.data.funkrufname ?? "")“ für alle löschen?",
                 isPresented: Binding(get: { vehicleToDelete != nil }, set: { if !$0 { vehicleToDelete = nil } })
             ) {
                 Button("Abbrechen", role: .cancel) {}
@@ -343,7 +343,7 @@ struct VehicleEditor: View {
             .sheet(isPresented: $choosingTracker) {
                 TrackerChoiceSheet(selected: vehicle.trackerId) { vehicle.trackerId = $0 }
             }
-            .alert("Fahrzeug für alle löschen?", isPresented: $showsDelete) {
+            .alert("„\(vehicle.funkrufname)“ für alle löschen?", isPresented: $showsDelete) {
                 Button("Abbrechen", role: .cancel) {}
                 Button("Löschen", role: .destructive) {
                     lage.delete(Vehicle.self, id: context.id)

@@ -19,6 +19,7 @@ struct MapObjectEditor: View {
     @State private var stopsRadius = 500.0
     /// Lebensdauer in Sekunden ab dem Sichern; 0 unbegrenzt, -1 den bisherigen Ablauf behalten.
     @State private var lifetime: Int
+    @State private var deleting: String?
 
     private static let lifetimes: [(seconds: Int, title: String)] = [
         (0, "Unbegrenzt"), (900, "15 Minuten"), (1800, "30 Minuten"), (3600, "1 Stunde"), (7200, "2 Stunden"),
@@ -280,10 +281,7 @@ struct MapObjectEditor: View {
                                 dismiss()
                             }
                         }
-                        Button("Löschen", systemImage: "trash", role: .destructive) {
-                            lage.deleteMapObject(id: context.id)
-                            dismiss()
-                        }
+                        Button("\(object.typ.title) löschen", systemImage: "trash", role: .destructive) { deleting = context.id }
                     } footer: {
                         if let current = lage.mapObjects[context.id] {
                             Text("Zuletzt geändert von \(lage.name(of: current.updatedBy)), \(Format.ago(current.updatedDate))")
@@ -293,6 +291,10 @@ struct MapObjectEditor: View {
             }
             .navigationTitle(context.isNew ? "Neu: \(object.typ.title)" : object.typ.title)
             .navigationBarTitleDisplayMode(.inline)
+            .confirmsDeletion($deleting, name: { _ in object.titel.isEmpty ? object.typ.title : object.titel }) { id in
+                lage.deleteMapObject(id: id)
+                dismiss()
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Abbrechen", systemImage: "xmark", role: .cancel) { dismiss() }
@@ -441,6 +443,7 @@ private struct StopMatchSection: View {
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(.secondary)
                         if object.titel == stop.name {
+                            // bedienkonzept: ausnahme (Haltestellenzeile mit Linienabzeichen und Entfernung)
                             Image(systemName: "checkmark").foregroundStyle(.tint)
                         }
                     }

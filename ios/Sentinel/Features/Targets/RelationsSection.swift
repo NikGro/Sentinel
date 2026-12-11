@@ -183,7 +183,7 @@ struct RelationEditor: View {
                         .disabled(other == nil)
                 }
             }
-            .alert("Beziehung löschen?", isPresented: $showsDelete) {
+            .alert("Beziehung für alle löschen?", isPresented: $showsDelete) {
                 Button("Abbrechen", role: .cancel) {}
                 Button("Löschen", role: .destructive) {
                     lage.delete(Relation.self, id: context.id)

@@ -8,6 +8,7 @@ name: iOS-App
 #                 (Eingabe „commit“ für einen älteren Stand, z. B. wenn danach nur die Pipeline geändert wurde).
 #                 Veröffentlicht (SideStore, GitHub-Release) wird nur bei manuellem Start oder Tag.
 #   Schnelle Spur: Steht „[schnell]“ in der Commit-Nachricht, laufen nur die Unit-Tests, nicht der UI-Rundgang.
+#   Bedienkonzept: tools/bedienkonzept_pruefen.py läuft vorab; bei Abweichung starten Test und Archiv nicht.
 #   Zwischenspeicher: Swift-Pakete und Build-Zwischenstände werden zwischen Läufen aufgehoben.
 on:
   push:
@@ -72,9 +73,22 @@ jobs:
             echo "Kein fertiger Build für $SHA, baue neu."
           fi
 
+  # Bedienkonzept (docs/BEDIENKONZEPT.md): einheitliche Bauteile statt Eigenbauten, Sekunden auf Linux.
+  bedienkonzept:
+    name: Bedienkonzept prüfen
+    needs: reuse
+    if: needs.reuse.outputs.run_id == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python3 tools/bedienkonzept_pruefen.py
+
   test:
     name: Testen
-    needs: reuse
+    needs: [reuse, bedienkonzept]
     if: needs.reuse.outputs.run_id == ''
     runs-on: macos-26
     timeout-minutes: 40
@@ -149,7 +163,7 @@ jobs:
 
   archive:
     name: Unsigniertes Archiv
-    needs: reuse
+    needs: [reuse, bedienkonzept]
     if: needs.reuse.outputs.run_id == ''
     runs-on: macos-26
     timeout-minutes: 30

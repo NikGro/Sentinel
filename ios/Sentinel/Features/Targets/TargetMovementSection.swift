@@ -95,20 +95,26 @@ struct TargetMovementSection: View {
                         pick: { id in save { $0.bindung = TargetBinding(art: art, zielId: id) } }
                     )
                 }
-                // Eingestiegen: gut sichtbarer Knopf zum Aussteigen (wie bei den Insassen des Fahrzeugs bzw. Gebäudes).
+                // Eingestiegen: spiegelbildlich zur Insassen-Zeile des Fahrzeugs bzw. Gebäudes – links worin, rechts
+                // der Knopf zum Aussteigen bzw. Verlassen.
                 if let art = target.bindung?.art, art != .fuss {
-                    Button(art == .objekt ? "Verlassen" : "Aussteigen") {
-                        mobility.wrappedValue = .fuss
+                    HStack {
+                        Label(boardedIn ?? "Anderes Fahrzeug", systemImage: boardedSymbol(art))
+                            .lineLimit(1)
+                        Spacer()
+                        Button(art == .objekt ? "Verlassen" : "Aussteigen") {
+                            mobility.wrappedValue = .fuss
+                        }
+                        .modifier(GetOutButtonStyle())
                     }
-                    .modifier(GetOutButtonStyle())
                 }
             } header: {
                 Text("Unterwegs")
             } footer: {
-                if let boardedIn {
-                    Text(target.bindung?.art == .objekt ? "Im Gebäude: \(boardedIn). Der Standort folgt dem Gebäude." : "Sitzt in: \(boardedIn). Der Standort folgt dem Fahrzeug.")
+                if boardedIn != nil {
+                    Text(target.bindung?.art == .objekt ? "Der Standort folgt dem Gebäude." : "Der Standort folgt dem Fahrzeug.")
                 } else if target.bindung?.art == .fahrzeug {
-                    Text("Sitzt in einem anderen, nicht angelegten Fahrzeug. Der Standort kommt aus der Standortquelle.")
+                    Text("Nicht angelegtes Fahrzeug: Der Standort kommt aus der Standortquelle.")
                 }
             }
         }
@@ -130,6 +136,15 @@ struct TargetMovementSection: View {
                     }
                 }
             }
+        }
+    }
+
+    /// Symbol dessen, worin die Person ist: Gebäude, Zielfahrzeug oder ÖPNV.
+    private func boardedSymbol(_ art: TargetBinding.Art) -> String {
+        switch art {
+        case .objekt: ZielArt.objekt.symbolName
+        case .oepnv: Fortbewegung.oepnv.symbolName
+        default: ZielArt.fahrzeug.symbolName
         }
     }
 

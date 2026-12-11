@@ -261,12 +261,7 @@ struct TransitExplorer: View {
                 .glassEffect(.regular, in: .capsule)
                 .accessibilityAddTraits(.isHeader)
             HStack {
-                Button("Schließen", systemImage: "xmark") { dismiss() }
-                    .labelStyle(.iconOnly)
-                    .font(.system(size: 17, weight: .semibold))
-                    .buttonStyle(.plain)
-                    .frame(width: Theme.roundButton, height: Theme.roundButton)
-                    .glassEffect(.regular.interactive(), in: .circle)
+                GlassCircleButton(title: "Schließen", symbol: "xmark") { dismiss() }
                 Spacer()
             }
         }
@@ -493,18 +488,10 @@ struct TransitExplorer: View {
     }
 
     private var closeButton: some View {
-        Button {
+        GlassCircleButton(title: "Auswahl aufheben", symbol: "xmark", size: .small) {
             selection = nil
             trip = nil
-        } label: {
-            Image(systemName: "xmark")
-                .font(.subheadline.weight(.bold))
-                .frame(width: 32, height: 32)
-                .contentShape(.circle)
         }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
-        .accessibilityLabel("Auswahl aufheben")
     }
 
     /// Was übernommen wird, als Pillen wie im Verlauf: Fahrzeug, Strecke, Haltestellen. Es entsteht eine ÖPNV-Strecke

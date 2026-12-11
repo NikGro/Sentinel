@@ -101,7 +101,7 @@ struct PhotoViewer: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Schließen", systemImage: "xmark") { dismiss() }
+                    Button("Schließen", systemImage: "xmark", role: .close) { dismiss() }
                 }
                 if let image {
                     ToolbarItem(placement: .primaryAction) {

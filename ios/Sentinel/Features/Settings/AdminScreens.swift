@@ -100,6 +100,7 @@ struct LayersAdminScreen: View {
     @State private var importing: Versioned<Instance>?
     /// Ebene, deren Objekte nach Rückfrage gelöscht werden.
     @State private var clearing: Versioned<Layer>?
+    @State private var deletingLayer: Versioned<Layer>?
 
     var body: some View {
         Form {
@@ -140,7 +141,7 @@ struct LayersAdminScreen: View {
                     }
                     .swipeActions {
                         if layer.id != Layer.lageId, layer.id != Layer.dauerhaftId {
-                            Button("Löschen", systemImage: "trash", role: .destructive) { lage.delete(Layer.self, id: layer.id) }
+                            Button("Löschen", systemImage: "trash", role: .destructive) { deletingLayer = layer }
                         }
                         if layer.id != Layer.dauerhaftId, objectCount(layer.id) > 0 {
                             Button("Leeren", systemImage: "eraser") { clearing = layer }
@@ -205,6 +206,7 @@ struct LayersAdminScreen: View {
         } message: {
             Text("Alle Objekte des Pakets werden in „\(lage.currentInstance?.data.name ?? "")“ kopiert und sind danach eigenständige Objekte dieser Instanz. Das lässt sich nicht rückgängig machen.")
         }
+        .confirmsDeletion($deletingLayer, name: { $0.data.name }, message: "Die Ebene und alle Objekte darin werden für alle gelöscht.") { lage.delete(Layer.self, id: $0.id) }
         .alert("„\(clearing?.data.name ?? "")“ leeren?", isPresented: Binding(get: { clearing != nil }, set: { if !$0 { clearing = nil } })) {
             Button("Abbrechen", role: .cancel) {}
             Button("Alle \(clearing.map { objectCount($0.id) } ?? 0) Objekte löschen", role: .destructive) {
@@ -295,6 +297,7 @@ struct TrackersAdminScreen: View {
     @Environment(LageStore.self) private var lage
     @State private var state = AdminState()
     @State private var renaming: Versioned<Tracker>?
+    @State private var deletingTracker: Versioned<Tracker>?
     @State private var newName = ""
     @State private var addName = ""
     @State private var addProvider = "sinotrack"
@@ -367,7 +370,7 @@ struct TrackersAdminScreen: View {
                                     newName = tracker.data.name
                                     renaming = tracker
                                 }
-                                Button("Löschen", systemImage: "trash", role: .destructive) { lage.delete(Tracker.self, id: tracker.id) }
+                                Button("Löschen", systemImage: "trash", role: .destructive) { deletingTracker = tracker }
                             } label: {
                                 Image(systemName: "ellipsis.circle")
                                     .font(.title3)
@@ -522,6 +525,7 @@ struct TrackersAdminScreen: View {
         }
         .refreshable { await state.reload(model.client) }
         .modifier(FailureAlert(state: state))
+        .confirmsDeletion($deletingTracker, name: { $0.data.name }) { lage.delete(Tracker.self, id: $0.id) }
         .alert("Tracker umbenennen", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Name", text: $newName)
             Button("Sichern") {

@@ -607,11 +607,10 @@ struct HistoryPanel: View {
                     }
                 } label: {
                     Image(systemName: "clock.arrow.circlepath")
-                        .font(.subheadline.weight(.bold))
-                        .frame(width: 32, height: 32)
-                        .contentShape(.circle)
+                        .font(GlassCircleButton.Size.small.font)
+                        .glassCircleFrame(.small)
                 }
-                .glassEffect(.regular.interactive(), in: .circle)
+                .glassCircle()
                 .accessibilityLabel("Schnellwahl Zeitraum")
             }
             HStack {
@@ -691,15 +690,7 @@ struct HistoryPointCard: View {
                     .font(.headline)
                     .lineLimit(1)
                 Spacer()
-                Button(action: close) {
-                    Image(systemName: "xmark")
-                        .font(.caption.weight(.bold))
-                        .frame(width: 28, height: 28)
-                        .contentShape(.circle)
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: .circle)
-                .accessibilityLabel("Punkt schließen")
+                GlassCircleButton(title: "Punkt schließen", symbol: "xmark", size: .small, action: close)
             }
             row("Zeit", (sample.between ? "etwa " : "") + Format.dateTime(punkt.date))
             if let speed = sample.speed {

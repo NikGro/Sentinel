@@ -232,10 +232,10 @@ struct ChatRoomView: View {
                     Button("Datei", systemImage: "doc") { showsFiles = true }
                 } label: {
                     Image(systemName: isUploading ? "hourglass" : "plus")
-                        .font(.system(size: 18, weight: .semibold))
-                        .frame(width: Theme.roundButton, height: Theme.roundButton)
+                        .font(GlassCircleButton.Size.regular.font)
+                        .glassCircleFrame()
                 }
-                .glassEffect(.regular.interactive(), in: .circle)
+                .glassCircle()
                 .disabled(isUploading)
                 .accessibilityLabel("Anhang")
 
@@ -450,7 +450,7 @@ private struct AttachmentView: View {
     }
 }
 
-/// Runder Knopf der Chat-Eingabe, gleich groß wie die übrigen Glasknöpfe.
+/// Runder Knopf der Chat-Eingabe: der gemeinsame `GlassCircleButton`.
 private struct ComposerRoundButton: View {
     let title: String
     let symbol: String
@@ -459,16 +459,7 @@ private struct ComposerRoundButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(prominent ? Color.white : tint)
-                .frame(width: Theme.roundButton, height: Theme.roundButton)
-                .contentShape(.circle)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(prominent ? .regular.tint(Theme.accent).interactive() : .regular.interactive(), in: .circle)
-        .accessibilityLabel(title)
+        GlassCircleButton(title: title, symbol: symbol, tint: tint, prominent: prominent, action: action)
     }
 }
 

@@ -148,7 +148,7 @@ struct QuickLookHeader: View {
     }
 }
 
-/// Kleiner runder Glasknopf (44 Punkte Trefferfläche).
+/// Runder Glasknopf der Kurzübersicht: der gemeinsame `GlassCircleButton`.
 private struct RoundButton: View {
     let symbol: String
     let label: String
@@ -156,15 +156,6 @@ private struct RoundButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(prominent ? .white : .primary)
-                .frame(width: 44, height: 44)
-                .contentShape(.circle)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(prominent ? .regular.tint(Theme.accent).interactive() : .regular.interactive(), in: .circle)
-        .accessibilityLabel(label)
+        GlassCircleButton(title: label, symbol: symbol, prominent: prominent, action: action)
     }
 }

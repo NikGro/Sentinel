@@ -66,7 +66,9 @@ extension MapScreen {
                     tapMode = .none
                 }) {
                     if case .drawing(let shape, let points) = tapMode, shape.isMultiPoint {
+                        // Wie „Übernehmen“ in derselben Leiste: hervorgehobener Glasknopf.
                         Button("Fertig") { finishDrawing(shape, points) }
+                            .buttonStyle(.glassProminent)
                             .disabled(points.count < shape.minimumPoints)
                             .fontWeight(.semibold)
                     }
@@ -113,11 +115,10 @@ extension MapScreen {
                         engine.fly(to: MapCamera(centerCoordinate: a.point.coordinate, distance: 900, heading: 0, pitch: 55))
                     } label: {
                         ASymbol(size: 26)
-                            .frame(width: Theme.roundButton, height: Theme.roundButton)
-                            .contentShape(.circle)
+                            .glassCircleFrame()
                     }
                     .buttonStyle(.plain)
-                    .glassEffect(.regular.interactive(), in: .circle)
+                    .glassCircle()
                     .accessibilityLabel("A-Position zeigen")
                 }
                 AddMenu(scope: model.editsPermanentLayer ? .places : (lage.isPackageArea ? .package : .all)) { action in

@@ -88,6 +88,7 @@ struct ToAButton: View {
                     .contentShape(.circle)
             }
             .buttonStyle(.plain)
+            // bedienkonzept: ausnahme (ToA-Knopf in Kartenleistenhöhe)
             .glassEffect(.regular.interactive(), in: .circle)
             .accessibilityLabel("Zur A-Position von \(lage.label(of: holder.data)) führen")
         }
@@ -152,6 +153,7 @@ struct SOSButton: View {
             .foregroundStyle(.white)
             .frame(width: Theme.roundButton, height: Theme.roundButton)
             // Rotes Liquid Glass direkt am Inhalt (nicht als Hintergrundform), damit es die Schrift nicht überdeckt.
+            // bedienkonzept: ausnahme (SOS-Knopf in Kartenleistenhöhe)
             .glassEffect(.regular.tint(lage.ownSOS ? .red : .red.opacity(0.8)), in: .circle)
             // Beim Halten füllt sich innen im Knopf ein weißer Ring; ohne Halten ist kein Ring zu sehen.
             .overlay {

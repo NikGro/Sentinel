@@ -159,7 +159,7 @@ struct TargetEditor: View {
                         .disabled(isEmpty || birthTextInvalid)
                 }
             }
-            .alert("Ziel für alle löschen?", isPresented: $showsDelete) {
+            .alert("„\(target.displayName)“ für alle löschen?", isPresented: $showsDelete) {
                 Button("Abbrechen", role: .cancel) {}
                 Button("Löschen", role: .destructive) {
                     lage.delete(Target.self, id: context.id)

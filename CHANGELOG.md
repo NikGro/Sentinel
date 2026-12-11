@@ -1,5 +1,14 @@
 # Änderungen
 
+## Noch nicht veröffentlicht
+
+- Zielliste: Auswahlmodus wie in Mail – oben „Alle auswählen“, „N ausgewählt“ und Glasgruppe mit „x“ und „…“, unten
+  eine schwebende Glasleiste (zur Gruppe hinzufügen, auf der Karte ein/aus, löschen). Auch in Gruppen.
+- Eingestiegene Zielperson: Name des Gebäudes bzw. Fahrzeugs mit Symbol steht links neben „Verlassen“/„Aussteigen“.
+- Einheitliche Bedienung: alle runden Knöpfe aus einem Bauteil, Löschen fragt überall gleich nach („„Name“ für alle
+  löschen?“, auch beim Wischen, für Kartenobjekte, Ebenen und Tracker).
+- Bedienkonzept (`docs/BEDIENKONZEPT.md`) mit automatischer Prüfung in der Pipeline.
+
 ## 0.45.0
 
 - Gemeinsame Auswahlliste überall, wo Ziele, Fahnder, Fahrzeuge oder Tracker gewählt werden: Suchfeld, Ziele-Gruppen als

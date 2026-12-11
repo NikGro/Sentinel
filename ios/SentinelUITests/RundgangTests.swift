@@ -108,6 +108,14 @@ final class RundgangTests: XCTestCase {
         app.tabBars.buttons["Ziele"].tap()
         XCTAssertTrue(app.staticTexts["Max Mustermann"].waitForExistence(timeout: 5))
         capture("05-ziele")
+        // Auswahlmodus wie in Mail: Kopfzeile oben, Aktionsleiste unten.
+        if app.buttons["Auswählen"].exists {
+            app.buttons["Auswählen"].tap()
+            app.staticTexts["Max Mustermann"].tap()
+            sleep(1)
+            capture("05d-ziele-auswahl")
+            if app.buttons["Auswahl beenden"].exists { app.buttons["Auswahl beenden"].tap() }
+        }
         app.staticTexts["Max Mustermann"].tap()
         if app.buttons["Bearbeiten"].waitForExistence(timeout: 3) {
             capture("05a-ziel-ansicht")

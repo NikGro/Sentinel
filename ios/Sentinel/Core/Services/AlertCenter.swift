@@ -212,6 +212,7 @@ struct AlertBanner: View {
                     open(instance)
                     dismiss()
                 }
+                // bedienkonzept: ausnahme (weißer Knopf auf farbigem Hinweisbanner)
                 .buttonStyle(.borderedProminent)
                 .tint(.white)
                 .foregroundStyle(.black)

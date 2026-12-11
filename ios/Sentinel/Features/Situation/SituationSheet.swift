@@ -62,6 +62,7 @@ struct SituationSheet: View {
                 }
 
                 Section("Kräfte") {
+                    // bedienkonzept: ausnahme (Anzeige der Kräfte, keine Auswahl)
                     ForEach(lage.sortedMembers) { member in
                         HStack(spacing: 12) {
                             Avatar(blobId: member.data.fotoBlob, fallbackText: member.data.spitzname, size: 36, tint: lage.isOnline(member.id) && member.data.aktiv ? .green : .gray)

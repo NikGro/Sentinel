@@ -47,27 +47,6 @@ final class MapCameraState {
     }
 }
 
-/// Einheitlicher runder Glasknopf am Kartenrand.
-struct MapRoundButton: View {
-    let title: String
-    let symbol: String
-    var tint: Color = .primary
-    var prominent = false
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(prominent ? .white : tint)
-                .frame(width: Theme.roundButton, height: Theme.roundButton)
-                .contentShape(.circle)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(prominent ? .regular.tint(Theme.accent).interactive() : .regular.interactive(), in: .circle)
-        .accessibilityLabel(title)
-    }
-}
 
 /// Kartenstil und Verkehrslage in einem Knopf. Die Karte ist immer dreidimensional.
 struct MapStyleButton: View {
@@ -104,13 +83,12 @@ struct MapStyleButton: View {
             Image(systemName: settings.mapStyle.symbolName)
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(.primary)
-                .frame(width: Theme.roundButton, height: Theme.roundButton)
-                .contentShape(.circle)
+                .glassCircleFrame()
         }
         .menuOrder(.fixed)
         // Wie die übrigen Kartenknöpfe, nicht in der Tönungsfarbe.
         .tint(.primary)
-        .glassEffect(.regular.interactive(), in: .circle)
+        .glassCircle()
         .accessibilityLabel("Kartenstil")
     }
 }
@@ -132,11 +110,10 @@ struct LocationCompassButton: View {
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(.primary)
             }
-            .frame(width: Theme.roundButton, height: Theme.roundButton)
-            .contentShape(.circle)
+            .glassCircleFrame()
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
+        .glassCircle()
         .accessibilityLabel("Auf eigenen Standort anheften")
         .accessibilityValue(pin == .heading ? "angeheftet, in Fahrtrichtung" : pin == .north ? "angeheftet, Norden oben" : "frei")
         .accessibilityHint(pin == .heading ? "Wechselt zu Norden oben" : "Heftet in Fahrtrichtung an")

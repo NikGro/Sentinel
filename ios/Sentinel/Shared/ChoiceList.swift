@@ -476,21 +476,13 @@ struct ChoicePills: View {
     }
 }
 
-/// Rundes Plus neben den Pillen.
+/// Rundes Plus neben den Pillen (kleiner Glasknopf).
 struct ChoicePlusButton: View {
     var label = "Hinzufügen"
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "plus")
-                .font(.subheadline.weight(.bold))
-                .frame(width: 32, height: 32)
-                .contentShape(.circle)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
-        .accessibilityLabel(label)
+        GlassCircleButton(title: label, symbol: "plus", size: .small, action: action)
     }
 }
 

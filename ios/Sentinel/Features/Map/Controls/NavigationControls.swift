@@ -276,6 +276,7 @@ struct SpeedBadge: View {
                 .foregroundStyle(.secondary)
         }
         .frame(width: Theme.roundButton, height: Theme.roundButton)
+        // bedienkonzept: ausnahme (Tachoanzeige, kein Knopf)
         .glassEffect(.regular, in: .circle)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\((metersPerSecond * 3.6).roundedInt ?? 0) Kilometer pro Stunde")

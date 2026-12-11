@@ -16,9 +16,6 @@ struct TargetListScreen: View {
     var body: some View {
         NavigationStack(path: $path) {
             List {
-                if selection.isActive {
-                    SelectionStatusRow(selection: selection, visible: lage.sortedTargets.filter { !TargetSections.isGrouped($0, lage) }.map(\.id))
-                }
                 let groups = lage.sortedTargetGroups.filter { query.isEmpty || $0.data.name.matches(search: query) }
                 if !groups.isEmpty, !selection.isActive {
                     Section {
@@ -35,7 +32,11 @@ struct TargetListScreen: View {
             // Erster Eintrag unterhalb des Verlaufs der Kopfzeile.
             .contentMargins(.top, 20, for: .scrollContent)
             .toolbar(.hidden, for: .navigationBar)
+            // Im Auswahlmodus ersetzt die Auswahl-Kopfzeile (wie in Mail) die normale Kopfzeile.
+            .modifier(TargetSelectionChrome(selection: selection, subtitle: "Alle Ziele",
+                                            visible: lage.sortedTargets.filter { !TargetSections.isGrouped($0, lage) }.map(\.id)))
             .safeAreaInset(edge: .top, spacing: 0) {
+                if !selection.isActive {
                 TabHeader(title: "Ziele", query: $query, prompt: "Name, Kennzeichen, Anschrift") {
                     // Auswahlmodus auch per Knopf, nicht nur durch langes Drücken auf ein Ziel.
                     if !lage.targets.isEmpty, !selection.isActive {
@@ -54,6 +55,7 @@ struct TargetListScreen: View {
                     } label: {
                         Label("Ziel anlegen", systemImage: "plus")
                     }
+                }
                 }
             }
             .navigationDestination(for: String.self) { id in
@@ -88,9 +90,6 @@ struct TargetGroupScreen: View {
     var body: some View {
         if let group = lage.targetGroups[groupId] {
             List {
-                if selection.isActive {
-                    SelectionStatusRow(selection: selection, visible: lage.sortedTargets.filter { $0.data.gruppeId == groupId }.map(\.id))
-                }
                 Section {
                     Toggle(isOn: Binding(get: { lage.isGroupShown(groupId) }, set: { lage.setGroupShown(groupId, $0) })) {
                         Label("Gruppe auf der Karte", systemImage: "map")
@@ -102,6 +101,10 @@ struct TargetGroupScreen: View {
             }
             .navigationTitle(group.data.name)
             .navigationBarTitleDisplayMode(.inline)
+            // Im Auswahlmodus wie in der Hauptansicht: Auswahl-Kopfzeile statt Navigationsleiste, Aktionen unten.
+            .toolbar(selection.isActive ? .hidden : .automatic, for: .navigationBar)
+            .modifier(TargetSelectionChrome(selection: selection, subtitle: group.data.name,
+                                            visible: lage.sortedTargets.filter { $0.data.gruppeId == groupId }.map(\.id)))
             .toolbar {
                 // Wie in der Hauptansicht: Plus legt ein Ziel an, hier gleich in dieser Gruppe.
                 if !selection.isActive, lage.targets.values.contains(where: { $0.data.gruppeId == groupId }) {
@@ -203,7 +206,7 @@ private struct TargetSections: View {
         }
         if groupId != nil, Self.order.allSatisfy({ targets($0).isEmpty }) {
             Section {
-                Text("Noch leer. In der Hauptansicht Ziele gedrückt halten, auswählen und über „…“ zur Gruppe hinzufügen.")
+                Text("Noch leer. In der Hauptansicht „Auswählen“ tippen (oder ein Ziel gedrückt halten), Ziele markieren und unten über das Ordnersymbol zur Gruppe hinzufügen.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -219,6 +222,8 @@ private struct SelectableTargetRow: View {
     let open: (String) -> Void
 
     @Environment(LageStore.self) private var lage
+
+    @State private var deleting: Versioned<Target>?
 
     private var selected: Bool { selection.ids.contains(target.id) }
 
@@ -252,14 +257,13 @@ private struct SelectableTargetRow: View {
         .sensoryFeedback(.impact(weight: .medium), trigger: selection.isActive) { _, active in active }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             if !selection.isActive {
-                Button("Löschen", systemImage: "trash", role: .destructive) {
-                    lage.delete(Target.self, id: target.id)
-                }
+                Button("Löschen", systemImage: "trash", role: .destructive) { deleting = target }
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selection.isActive ? (selected ? [.isButton, .isSelected] : .isButton) : .isButton)
         .accessibilityAction(named: "Auswählen") { selection.begin(with: target.id) }
+        .confirmsDeletion($deleting, name: { $0.data.displayName }) { lage.delete(Target.self, id: $0.id) }
     }
 }
 
@@ -337,87 +341,81 @@ final class TargetSelection {
     }
 }
 
-/// Oben in der Liste: Anzahl ausgewählter Ziele, daneben „…“ (Optionen) und „Fertig“.
-private struct SelectionStatusRow: View {
+/// Auswahlmodus wie in Mail: oben `SelectionHeader`, unten `SelectionActionBar` mit Gruppe, Karte und Löschen;
+/// im „…“ das Seltene (aus der Gruppe entfernen). In der Hauptansicht und auf der Seite einer Gruppe gleich.
+private struct TargetSelectionChrome: ViewModifier {
     let selection: TargetSelection
-    /// Ziele der aktuellen Ansicht (für „Alle auswählen“).
-    let visible: [String]
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Text(selection.ids.count == 1 ? "1 Ziel ausgewählt" : "\(selection.ids.count) Ziele ausgewählt")
-                .font(.subheadline.weight(.semibold))
-            Spacer()
-            // „…“ und „Fertig“ als gleich große runde Knöpfe; das Symbol hat in beiden dieselbe feste Fläche.
-            SelectionMenu(selection: selection, visible: visible)
-                .modifier(SelectionCircle())
-            Button { selection.end() } label: {
-                SelectionCircle.icon("checkmark")
-            }
-            .accessibilityLabel("Fertig")
-            .modifier(SelectionCircle())
-        }
-    }
-}
-
-/// Runder, blau gefüllter Knopf der Auswahlzeile.
-private struct SelectionCircle: ViewModifier {
-    static func icon(_ name: String) -> some View {
-        Image(systemName: name)
-            .font(.subheadline.weight(.bold))
-            .frame(width: 18, height: 18)
-    }
-
-    func body(content: Content) -> some View {
-        content
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.circle)
-            .controlSize(.regular)
-    }
-}
-
-/// Runder „…“-Knopf im Auswahlmodus: alle auswählen, zur Gruppe hinzufügen, aus der Gruppe entfernen, fertig.
-private struct SelectionMenu: View {
-    let selection: TargetSelection
+    /// Wo ausgewählt wird („Alle Ziele“ bzw. Name der Gruppe).
+    let subtitle: String
     /// Ziele der aktuellen Ansicht (für „Alle auswählen“).
     let visible: [String]
 
     @Environment(LageStore.self) private var lage
     @State private var groupEditing: TargetGroupEditorContext?
+    @State private var deleting = false
 
-    var body: some View {
-        Menu {
-            Button("Alle auswählen", systemImage: "checkmark.circle") { selection.selectAll(visible) }
-            Menu {
-                ForEach(lage.sortedTargetGroups) { group in
-                    Button(group.data.name, systemImage: group.data.symbol) { assign(group.id) }
+    private var ids: Set<String> { selection.ids }
+    private var allSelected: Bool { !visible.isEmpty && Set(visible).isSubset(of: ids) }
+    private var allShown: Bool { !ids.isEmpty && ids.allSatisfy { lage.isTargetShown($0) } }
+    private var anyGrouped: Bool { ids.contains { lage.targets[$0]?.data.gruppeId != nil } }
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if selection.isActive {
+                    SelectionHeader(count: ids.count, subtitle: subtitle, allSelected: allSelected,
+                                    toggleAll: { selection.selectAll(allSelected ? [] : visible) },
+                                    end: { selection.end() }) {
+                        Button("Aus Gruppe entfernen", systemImage: "folder.badge.minus") {
+                            for id in ids where lage.targets[id]?.data.gruppeId != nil { lage.setGroup(nil, of: id) }
+                            selection.end()
+                        }
+                        .disabled(!anyGrouped)
+                    }
                 }
-                Button("Neue Gruppe …", systemImage: "folder.badge.plus") {
-                    groupEditing = TargetGroupEditorContext(id: LageStore.newId(), group: TargetGroup(name: ""), isNew: true, assign: Array(selection.ids))
-                }
-            } label: {
-                Label("Zur Gruppe hinzufügen", systemImage: "folder.badge.plus")
             }
-            .disabled(selection.ids.isEmpty)
-            if selection.ids.contains(where: { lage.targets[$0]?.data.gruppeId != nil }) {
-                Button("Aus Gruppe entfernen", systemImage: "folder.badge.minus") {
-                    for id in selection.ids where lage.targets[id]?.data.gruppeId != nil { lage.setGroup(nil, of: id) }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if selection.isActive {
+                    SelectionActionBar {
+                        Menu {
+                            ForEach(lage.sortedTargetGroups) { group in
+                                Button(group.data.name, systemImage: group.data.symbol) { assign(group.id) }
+                            }
+                            Divider()
+                            Button("Neue Gruppe …", systemImage: "folder.badge.plus") {
+                                groupEditing = TargetGroupEditorContext(id: LageStore.newId(), group: TargetGroup(name: ""), isNew: true, assign: Array(ids))
+                            }
+                        } label: {
+                            Label("Zur Gruppe hinzufügen", systemImage: "folder.badge.plus")
+                        }
+                        .tint(.primary)
+                        Button(allShown ? "Auf der Karte ausblenden" : "Auf der Karte einblenden", systemImage: allShown ? "eye.slash" : "eye") {
+                            let show = !allShown
+                            for id in ids { lage.setTargetShown(id, show) }
+                        }
+                        .tint(.primary)
+                        Button("Löschen", systemImage: "trash", role: .destructive) { deleting = true }
+                            .tint(.red)
+                    }
+                    .disabled(ids.isEmpty)
+                }
+            }
+            .sheet(item: $groupEditing) { context in
+                TargetGroupEditor(context: context) { selection.end() }
+            }
+            .alert(ids.count == 1 ? "1 Ziel für alle löschen?" : "\(ids.count) Ziele für alle löschen?", isPresented: $deleting) {
+                Button("Abbrechen", role: .cancel) {}
+                Button("Löschen", role: .destructive) {
+                    for id in ids { lage.delete(Target.self, id: id) }
                     selection.end()
                 }
+            } message: {
+                Text("Das lässt sich nicht rückgängig machen.")
             }
-            Divider()
-            Button("Fertig", systemImage: "checkmark") { selection.end() }
-        } label: {
-            SelectionCircle.icon("ellipsis")
-        }
-        .accessibilityLabel("Auswahl")
-        .sheet(item: $groupEditing) { context in
-            TargetGroupEditor(context: context) { selection.end() }
-        }
     }
 
     private func assign(_ groupId: String) {
-        for id in selection.ids { lage.setGroup(groupId, of: id) }
+        for id in ids { lage.setGroup(groupId, of: id) }
         selection.end()
     }
 }

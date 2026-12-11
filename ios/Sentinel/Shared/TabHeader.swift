@@ -28,8 +28,8 @@ struct TabHeader<Actions: View>: View {
                             .labelStyle(.iconOnly)
                             .font(.system(size: 17, weight: .semibold))
                             .buttonStyle(.plain)
-                            .frame(width: Theme.roundButton, height: Theme.roundButton)
-                            .glassEffect(.regular.interactive(), in: .circle)
+                            .glassCircleFrame()
+                            .glassCircle()
                     }
                 }
             }
