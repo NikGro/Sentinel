@@ -13,8 +13,10 @@ struct SituationSheet: View {
         NavigationStack {
             List {
                 Section("Einsatz") {
-                    LabeledContent("Lage") {
+                    LabeledContent {
                         Text(lage.currentInstance?.data.name ?? "–")
+                    } label: {
+                        Label("Lage", systemImage: "map")
                     }
                     Button { showsChannelEditor = true } label: {
                         LabeledContent {
@@ -29,7 +31,6 @@ struct SituationSheet: View {
                         Text(lage.operation.hinweise)
                             .font(.callout)
                     }
-                    Button("Titel und Hinweise bearbeiten", systemImage: "square.and.pencil") { showsNotesEditor = true }
                 }
 
                 Section("A-Position") {
@@ -89,8 +90,12 @@ struct SituationSheet: View {
             .navigationTitle("Lageübersicht")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig", systemImage: "checkmark", role: .confirm) { dismiss() }
+                // Wie die übrigen Ansichten: links schließen, rechts bearbeiten (Titel und Hinweise).
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Schließen", systemImage: "xmark", role: .close) { dismiss() }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Bearbeiten", systemImage: "pencil") { showsNotesEditor = true }
                 }
             }
             .sheet(isPresented: $showsChannelEditor) {

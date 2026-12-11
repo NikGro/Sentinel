@@ -8,6 +8,8 @@
   und keine Tab-Leiste, die Bereichsleiste rückt nach unten.
 - Pakete: ganze Zeile öffnet das Paket (mit Pfeil); „Bearbeiten“ und „In … übernehmen“ entfallen (übernommen wird in
   der Instanz unter Mehr, Ebenen und Pakete).
+- Lageübersicht: Symbol vor „Lage“; links Schließen (x), rechts runder Bearbeiten-Knopf für Titel und Hinweise statt
+  Haken und Listenknopf.
 - Mehr: Schalter „Standort teilen“ (an = geteilt, aus = pausiert) statt „Standort pausieren“ einzuschalten.
 - Ziele-Gruppe: Schalter „Gruppe auf der Karte“ innerhalb der Gruppe entfällt; ein- und ausblenden in der Zielliste.
 
