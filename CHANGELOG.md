@@ -8,6 +8,8 @@
 - Einheitliche Bedienung: alle runden Knöpfe aus einem Bauteil, Löschen fragt überall gleich nach („„Name“ für alle
   löschen?“, auch beim Wischen, für Kartenobjekte, Ebenen und Tracker).
 - Bedienkonzept (`docs/BEDIENKONZEPT.md`) mit automatischer Prüfung in der Pipeline.
+- Standort endet zuverlässig beim Verlassen: Auch „Verlassen“ in der Live-Aktivität (App im Hintergrund) beendet
+  Abfrage, Hintergrund-Sitzung und Standortanzeige sofort; ohne eigenes Profil wird nichts geteilt.
 
 ## 0.45.0
 

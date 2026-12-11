@@ -16,10 +16,7 @@ struct RootView: View {
             }
         }
         .animation(.default, value: lock.isLocked)
-        // Standort nur im Dienst teilen: außer Dienst (Instanz verlassen) stoppen Übertragung und Live-Aktivität.
-        .onChange(of: model.phase != .onboarding && insideInstance, initial: true) { _, onDuty in
-            model.updateSharing(onDuty: onDuty)
-        }
+        // Standort nur im Dienst teilen: steuert das App-Modell selbst (`followDuty`), auch im Hintergrund.
         // Live-Aktivität aktuell halten (Funkkanal, A, Online-Zahl, Pause).
         .onChange(of: model.liveStatus) { _, status in
             if model.location.isRunning { SharingActivity.refresh(status) }

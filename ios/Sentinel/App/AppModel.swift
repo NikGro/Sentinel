@@ -77,6 +77,7 @@ final class AppModel {
             self?.liveStatus ?? .init(detail: "Live an das Einsatzteam")
         }
         SessionActions.leave = { [weak self] in self?.leaveCurrentSession() }
+        followDuty()
         lage.onEvent = { [weak self] event in self?.handle(event) }
         alerts.openInstance = { [weak self] id in self?.openInstance(id) }
         lage.onMemberPosition = { [weak self] memberId, position in
@@ -205,6 +206,8 @@ final class AppModel {
         } else {
             lage.leaveInstance(lage.instanz)
             showsHome = true
+            // Sofort aufhören, nicht erst nach der Antwort des Servers.
+            updateSharing(onDuty: false)
         }
     }
 
@@ -212,7 +215,21 @@ final class AppModel {
 
     /// Im Dienst: in einer Instanz bzw. einem Sonderbereich (wie `RootView.insideInstance`).
     var isOnDuty: Bool {
-        credentials != nil && ((lage.me?.data.aktiv ?? true) || editsPermanentLayer || lage.isPackageArea)
+        // Ohne eigenes Profil (Profil anlegen, Instanz verlassen und noch kein Stand) gilt man als außer Dienst.
+        credentials != nil && ((lage.me?.data.aktiv ?? false) || editsPermanentLayer || lage.isPackageArea)
+    }
+
+    @ObservationIgnored private var sharedOnDuty: Bool?
+
+    /// Teilt den Standort genau dann, wenn man im Dienst ist. Läuft im App-Modell statt in einer Ansicht: Ansichten
+    /// werden im Hintergrund nicht aktualisiert, so lief der Standort nach „Verlassen“ in der Live-Aktivität weiter.
+    private func followDuty() {
+        let onDuty = withObservationTracking { isOnDuty } onChange: { [weak self] in
+            Task { @MainActor in self?.followDuty() }
+        }
+        guard onDuty != sharedOnDuty else { return }
+        sharedOnDuty = onDuty
+        updateSharing(onDuty: onDuty)
     }
 
     func didEnterBackground() {
