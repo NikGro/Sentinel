@@ -28,11 +28,12 @@ Lage; bewegt sich das Ziel, folgt die Route. Die A-Position steht dabei immer ob
 Teilnehmer die kommenden Haltestellen überschlagend an. Unter dem eigenen Standort stehen Straße und Fahrtrichtung.
 
 **Kartenelemente** über das Plus: Weg-Zeit-Berechnung (Flächen zu Fuß, ÖPNV und Kfz ab einem Zeitpunkt),
-Zielperson, Zielfahrzeug, Zielobjekt (mit Look-Around-Vorschau), Marker, Beschriftung, Linie, Fläche, Kreis. Ziele und
+Zielperson, Zielfahrzeug, Zielobjekt (mit Look-Around-Vorschau), Marker, Beschriftung, Linie, Fläche, Kreis,
+Lagevoraussicht (Argus Predict zeichnet die auffälligsten Kacheln eines Zeitraums als Flächen). Ziele und
 Marker können einem GPS-Tracker folgen.
 
 **Weiteres:** Bestreifung (immer aufgezeichnet, je Nutzer einblendbar), Chaträume mit Fotos, Dateien und
-Sprachnachrichten, GPS-Tracker (SinoTrack direkt, PAJ über das Portal), Argus-Predict-Import, gesperrte Ebene für
+Sprachnachrichten, GPS-Tracker (SinoTrack direkt, PAJ über das Portal), Argus Predict (Projekte, Falldaten, Training unter Mehr bzw. im Bereich Argus), gesperrte Ebene für
 dauerhafte Orte, Kommandozentrale im Browser. Alle Einstellungen sind auch in der App erreichbar.
 
 ## Installation der App über SideStore

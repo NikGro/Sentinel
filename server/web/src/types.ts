@@ -62,7 +62,7 @@ export interface Vehicle {
   abgestellt: (GeoPoint & { ts: number }) | null;
 }
 
-export type Shape = 'marker' | 'text' | 'linie' | 'flaeche' | 'kreis' | 'fahndungsraum' | 'haltestellen' | 'oepnvlinie' | 'oepnvfahrzeug' | 'pfeil' | 'haltestelle' | 'geofence' | 'verlauf';
+export type Shape = 'marker' | 'text' | 'linie' | 'flaeche' | 'kreis' | 'fahndungsraum' | 'haltestellen' | 'oepnvlinie' | 'oepnvfahrzeug' | 'pfeil' | 'haltestelle' | 'geofence' | 'verlauf' | 'lagevoraussicht';
 
 export interface MapObject {
   layerId: string;
@@ -82,6 +82,24 @@ export interface MapObject {
   ablauf?: number | null;
   /** Fotos und Dateien. */
   anhaenge?: Attachment[];
+  /** Lagevoraussicht: Einstellungen und Stand der Auswertung. */
+  voraussicht?: Voraussicht | null;
+  /** Kachel einer Lagevoraussicht: Kennung der Lagevoraussicht (vom Server gesetzt). */
+  vorlageId?: string | null;
+}
+
+export interface Voraussicht {
+  projekt: string;
+  von: string;
+  bis: string;
+  vonStunde: number;
+  bisStunde: number;
+  ansicht: 'durchschnitt' | 'spitzen';
+  anzahl: number;
+  status?: 'rechnet' | 'fertig' | 'fehler';
+  meldung?: string;
+  zusammenfassung?: string;
+  stand?: string;
 }
 
 export type ZielArt = 'person' | 'fahrzeug' | 'objekt';
@@ -212,7 +230,7 @@ export interface AdminStatus {
   zugangscode: string;
   geraete: { id: string; name: string; createdAt: number; lastSeen: number; revoked: boolean }[];
   tracker: { h02Port: number; unbekannt: { kennung: string; zuletzt: number }[]; paj: { aktiv: boolean; fehler: string | null } };
-  argus: { verfuegbar: boolean; projekte: { name: string; tage: string[]; erzeugt: string }[] };
+  argus: { verfuegbar: boolean };
   routing: boolean;
   sperrungen?: { tomtom: boolean; tomtomAbschnitte: number; tomtomStand: number | null; tomtomFehler: string | null; autobahn: number };
   oepnv: { linien: number; stand: number | null; fehler: string | null };
@@ -221,7 +239,7 @@ export interface AdminStatus {
   karte: 'apple' | 'osm';
 }
 
-export const SHAPE_TITEL: Record<Shape, string> = { marker: 'Marker', text: 'Beschriftung', linie: 'Linie', flaeche: 'Fläche', kreis: 'Kreis', fahndungsraum: 'Weg-Zeit-Berechnung', haltestellen: 'Haltestellen im Umkreis', oepnvlinie: 'ÖPNV-Linie', oepnvfahrzeug: 'ÖPNV-Fahrzeug', pfeil: 'Pfeil', haltestelle: 'Haltestelle', geofence: 'Geofence-Alarm', verlauf: 'Standortverlauf' };
+export const SHAPE_TITEL: Record<Shape, string> = { marker: 'Marker', text: 'Beschriftung', linie: 'Linie', flaeche: 'Fläche', kreis: 'Kreis', fahndungsraum: 'Weg-Zeit-Berechnung', haltestellen: 'Haltestellen im Umkreis', oepnvlinie: 'ÖPNV-Linie', oepnvfahrzeug: 'ÖPNV-Fahrzeug', pfeil: 'Pfeil', haltestelle: 'Haltestelle', geofence: 'Geofence-Alarm', verlauf: 'Standortverlauf', lagevoraussicht: 'Lagevoraussicht' };
 export const ZIEL_TITEL: Record<ZielArt, string> = { person: 'Zielperson', fahrzeug: 'Zielfahrzeug', objekt: 'Zielobjekt' };
 export const FORTBEWEGUNG_TITEL: Record<Fortbewegung, string> = { fuss: 'Zu Fuß', fahrzeug: 'Fahrzeug', oepnv: 'ÖPNV' };
 export const PALETTE = ['#FF9F0A', '#FF453A', '#FFD60A', '#30D158', '#64D2FF', '#0A84FF', '#BF5AF2', '#F2F2F7'];

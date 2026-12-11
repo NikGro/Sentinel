@@ -1,6 +1,7 @@
 import { useSignal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { createMap, mapProvider } from './map';
+import { ArgusPanel } from './panels/ArgusPanel';
 import { ChatPanel } from './panels/ChatPanel';
 import { InstancesPanel } from './panels/InstancesPanel';
 import { LagePanel } from './panels/LagePanel';
@@ -24,6 +25,7 @@ const SECTIONS = [
   { id: 'kraefte', title: 'Kräfte', panel: TeamPanel },
   { id: 'ebenen', title: 'Ebenen', panel: LayersPanel },
   { id: 'tracker', title: 'Tracker', panel: TrackersPanel },
+  { id: 'argus', title: 'Argus', panel: ArgusPanel },
   // Chat vorerst ausgeblendet (Code bleibt, siehe CHAT_SICHTBAR).
   ...(CHAT_SICHTBAR ? [{ id: 'chat', title: 'Chat', panel: ChatPanel } as const] : []),
   { id: 'system', title: 'System', panel: SystemPanel },

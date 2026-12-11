@@ -1,7 +1,17 @@
 # Änderungen
 
-## Noch nicht veröffentlicht
+## 0.47.0
 
+- Argus Predict ist Teil von Sentinel: eigener Rechenkern im Container `Sentinel-Argus` (Code unter `argus/`), keine
+  zweite Anwendung mehr.
+- Neues Kartenobjekt „Lagevoraussicht“ (Plus, Auswertung): Projekt, Zeitraum bis 10 Tage, Uhrzeit von–bis,
+  Durchschnitt oder Spitzenstunden, Anzahl Kacheln. Argus zeichnet die Kacheln als Flächen mit Titel und Notiz wie
+  die frühere Weboberfläche; alle in der Instanz sehen sie. Antippen einer Kachel zeigt die Werte und „Lagevoraussicht
+  bearbeiten“. Die Kacheln frischen sich auf, sobald Argus eine neue Vorhersage hat.
+- Mehr, Argus Predict: Projekte anlegen, umbenennen, löschen; Falldaten (CSV) hochladen; neu trainieren oder
+  weitertrainieren mit Stopp-Regeln und Live-Verlauf; Modell, Wichtigkeit der Merkmale und Rückblick-Test. Dasselbe in
+  Sentinel Web im neuen Bereich „Argus“.
+- Der frühere Argus-Import als Paket entfällt.
 - Karte: Tipp auf das eigene Symbol öffnet im Fahrzeug dessen Ansicht, im ÖPNV die Fahrt (falls in der Lage), sonst
   die eigene Ansicht wie im Kräfte-Tab.
 - Sonderbereiche: „Dauerhafte Orte bearbeiten“ mit Pfeil wie „Paket vorbereiten“; auf der Karte kein Tempo/Tempolimit

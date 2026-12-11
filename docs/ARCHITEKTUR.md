@@ -5,7 +5,7 @@
  iPhone (SwiftUI)  ──┼─ HTTPS / WebSocket ──┤
  Kommandozentrale  ──┘   Reverse Proxy      ├── PAJ-Portal (Abruf alle 20 s)
                               │             ├── Valhalla (Wegenetz, nur intern)
-                        Sentinel-Server ────┴── Argus Predict (Datenordner, nur lesend)
+                        Sentinel-Server ────┴── Argus Predict (Rechenkern `argus/`, nur intern)
                               │
                            SQLite
 ```
@@ -38,7 +38,8 @@
 | `http/` | Routen: öffentlich, Geräte, Kommandozentrale |
 | `reach/reach.ts` | Weg-Zeit-Flächen (Valhalla, sonst Näherungsmodell) |
 | `trackers/` | H02-Empfang (SinoTrack), PAJ-Abruf |
-| `argus.ts` | Import von Argus-Predict-Prognosen |
+| `argus.ts` | Anbindung an den Argus-Predict-Rechenkern (HTTP, nur im Docker-Netz) |
+| `voraussicht.ts` | Lagevoraussicht: wertet bei Argus aus, zeichnet die Kacheln als Flächen, frischt sie täglich auf |
 | `release.ts` | App-Versionen und SideStore-Quelle |
 
 ### Protokoll (WebSocket `/api/v1/ws`, JSON)
@@ -80,3 +81,18 @@ die reine Rechnung darin ist ohne Karte und Netz getestet (`MapWorkaroundTests`,
 | Wenden-Variante als zusätzliche Route | `lockererStart` in `server/src/reach/route.ts` | Behalten | Sie ist nötig, solange Valhalla die Startrichtung hart gewichtet. |
 | Straße am eigenen Punkt: Server-Verzeichnis, Apples Umkehrsuche als Rückfall | `Core/Services/LocationContext.swift` | Behalten | Die Umkehrsuche lag an Ecken daneben. Der Rückfall greift nur ohne Verzeichnis. |
 | Vorlauf/Kreuzungen: Apples Umkehrsuche für die Straße des Ziels | `Core/Services/LeadPlanner.swift` | Behalten | Sie wird nur genutzt, wenn das Ziel keine Straße im Verzeichnis trifft. |
+
+## Argus Predict (`argus/`)
+
+Rechenkern der Lagevoraussicht (Python, LightGBM) im Container `Sentinel-Argus`, ohne veröffentlichten Port. Er hält
+Projekte, Falldaten, Modelle und Vorhersagen im eigenen Datenordner (`ARGUS_DATA_DIR`, nie im Repo) und rechnet
+Training, Vorhersage und Rückblick-Test als Hintergrundauftrag (einer zur Zeit). Die Vorhersage für die nächsten
+10 Tage hält er selbst aktuell (täglich und nach jedem Training).
+
+- `hwe/api.py`: interne HTTP-Schnittstelle (`/status`, `/projekte/…`, `/projekte/<p>/auswertung`).
+- `hwe/auswertung.py`: wählt für Zeitraum, Uhrzeit und Ansicht (Durchschnitt, Spitzenstunden) die Kacheln und
+  schreibt Titel und Notiz wie die frühere Weboberfläche.
+
+Der Sentinel-Server reicht die Verwaltung durch (`/api/v1/admin/argus/…`, App und Kommandozentrale) und legt zu jeder
+Lagevoraussicht (Kartenobjekt `lagevoraussicht`) je Kachel eine Fläche mit `vorlageId` an. Kacheln sind nur über ihre
+Lagevoraussicht änderbar und verschwinden mit ihr.

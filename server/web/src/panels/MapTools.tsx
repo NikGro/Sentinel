@@ -112,6 +112,27 @@ function ObjectForm(props: { id: string; initial: MapObject; updatedBy: string; 
   const change = (patch: Partial<MapObject>) => (draft.value = { ...object, ...patch });
   const dirty = JSON.stringify(object) !== JSON.stringify(props.initial);
   const locked = isLocked(props.initial.layerId);
+  // Kacheln einer Lagevoraussicht und die Lagevoraussicht selbst: Anzeige hier, Einstellungen im Bereich Argus.
+  const parent = object.vorlageId ? tables.annotation.value[object.vorlageId]?.data : object.typ === 'lagevoraussicht' ? object : undefined;
+  if (parent?.voraussicht) {
+    const v = parent.voraussicht;
+    return (
+      <div class="object-editor">
+        <header>
+          <strong>{object.titel || SHAPE_TITEL[object.typ]}</strong>
+          <button class="quiet" onClick={() => (selectedObject.value = null)}>
+            Schließen
+          </button>
+        </header>
+        {object.notiz && <p style={{ whiteSpace: 'pre-line' }}>{object.notiz}</p>}
+        <p class="hint">
+          {parent.titel || 'Lagevoraussicht'}: {v.projekt}, {v.von === v.bis ? v.von : `${v.von} bis ${v.bis}`}, {v.vonStunde}–{v.bisStunde} Uhr, {v.ansicht === 'spitzen' ? 'Spitzenstunden' : 'Durchschnitt'}
+        </p>
+        {v.status !== 'fertig' && v.meldung && <p class="hint">{v.meldung}</p>}
+        <p class="hint">Bearbeiten und löschen im Bereich Argus.</p>
+      </div>
+    );
+  }
   if (locked) {
     return (
       <div class="object-editor">

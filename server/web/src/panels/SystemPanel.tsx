@@ -115,7 +115,7 @@ export function SystemPanel() {
         <p>
           ÖPNV-Linien: {status.oepnv.linien > 0 ? `${status.oepnv.linien} Fahrtrichtungen, Stand ${status.oepnv.stand ? new Date(status.oepnv.stand).toLocaleDateString('de-DE') : '–'}` : status.oepnv.fehler ? `nicht geladen (${status.oepnv.fehler})` : 'werden geladen'}
         </p>
-        <p>Argus Predict: {status.argus.verfuegbar ? `${status.argus.projekte.length} Projekte` : 'nicht eingebunden'}</p>
+        <p>Argus Predict: {status.argus.verfuegbar ? 'eingerichtet (Verwaltung im Bereich Argus)' : 'nicht eingerichtet'}</p>
       </Section>
 
       <Section title="Protokoll">
