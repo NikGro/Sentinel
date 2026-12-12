@@ -300,6 +300,8 @@ final class StoredTracks {
 
     /// Flächen der Abdeckung, fertig für die Karte. Unveränderte Flächen behalten ihre Kennung und ihr Polygon.
     private(set) var coverage: [CoverageShape] = []
+    /// Letzter gerechneter Punkt der eigenen Abdeckung: Von dort bis zum eigenen Punkt zeichnet `CoverageTipLayer`.
+    private(set) var coverageTip: GeoPoint?
     /// Alle Standortspuren zusammenzählen statt je Person (Einstellung dieses Geräts).
     var coverageTeam = false {
         didSet { if oldValue != coverageTeam { refreshCoverage() } }
@@ -308,7 +310,7 @@ final class StoredTracks {
     @ObservationIgnored private var coverageRunning = false
     @ObservationIgnored private var coveragePending = false
 
-    /// Abdeckung neu rechnen (im Hintergrund, höchstens etwa einmal je Sekunde; nur geänderte Abschnitte).
+    /// Abdeckung neu rechnen (im Hintergrund, höchstens zweimal je Sekunde; nur geänderte Abschnitte).
     func refreshCoverage() {
         if coverageRunning {
             coveragePending = true
@@ -320,11 +322,13 @@ final class StoredTracks {
             .filter { $0.byFrequency && seen.insert($0.spur.subject.key).inserted }
             .map { (key: $0.spur.subject.key, punkte: withLiveTail($0).punkte) }
         let team = coverageTeam
+        let tip = input.first { $0.key == liveSubjectKey }?.punkte.last?.point
         Task {
             let pieces = await coverageEngine.update(input, team: team)
             let previous = Dictionary(coverage.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             coverage = pieces.map { previous[$0.id] ?? CoverageShape($0) }
-            try? await Task.sleep(for: .seconds(1))
+            coverageTip = tip
+            try? await Task.sleep(for: .milliseconds(500))
             coverageRunning = false
             if coveragePending {
                 coveragePending = false

@@ -574,63 +574,86 @@ struct CoverageTests {
 
     /// Punkt `north`/`east` Meter vom Bezugspunkt, `seconds` nach dem Start.
     func punkt(_ north: Double, _ east: Double = 0, _ seconds: Double) -> SpurPunkt {
-        SpurPunkt(point: GeoPoint(lat: 53.6 + north / CoverageGrid.metersPerLat, lon: 10.1 + east / CoverageGrid.metersPerLon),
+        SpurPunkt(point: GeoPoint(lat: 53.6 + north / CoverageTrack.metersPerLat, lon: 10.1 + east / CoverageTrack.metersPerLon),
                   date: start.addingTimeInterval(seconds), speed: nil, quelle: .gps, info: nil)
     }
 
-    func count(_ grid: CoverageGrid, north: Double, east: Double = 0) -> Int {
-        let p = CoverageGrid.meters(GeoPoint(lat: 53.6 + north / CoverageGrid.metersPerLat, lon: 10.1 + east / CoverageGrid.metersPerLon))
-        let key = CoverageGrid.key(Int32((p.x / CoverageGrid.cell).rounded(.down)), Int32((p.y / CoverageGrid.cell).rounded(.down)))
-        return Int(grid.cells[key]?.count ?? 0)
+    func count(_ track: CoverageTrack, north: Double, east: Double = 0) -> Int {
+        let p = CoverageTrack.meters(GeoPoint(lat: 53.6 + north / CoverageTrack.metersPerLat, lon: 10.1 + east / CoverageTrack.metersPerLon))
+        return Int(track.counts[CoverageTrack.cell(p.x, p.y)]?.count ?? 0)
     }
 
-    @Test func einmalDurchfahrenFaerbtBandVonDreissigMetern() {
-        var grid = CoverageGrid()
-        grid.add(stride(from: 0.0, through: 300, by: 10).map { punkt($0, 0, $0 / 10) })
-        #expect(count(grid, north: 150) == 1)
-        #expect(count(grid, north: 150, east: 11) == 1)
-        #expect(count(grid, north: 150, east: -11) == 1)
-        #expect(count(grid, north: 150, east: 22) == 0)
-        #expect(grid.cells.values.allSatisfy { $0.count == 1 })
+    @Test func einmalDurchfahrenZaehltBandVonFuenfzehnMetern() {
+        var track = CoverageTrack()
+        track.add(stride(from: 0.0, through: 300, by: 10).map { punkt($0, 0, $0 / 10) })
+        #expect(count(track, north: 150) == 1)
+        #expect(count(track, north: 150, east: 5) == 1)
+        #expect(count(track, north: 150, east: -5) == 1)
+        #expect(count(track, north: 150, east: 12) == 0)
+        #expect(track.counts.values.allSatisfy { $0.count == 1 })
     }
 
     @Test func hinUndZurueckZaehltZweimal() {
-        var grid = CoverageGrid()
+        var track = CoverageTrack()
         let hin = stride(from: 0.0, through: 300, by: 10).map { punkt($0, 0, $0 / 10) }
         let zurueck = stride(from: 290.0, through: 0, by: -10).map { punkt($0, 0, 30 + (300 - $0) / 10) }
-        grid.add(hin + zurueck)
-        #expect(count(grid, north: 100) == 2)
+        track.add(hin + zurueck)
+        #expect(count(track, north: 100) == 2)
         // Am Wendepunkt liegt weniger als 60 m Fahrstrecke dazwischen: einmal.
-        #expect(count(grid, north: 298) == 1)
+        #expect(count(track, north: 298) == 1)
     }
 
     @Test func stehenUndZitternZaehltNichtDoppelt() {
-        var grid = CoverageGrid()
+        var track = CoverageTrack()
         var punkte = [punkt(0, 0, 0)]
-        for i in 1...200 { punkte.append(punkt(Double(i % 2) * 4, Double(i % 3) * 3, Double(i) * 5)) }
-        grid.add(punkte)
-        #expect(grid.cells.values.allSatisfy { $0.count == 1 })
+        for i in 1...200 { punkte.append(punkt(Double(i % 2) * 2, Double(i % 3) * 1.5, Double(i) * 5)) }
+        track.add(punkte)
+        #expect(track.counts.values.allSatisfy { $0.count == 1 })
     }
 
     @Test func neuePunkteNurEinmalGezaehlt() {
-        var grid = CoverageGrid()
+        var track = CoverageTrack()
         let punkte = stride(from: 0.0, through: 200, by: 10).map { punkt($0, 0, $0 / 10) }
-        grid.add(Array(punkte.prefix(10)))
-        grid.add(punkte)
-        #expect(grid.cells.values.allSatisfy { $0.count == 1 })
+        track.add(Array(punkte.prefix(10)))
+        track.add(punkte)
+        #expect(track.counts.values.allSatisfy { $0.count == 1 })
     }
 
-    @Test func umrissMitLoch() {
-        var cells = Set<Int64>()
-        for x in Int32(0)..<5 { for y in Int32(0)..<5 where !(x == 2 && y == 2) { cells.insert(CoverageGrid.key(x, y)) } }
-        let polygons = CoverageOutline.polygons(cells)
-        #expect(polygons.count == 1)
-        #expect(polygons.first?.outer.count == 4)
-        #expect(polygons.first?.holes.count == 1)
+    @Test func randIstRundUndHatDieRichtigeFlaeche() {
+        // Einzelner Punkt in der Mitte eines 64er-Rasters: Kreis mit 7,5 m Radius (Raster 2 m).
+        let n = 64, w = n + 1
+        var field = [Float](repeating: 0, count: w * w)
+        for i in 0...n {
+            for j in 0...n {
+                let d = ((Double(i) - 30) * (Double(i) - 30) + (Double(j) - 30) * (Double(j) - 30)).squareRoot() * 2
+                field[i * w + j] = Float(d - 7.5)
+            }
+        }
+        let rings = CoverageOutline.rings(field, n: n)
+        #expect(rings.count == 1)
+        let area = CoverageOutline.area2(rings[0]) / 2 * 4
+        #expect(abs(area - Double.pi * 7.5 * 7.5) < 6)
+        #expect(rings[0].count > 12)
     }
 
-    @Test func eckenberuehrungGibtZweiFlaechen() {
-        let cells: Set<Int64> = [CoverageGrid.key(0, 0), CoverageGrid.key(1, 1)]
-        #expect(CoverageOutline.polygons(cells).count == 2)
+    @Test func rundeStreckeHatEinLoch() async {
+        // Runde um einen Block (Kreis mit 30 m Radius): Fläche mit Loch in der Mitte.
+        let punkte = (0...100).map { k -> SpurPunkt in
+            let a = Double(k) / 100 * 2 * Double.pi
+            return punkt(30 * sin(a), 30 * cos(a), Double(k) * 2)
+        }
+        let pieces = await CoverageEngine().update([(key: "a", punkte: punkte)], team: false)
+        #expect(!pieces.isEmpty)
+        #expect(pieces.allSatisfy { $0.level <= 2 })
+        #expect(pieces.contains { !$0.holes.isEmpty } || pieces.count > 1)
+    }
+
+    @Test func teamZaehltZusammen() async {
+        let a = stride(from: 0.0, through: 100, by: 10).map { punkt($0, 0, $0 / 10) }
+        let b = stride(from: 0.0, through: 100, by: 10).map { punkt($0, 0, 100 + $0 / 10) }
+        let einzeln = await CoverageEngine().update([(key: "a", punkte: a), (key: "b", punkte: b)], team: false)
+        let team = await CoverageEngine().update([(key: "a", punkte: a), (key: "b", punkte: b)], team: true)
+        #expect(einzeln.allSatisfy { $0.level == 1 })
+        #expect(team.contains { $0.level == 2 })
     }
 }

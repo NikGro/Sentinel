@@ -173,7 +173,7 @@ struct MapObjectEditor: View {
                         Text("Standortspur")
                     } footer: {
                         Text(object.ownTrackByFrequency
-                             ? "Eingesehener Bereich, 30 m breit: Blau einmal, Grün zweimal, Gelb dreimal, Rot viermal und öfter. Ganzes Team zählt alle Standortspuren zusammen; diese Einstellung gilt nur auf diesem Gerät."
+                             ? "Eingesehener Bereich, 15 m breit: Blau einmal, Grün zweimal, Gelb dreimal, Rot viermal und öfter. Ganzes Team zählt alle Standortspuren zusammen; diese Einstellung gilt nur auf diesem Gerät."
                              : "Linie, Blau alt, Rot neu.")
                     }
                 }

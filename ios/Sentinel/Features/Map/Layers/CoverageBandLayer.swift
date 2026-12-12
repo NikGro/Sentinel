@@ -19,12 +19,13 @@ struct CoverageShape: Identifiable {
     }
 }
 
-/// Standortspur nach Häufigkeit: eingesehener Bereich (30 m breit) als Flächen in vier Stufen, mit klaren Rändern.
-/// Liegt über den Straßen, aber unter den Straßennamen, damit die Karte lesbar bleibt.
+/// Standortspur nach Häufigkeit: eingesehener Bereich (15 m breit) als Flächen mit runden Rändern. Die Stufen liegen
+/// übereinander (Stufe 2 über Stufe 1 usw.), so stoßen keine Ränder verschiedener Stufen gegeneinander. Liegt über den
+/// Straßen, aber unter den Straßennamen, damit die Karte lesbar bleibt.
 struct CoverageBandLayer: MapContent {
     let shapes: [CoverageShape]
 
-    static let opacity = 0.5
+    static let opacity = 0.45
 
     /// Farbe je Stufe: Blau einmal, Grün zweimal, Gelb dreimal, Rot viermal und öfter.
     static func color(level: Int) -> Color {
@@ -36,6 +37,22 @@ struct CoverageBandLayer: MapContent {
         ForEach(shapes) { shape in
             MapPolygon(shape.polygon)
                 .foregroundStyle(Self.color(level: shape.level).opacity(Self.opacity))
+                .mapOverlayLevel(level: .aboveRoads)
+        }
+    }
+}
+
+/// Wachsendes Ende der eigenen Abdeckung bis zum gerade gezeichneten eigenen Punkt, mehrmals je Sekunde nachgeführt:
+/// Die Fläche wächst so gleichmäßig mit, statt alle halbe Sekunde ein Stück nachzuholen.
+struct CoverageTipLayer: MapContent {
+    let state: StoredTracks
+    let anchor: RouteAnchor
+
+    var body: some MapContent {
+        if let here = anchor.coordinate, let tip = state.coverageTip,
+           let shape = CoverageTip.shape(from: tip, to: GeoPoint(here)) {
+            MapPolygon(coordinates: shape.map(\.coordinate))
+                .foregroundStyle(CoverageBandLayer.color(level: 1).opacity(CoverageBandLayer.opacity))
                 .mapOverlayLevel(level: .aboveRoads)
         }
     }

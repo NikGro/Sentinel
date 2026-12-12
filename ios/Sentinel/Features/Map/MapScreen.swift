@@ -320,6 +320,7 @@ struct MapScreen: View {
                 StoredTracksLayer(state: storedTracks) { model.title(of: $0) }
                 // Letztes Stück der eigenen Standortspur bis zum gezeichneten Punkt, mehrmals je Sekunde nachgeführt.
                 OwnTrailEndLayer(state: storedTracks, anchor: trailAnchor)
+                CoverageTipLayer(state: storedTracks, anchor: trailAnchor)
                 // Angetippte Stelle auf einer Strecke (beim Verlauf zeichnet ihn die Spur selbst).
                 if let tapMarker, selection != nil, storedTracks.selected == nil {
                     Annotation("", coordinate: tapMarker.coordinate, anchor: .center) {
@@ -524,8 +525,8 @@ struct MapScreen: View {
         // Standortspur: Ende am eigenen Punkt, fünfmal je Sekunde (nur dieses kurze Stück wird neu gezeichnet).
         // Standortspur nach Häufigkeit: je Person oder das ganze Team zusammen (Einstellung dieses Geräts).
         .task(id: settings.coverageTeam) { storedTracks.coverageTeam = settings.coverageTeam }
-        .task(id: storedTracks.tracks.contains { $0.gradient && !$0.byFrequency && $0.spur.subject.key == storedTracks.liveSubjectKey }) {
-            guard storedTracks.tracks.contains(where: { $0.gradient && !$0.byFrequency && $0.spur.subject.key == storedTracks.liveSubjectKey }) else {
+        .task(id: storedTracks.tracks.contains { $0.gradient && $0.spur.subject.key == storedTracks.liveSubjectKey }) {
+            guard storedTracks.tracks.contains(where: { $0.gradient && $0.spur.subject.key == storedTracks.liveSubjectKey }) else {
                 trailAnchor.coordinate = nil
                 return
             }
