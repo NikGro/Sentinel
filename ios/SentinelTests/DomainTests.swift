@@ -568,3 +568,69 @@ struct MobilityAdvisorTests {
         #expect(run(&advisor, speed: 1.4, minutes: 10, mobility: .fuss).isEmpty)
     }
 }
+
+struct CoverageTests {
+    let start = Date(timeIntervalSince1970: 1_800_000_000)
+
+    /// Punkt `north`/`east` Meter vom Bezugspunkt, `seconds` nach dem Start.
+    func punkt(_ north: Double, _ east: Double = 0, _ seconds: Double) -> SpurPunkt {
+        SpurPunkt(point: GeoPoint(lat: 53.6 + north / CoverageGrid.metersPerLat, lon: 10.1 + east / CoverageGrid.metersPerLon),
+                  date: start.addingTimeInterval(seconds), speed: nil, quelle: .gps, info: nil)
+    }
+
+    func count(_ grid: CoverageGrid, north: Double, east: Double = 0) -> Int {
+        let p = CoverageGrid.meters(GeoPoint(lat: 53.6 + north / CoverageGrid.metersPerLat, lon: 10.1 + east / CoverageGrid.metersPerLon))
+        let key = CoverageGrid.key(Int32((p.x / CoverageGrid.cell).rounded(.down)), Int32((p.y / CoverageGrid.cell).rounded(.down)))
+        return Int(grid.cells[key]?.count ?? 0)
+    }
+
+    @Test func einmalDurchfahrenFaerbtBandVonDreissigMetern() {
+        var grid = CoverageGrid()
+        grid.add(stride(from: 0.0, through: 300, by: 10).map { punkt($0, 0, $0 / 10) })
+        #expect(count(grid, north: 150) == 1)
+        #expect(count(grid, north: 150, east: 11) == 1)
+        #expect(count(grid, north: 150, east: -11) == 1)
+        #expect(count(grid, north: 150, east: 22) == 0)
+        #expect(grid.cells.values.allSatisfy { $0.count == 1 })
+    }
+
+    @Test func hinUndZurueckZaehltZweimal() {
+        var grid = CoverageGrid()
+        let hin = stride(from: 0.0, through: 300, by: 10).map { punkt($0, 0, $0 / 10) }
+        let zurueck = stride(from: 290.0, through: 0, by: -10).map { punkt($0, 0, 30 + (300 - $0) / 10) }
+        grid.add(hin + zurueck)
+        #expect(count(grid, north: 100) == 2)
+        // Am Wendepunkt liegt weniger als 60 m Fahrstrecke dazwischen: einmal.
+        #expect(count(grid, north: 298) == 1)
+    }
+
+    @Test func stehenUndZitternZaehltNichtDoppelt() {
+        var grid = CoverageGrid()
+        var punkte = [punkt(0, 0, 0)]
+        for i in 1...200 { punkte.append(punkt(Double(i % 2) * 4, Double(i % 3) * 3, Double(i) * 5)) }
+        grid.add(punkte)
+        #expect(grid.cells.values.allSatisfy { $0.count == 1 })
+    }
+
+    @Test func neuePunkteNurEinmalGezaehlt() {
+        var grid = CoverageGrid()
+        let punkte = stride(from: 0.0, through: 200, by: 10).map { punkt($0, 0, $0 / 10) }
+        grid.add(Array(punkte.prefix(10)))
+        grid.add(punkte)
+        #expect(grid.cells.values.allSatisfy { $0.count == 1 })
+    }
+
+    @Test func umrissMitLoch() {
+        var cells = Set<Int64>()
+        for x in Int32(0)..<5 { for y in Int32(0)..<5 where !(x == 2 && y == 2) { cells.insert(CoverageGrid.key(x, y)) } }
+        let polygons = CoverageOutline.polygons(cells)
+        #expect(polygons.count == 1)
+        #expect(polygons.first?.outer.count == 4)
+        #expect(polygons.first?.holes.count == 1)
+    }
+
+    @Test func eckenberuehrungGibtZweiFlaechen() {
+        let cells: Set<Int64> = [CoverageGrid.key(0, 0), CoverageGrid.key(1, 1)]
+        #expect(CoverageOutline.polygons(cells).count == 2)
+    }
+}

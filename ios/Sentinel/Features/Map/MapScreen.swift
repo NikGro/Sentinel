@@ -522,8 +522,10 @@ struct MapScreen: View {
             await fahndung.loadStops(for: stopCircles)
         }
         // Standortspur: Ende am eigenen Punkt, fünfmal je Sekunde (nur dieses kurze Stück wird neu gezeichnet).
-        .task(id: storedTracks.tracks.contains { $0.gradient && $0.spur.subject.key == storedTracks.liveSubjectKey }) {
-            guard storedTracks.tracks.contains(where: { $0.gradient && $0.spur.subject.key == storedTracks.liveSubjectKey }) else {
+        // Standortspur nach Häufigkeit: je Person oder das ganze Team zusammen (Einstellung dieses Geräts).
+        .task(id: settings.coverageTeam) { storedTracks.coverageTeam = settings.coverageTeam }
+        .task(id: storedTracks.tracks.contains { $0.gradient && !$0.byFrequency && $0.spur.subject.key == storedTracks.liveSubjectKey }) {
+            guard storedTracks.tracks.contains(where: { $0.gradient && !$0.byFrequency && $0.spur.subject.key == storedTracks.liveSubjectKey }) else {
                 trailAnchor.coordinate = nil
                 return
             }

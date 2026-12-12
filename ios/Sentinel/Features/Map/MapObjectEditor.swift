@@ -153,22 +153,28 @@ struct MapObjectEditor: View {
                 }
 
                 if object.isOwnTrack {
-                    // Einstellung der Standortspur: Farbe nach Alter oder nach Häufigkeit (über alle Fahnder).
+                    // Einstellung der Standortspur: Abdeckung (Flächen nach Häufigkeit) oder Linie nach Alter.
                     Section {
-                        Picker("Farbe nach", selection: Binding(
+                        Picker("Darstellung", selection: Binding(
                             get: { object.ownTrackByFrequency },
                             set: { object.symbol = $0 ? MapObject.ownTrackFrequencySymbol : MapObject.ownTrackSymbol }
                         )) {
+                            Text("Abdeckung").tag(true)
                             Text("Alter").tag(false)
-                            Text("Häufigkeit").tag(true)
                         }
                         .pickerStyle(.segmented)
+                        if object.ownTrackByFrequency {
+                            Picker("Zählen", selection: Binding(get: { settings.coverageTeam }, set: { settings.coverageTeam = $0 })) {
+                                Text("Je Person").tag(false)
+                                Text("Ganzes Team").tag(true)
+                            }
+                        }
                     } header: {
                         Text("Standortspur")
                     } footer: {
                         Text(object.ownTrackByFrequency
-                             ? "Blau einmal gefahren, Rot fünfmal und öfter; Fahrten aller Fahnder mit Standortspur zählen zusammen."
-                             : "Blau alt, Rot neu.")
+                             ? "Eingesehener Bereich, 30 m breit: Blau einmal, Grün zweimal, Gelb dreimal, Rot viermal und öfter. Ganzes Team zählt alle Standortspuren zusammen; diese Einstellung gilt nur auf diesem Gerät."
+                             : "Linie, Blau alt, Rot neu.")
                     }
                 }
 

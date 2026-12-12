@@ -1,5 +1,17 @@
 # Änderungen
 
+## 0.48.5
+
+- Standortspur zeigt jetzt die Abdeckung statt einer dünnen Linie: den eingesehenen Bereich als Fläche, 30 m breit
+  um den gefahrenen Weg, in festen Metern (beim Zoomen gleich groß). Vier Stufen mit klaren Rändern: Blau einmal,
+  Grün zweimal, Gelb dreimal, Rot viermal und öfter. Eine Stelle zählt erst wieder, wenn man zwischendurch mindestens
+  60 m woanders gefahren ist; Stehenbleiben, Abbiegen und GPS-Zittern zählen nicht doppelt. Herausgezoomt verschmelzen
+  gut bestreifte Viertel zu Flächen. Die Flächen liegen unter den Straßennamen.
+- Im Editor der Standortspur: „Abdeckung“ oder „Alter“ (bisherige Linie, Blau alt, Rot neu) und bei Abdeckung
+  „Je Person“ oder „Ganzes Team“ (alle Standortspuren zusammengezählt; gilt nur auf diesem Gerät).
+- Gerechnet wird im Hintergrund in Abschnitten von etwa 250 m; beim Fahren wird nur der Abschnitt neu gezeichnet, in
+  dem man gerade ist. Frühere Teile korrigieren sich nicht mehr nachträglich.
+
 ## 0.48.4
 
 - Standortspur nach Häufigkeit: Fährt man eine Strecke erneut, legt die Karte keine zweite Linie mehr darüber, sondern

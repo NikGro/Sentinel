@@ -28,6 +28,8 @@ final class LocalSettings {
     }
     /// Zeitpunkt (ms), ab dem bestreifte Wege angezeigt werden.
     var coverageSince: Double { didSet { defaults.set(coverageSince, forKey: "bestreifung.seit") } }
+    /// Standortspur nach Häufigkeit: alle Standortspuren zusammenzählen (Team) statt je Person.
+    var coverageTeam: Bool { didSet { defaults.set(coverageTeam, forKey: "standortspur.team") } }
     var mapStyle: MapStyleChoice { didSet { defaults.set(mapStyle.rawValue, forKey: "karte.stil") } }
     var showsTraffic: Bool { didSet { defaults.set(showsTraffic, forKey: "karte.verkehr") } }
     /// Karte gekippt (3D) statt von oben.
@@ -51,6 +53,7 @@ final class LocalSettings {
         // Bestreifung als Ebenen-Schalter abgelöst durch die Standortspur (Objekt im Plus-Menü); immer aus.
         showsCoverage = false
         coverageSince = defaults.double(forKey: "bestreifung.seit")
+        coverageTeam = defaults.bool(forKey: "standortspur.team")
         mapStyle = MapStyleChoice(rawValue: defaults.string(forKey: "karte.stil") ?? "") ?? .standard
         showsTraffic = defaults.bool(forKey: "karte.verkehr")
         prefers3D = defaults.bool(forKey: "karte.3d")
