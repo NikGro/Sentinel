@@ -12,7 +12,7 @@ import Foundation
 // Linie berechnet (Marching Squares), daher rund und ohne Treppen.
 
 /// Weg und Zählung einer Person. Wächst Punkt für Punkt; frühere Teile ändern sich nur, wenn man wieder vorbeikommt.
-struct CoverageTrack: Sendable {
+struct CoverageTrail: Sendable {
     /// Abstand der Abtastpunkte und Rasterweite in Metern.
     static let spacing = 2.0
     /// Halbe Breite des eingesehenen Bereichs.
@@ -291,7 +291,7 @@ enum CoverageOutline {
 /// Rechnet die Abdeckung im Hintergrund und merkt sich die Flächen je Abschnitt: Neu gerechnet wird nur, was sich
 /// geändert hat; unveränderte Flächen behalten ihre Kennung (die Karte zeichnet sie dann nicht neu).
 actor CoverageEngine {
-    private var tracks: [String: CoverageTrack] = [:]
+    private var tracks: [String: CoverageTrail] = [:]
     /// Flächen je Gruppe (eine Person oder das ganze Team) und Abschnitt.
     private var pieces: [String: [Int64: [CoveragePiece]]] = [:]
     private var team = false
@@ -305,10 +305,10 @@ actor CoverageEngine {
         self.team = team
         for key in tracks.keys where !keys.contains(key) { tracks[key] = nil }
         for entry in input {
-            var track = tracks[entry.key] ?? CoverageTrack()
+            var track = tracks[entry.key] ?? CoverageTrail()
             // Anderer Anfang (Zeitraum geändert, Spur neu): von vorn rechnen.
             if let first = track.firstDate, entry.punkte.first.map({ $0.date != first }) ?? true {
-                track = CoverageTrack()
+                track = CoverageTrail()
                 rebuild = true
             }
             track.add(entry.punkte)
@@ -331,14 +331,14 @@ actor CoverageEngine {
         return pieces.values.flatMap { $0.values.flatMap { $0 } }.sorted { $0.level < $1.level }
     }
 
-    private func build(chunk: Int64, members: [CoverageTrack], group: String) -> [CoveragePiece] {
-        let (cx, cy) = CoverageTrack.unkey(chunk)
-        let n = Int(CoverageTrack.chunk)
+    private func build(chunk: Int64, members: [CoverageTrail], group: String) -> [CoveragePiece] {
+        let (cx, cy) = CoverageTrail.unkey(chunk)
+        let n = Int(CoverageTrail.chunk)
         let w = n + 1
-        let step = CoverageTrack.spacing
+        let step = CoverageTrail.spacing
         let x0 = Double(cx) * Double(n) * step, y0 = Double(cy) * Double(n) * step
         let size = Double(n) * step
-        let reach = CoverageTrack.reach
+        let reach = CoverageTrail.reach
         // Kürzester Abstand je Stufe zu einem Abtastpunkt mit mindestens dieser Häufigkeit (begrenzt, damit keine
         // unendlichen Werte in die Randberechnung gehen).
         var distance = [[Float]](repeating: [Float](repeating: 1000, count: w * w), count: 4)
@@ -369,13 +369,13 @@ actor CoverageEngine {
                 for j in 0...n {
                     // Am Rand des Abschnitts abschneiden: Die Nachbarabschnitte setzen genau dort an.
                     let edge = -Float(min(i, n - i, j, n - j)) * Float(step)
-                    let value = max(distance[l][i * w + j] - Float(CoverageTrack.radius), edge)
+                    let value = max(distance[l][i * w + j] - Float(CoverageTrail.radius), edge)
                     field[i * w + j] = value
                     if value < 0 { any = true }
                 }
             }
             guard any else { continue }
-            func geo(_ p: (x: Double, y: Double)) -> GeoPoint { CoverageTrack.geo(x: x0 + p.x * step, y: y0 + p.y * step) }
+            func geo(_ p: (x: Double, y: Double)) -> GeoPoint { CoverageTrail.geo(x: x0 + p.x * step, y: y0 + p.y * step) }
             for (index, polygon) in CoverageOutline.polygons(CoverageOutline.rings(field, n: n)).enumerated() {
                 result.append(CoveragePiece(
                     id: "\(group)|\(chunk)|\(l + 1)|\(index)|\(version)",
@@ -394,11 +394,11 @@ actor CoverageEngine {
 /// läge die halb durchsichtige Farbe dort doppelt).
 enum CoverageTip {
     static func shape(from start: GeoPoint, to end: GeoPoint) -> [GeoPoint]? {
-        let a = CoverageTrack.meters(start), b = CoverageTrack.meters(end)
+        let a = CoverageTrail.meters(start), b = CoverageTrail.meters(end)
         let dx = b.x - a.x, dy = b.y - a.y
         let length = (dx * dx + dy * dy).squareRoot()
         guard length > 0.3, length < 300 else { return nil }
-        let r = CoverageTrack.radius
+        let r = CoverageTrail.radius
         let ux = dx / length, uy = dy / length
         let normal = atan2(ux, -uy)
         var points: [GeoPoint] = []
@@ -406,11 +406,11 @@ enum CoverageTip {
         let steps = 10
         for k in 0...steps {
             let angle = normal - Double.pi * Double(k) / Double(steps)
-            points.append(CoverageTrack.geo(x: b.x + r * cos(angle), y: b.y + r * sin(angle)))
+            points.append(CoverageTrail.geo(x: b.x + r * cos(angle), y: b.y + r * sin(angle)))
         }
         for k in 0...steps {
             let angle = normal - Double.pi + Double.pi * Double(k) / Double(steps)
-            points.append(CoverageTrack.geo(x: a.x + r * cos(angle), y: a.y + r * sin(angle)))
+            points.append(CoverageTrail.geo(x: a.x + r * cos(angle), y: a.y + r * sin(angle)))
         }
         return points
     }

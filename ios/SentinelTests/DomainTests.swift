@@ -574,17 +574,17 @@ struct CoverageTests {
 
     /// Punkt `north`/`east` Meter vom Bezugspunkt, `seconds` nach dem Start.
     func punkt(_ north: Double, _ east: Double = 0, _ seconds: Double) -> SpurPunkt {
-        SpurPunkt(point: GeoPoint(lat: 53.6 + north / CoverageTrack.metersPerLat, lon: 10.1 + east / CoverageTrack.metersPerLon),
+        SpurPunkt(point: GeoPoint(lat: 53.6 + north / CoverageTrail.metersPerLat, lon: 10.1 + east / CoverageTrail.metersPerLon),
                   date: start.addingTimeInterval(seconds), speed: nil, quelle: .gps, info: nil)
     }
 
-    func count(_ track: CoverageTrack, north: Double, east: Double = 0) -> Int {
-        let p = CoverageTrack.meters(GeoPoint(lat: 53.6 + north / CoverageTrack.metersPerLat, lon: 10.1 + east / CoverageTrack.metersPerLon))
-        return Int(track.counts[CoverageTrack.cell(p.x, p.y)]?.count ?? 0)
+    func count(_ track: CoverageTrail, north: Double, east: Double = 0) -> Int {
+        let p = CoverageTrail.meters(GeoPoint(lat: 53.6 + north / CoverageTrail.metersPerLat, lon: 10.1 + east / CoverageTrail.metersPerLon))
+        return Int(track.counts[CoverageTrail.cell(p.x, p.y)]?.count ?? 0)
     }
 
     @Test func einmalDurchfahrenZaehltBandVonDreissigMetern() {
-        var track = CoverageTrack()
+        var track = CoverageTrail()
         track.add(stride(from: 0.0, through: 300, by: 10).map { punkt($0, 0, $0 / 10) })
         #expect(count(track, north: 150) == 1)
         #expect(count(track, north: 150, east: 11) == 1)
@@ -594,7 +594,7 @@ struct CoverageTests {
     }
 
     @Test func hinUndZurueckZaehltZweimal() {
-        var track = CoverageTrack()
+        var track = CoverageTrail()
         let hin = stride(from: 0.0, through: 300, by: 10).map { punkt($0, 0, $0 / 10) }
         let zurueck = stride(from: 290.0, through: 0, by: -10).map { punkt($0, 0, 30 + (300 - $0) / 10) }
         track.add(hin + zurueck)
@@ -604,7 +604,7 @@ struct CoverageTests {
     }
 
     @Test func stehenUndZitternZaehltNichtDoppelt() {
-        var track = CoverageTrack()
+        var track = CoverageTrail()
         var punkte = [punkt(0, 0, 0)]
         for i in 1...200 { punkte.append(punkt(Double(i % 2) * 2, Double(i % 3) * 1.5, Double(i) * 5)) }
         track.add(punkte)
@@ -612,7 +612,7 @@ struct CoverageTests {
     }
 
     @Test func neuePunkteNurEinmalGezaehlt() {
-        var track = CoverageTrack()
+        var track = CoverageTrail()
         let punkte = stride(from: 0.0, through: 200, by: 10).map { punkt($0, 0, $0 / 10) }
         track.add(Array(punkte.prefix(10)))
         track.add(punkte)
