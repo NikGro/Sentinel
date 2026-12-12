@@ -2,12 +2,12 @@ import Foundation
 
 // Abdeckung der Standortspur: welcher Bereich wie oft eingesehen wurde.
 //
-// Statt einer dünnen Linie zeigt die Karte den eingesehenen Bereich, 15 m breit um den gefahrenen Weg, als Fläche mit
+// Statt einer dünnen Linie zeigt die Karte den eingesehenen Bereich, 30 m breit um den gefahrenen Weg, als Fläche mit
 // runden Rändern. Gezählt wird, wie oft eine Stelle berührt wurde; eine neue Durchfahrt zählt erst, wenn die Stelle
 // zwischendurch mindestens 60 m Fahrstrecke lang nicht berührt wurde. Stehenbleiben, Abbiegen oder GPS-Zittern zählen
 // so nicht doppelt, Wenden in der Sackgasse und eine zweite Runde schon.
 //
-// Form: Der Weg wird alle 2 m abgetastet; jede Stufe (1×, 2×, 3×, 4× und öfter) ist die Fläche im Abstand von 7,5 m um
+// Form: Der Weg wird alle 2 m abgetastet; jede Stufe (1×, 2×, 3×, 4× und öfter) ist die Fläche im Abstand von 15 m um
 // alle Abtastpunkte mit mindestens dieser Häufigkeit. Ihr Rand wird aus einem Abstandsfeld (Raster 2 m) als glatte
 // Linie berechnet (Marching Squares), daher rund und ohne Treppen.
 
@@ -16,7 +16,7 @@ struct CoverageTrack: Sendable {
     /// Abstand der Abtastpunkte und Rasterweite in Metern.
     static let spacing = 2.0
     /// Halbe Breite des eingesehenen Bereichs.
-    static let radius = 7.5
+    static let radius = 15.0
     /// So viele Meter Fahrstrecke ohne Berührung, bis eine Stelle wieder als neue Durchfahrt zählt.
     static let newPassAfter = 60.0
     /// Rasterfelder je Kartenabschnitt (Kantenlänge, 64 × 2 m = 128 m). Neu gezeichnet wird nur, was sich geändert hat.

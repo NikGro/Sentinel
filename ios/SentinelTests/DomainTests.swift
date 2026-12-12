@@ -583,13 +583,13 @@ struct CoverageTests {
         return Int(track.counts[CoverageTrack.cell(p.x, p.y)]?.count ?? 0)
     }
 
-    @Test func einmalDurchfahrenZaehltBandVonFuenfzehnMetern() {
+    @Test func einmalDurchfahrenZaehltBandVonDreissigMetern() {
         var track = CoverageTrack()
         track.add(stride(from: 0.0, through: 300, by: 10).map { punkt($0, 0, $0 / 10) })
         #expect(count(track, north: 150) == 1)
-        #expect(count(track, north: 150, east: 5) == 1)
-        #expect(count(track, north: 150, east: -5) == 1)
-        #expect(count(track, north: 150, east: 12) == 0)
+        #expect(count(track, north: 150, east: 11) == 1)
+        #expect(count(track, north: 150, east: -11) == 1)
+        #expect(count(track, north: 150, east: 22) == 0)
         #expect(track.counts.values.allSatisfy { $0.count == 1 })
     }
 

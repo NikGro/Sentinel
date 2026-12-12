@@ -4,7 +4,6 @@
 
 - Abdeckung der Standortspur mit runden, glatten Rändern statt treppiger Rasterkanten: Der Rand wird als glatte Linie
   um den Weg berechnet (Abstand zu allen Wegpunkten, Raster 2 m), Kurven und Enden sind echte Rundungen.
-- Schmaler: 15 m breit (7,5 m links und rechts) statt 30 m.
 - Wächst flüssig mit: Vom zuletzt gerechneten Punkt bis zum eigenen Fahrzeugpunkt zeichnet die Karte das Ende
   fünfmal je Sekunde nach; die Fläche hängt direkt am Fahrzeug statt stückweise nachzukommen. Gerechnet wird
   zweimal je Sekunde, nur der Abschnitt (128 m), in dem sich etwas ändert.

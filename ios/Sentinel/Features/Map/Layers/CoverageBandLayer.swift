@@ -19,7 +19,7 @@ struct CoverageShape: Identifiable {
     }
 }
 
-/// Standortspur nach Häufigkeit: eingesehener Bereich (15 m breit) als Flächen mit runden Rändern. Die Stufen liegen
+/// Standortspur nach Häufigkeit: eingesehener Bereich (30 m breit) als Flächen mit runden Rändern. Die Stufen liegen
 /// übereinander (Stufe 2 über Stufe 1 usw.), so stoßen keine Ränder verschiedener Stufen gegeneinander. Liegt über den
 /// Straßen, aber unter den Straßennamen, damit die Karte lesbar bleibt.
 struct CoverageBandLayer: MapContent {
