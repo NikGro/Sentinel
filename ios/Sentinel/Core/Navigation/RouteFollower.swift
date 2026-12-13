@@ -497,8 +497,12 @@ enum NaviConfig {
 private final class CoreDelegate: FerrostarCoreDelegate {
     func core(_: FerrostarCore, didStartWith _: Route) {}
 
+    /// Neu gerechnet wird nur zum eigentlichen Ziel (letzter Wegpunkt). Die übrigen Wegpunkte der alten Route sind
+    /// Durchfahrtspunkte entlang Apples Weg (`TrafficGuide`); wer davon abweicht, erreicht sie nie, und die neue Route
+    /// führte sonst zu einem alten Punkt hinter einem oder auf der Gegenfahrbahn zurück. Apples Vorgabe wird beim
+    /// Neuberechnen ohnehin frisch ab dem eigenen Standort geholt.
     func core(_: FerrostarCore, correctiveActionForDeviation _: DeviationKind, remainingWaypoints waypoints: [Waypoint]) -> CorrectiveAction {
-        .getNewRoutes(waypoints: waypoints)
+        .getNewRoutes(waypoints: waypoints.last.map { [$0] } ?? waypoints)
     }
 
     func core(_ core: FerrostarCore, loadedAlternateRoutes routes: [Route]) {

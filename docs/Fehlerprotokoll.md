@@ -188,3 +188,14 @@ Offen: Auf der ÖPNV-Karte (Live) werden Echtzeit-Korrekturen beim Nachladen noc
 | Version | Ansatz | Ergebnis |
 |---|---|---|
 | 0.26 | Abgebrochene Abfrage leert die Haltestellen nicht mehr; nah größerer Ausschnitt | offen |
+
+## Route führt nach Abweichung über einen fremden Punkt
+
+- Meldung (0.48.6): Beim Navigieren fährt die Route ab und zu über einen Punkt, der nicht auf dem Weg liegt; nach
+  Sonderrechte ein/aus ist sie wieder richtig.
+- Ursache: Ohne Sonderrechte schickt `NaviRequestLoader` Durchfahrtspunkte entlang Apples Weg mit (`TrafficGuide`).
+  Sie landen als Wegpunkte in der Route. Bei einer Abweichung rechnete der Kern mit allen noch offenen Wegpunkten
+  neu; wer von Apples Weg abweicht, erreicht diese nie (Wegpunkt gilt erst innerhalb von 30 m als erreicht), also
+  führte die neue Route zu ihnen zurück. Sonderrechte umschalten rechnet frisch nur zum Ziel.
+- Lösung (0.48.7): `CoreDelegate` gibt bei Abweichung nur den letzten Wegpunkt (das Ziel) weiter. Rückmeldung vom
+  Gerät steht aus.

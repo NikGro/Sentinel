@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.48.7
+
+- Navigation: Nach einer Abweichung führte die neue Route manchmal über einen Punkt, der nicht auf dem Weg lag
+  (Schlenker zurück oder auf die Gegenfahrbahn). Ursache: Die Neuberechnung übernahm die noch offenen
+  Durchfahrtspunkte der alten Route (aus Apples Weg mit Verkehrslage), die man nach dem Abweichen nie erreicht. Jetzt
+  wird nur zum Ziel neu gerechnet, mit frischer Vorgabe ab dem eigenen Standort, wie beim Umschalten der
+  Sonderrechte.
+
 ## 0.48.6
 
 - Abdeckung der Standortspur mit runden, glatten Rändern statt treppiger Rasterkanten: Der Rand wird als glatte Linie
