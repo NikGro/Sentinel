@@ -60,6 +60,11 @@ statt jede Änderung sofort einzubauen. Erledigtes wandert mit Version ins CHANG
 
 ### Offen
 
+- **ÖPNV: unsichtbare antippbare Spur** (gemeldet 14.12.): Auch wenn keine Linie gewählt ist, bleibt eine unsichtbare
+  Spur auf der Karte, die auf Antippen reagiert (vermutlich Linienverlauf oder Treffertest einer nicht gezeigten
+  Linie). Unsichtbares darf nicht antippbar sein.
+- **ÖPNV: Haltestellen lassen sich nicht antippen** (gemeldet 14.12.). Prüfen, ob die unsichtbare Spur oben den Tipp
+  abfängt.
 - **Geofence für Fahnder, Einsatzfahrzeuge und Tracker:** Die gemeinsame Auswahlliste ist umgesetzt (siehe CHANGELOG,
   „Noch nicht veröffentlicht“); der Geofence bietet aber nur Ziele an, weil der Server (`checkGeofences`) nur Ziele
   auswertet. Server erweitern (Einträge wie `SpurRef` mit Art und ID), dann in der Auswahl die Abschnitte Fahnder,
